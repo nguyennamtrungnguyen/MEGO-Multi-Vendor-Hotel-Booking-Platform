@@ -142,7 +142,7 @@ export const RoomsDrawer = ({ roomType, onClose, onCountChange }: RoomsDrawerPro
     >
       <form onSubmit={handleAdd} className="mb-5 rounded-2xl border border-slate-200 p-4">
         <p className="mb-3 text-sm font-bold text-slate-800">Thêm phòng</p>
-        <div className="grid gap-3 sm:grid-cols-[1fr_0.7fr_1fr_auto]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_0.7fr_1fr_auto]">
           <input aria-label="Số phòng" placeholder="Số phòng *" value={draft.roomNumber} onChange={(event) => setDraft({ ...draft, roomNumber: event.target.value })} className={inputClassName(!!draftError, false)} />
           <input aria-label="Tầng" placeholder="Tầng" inputMode="numeric" value={draft.floor} onChange={(event) => setDraft({ ...draft, floor: event.target.value })} className={inputClassName(false, false)} />
           <select aria-label="Trạng thái" value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value as RoomStatus })} className={inputClassName(false, false)}>

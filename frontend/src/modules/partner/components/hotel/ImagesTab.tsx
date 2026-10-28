@@ -113,7 +113,7 @@ export const ImagesTab = ({ hotel, onSaved, onDirtyChange }: ImagesTabProps) => 
       {images.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">Chưa có ảnh nào. Thêm ít nhất 1 ảnh để khách sạn hiển thị trên MeGo.</p>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {images.map((image, index) => (
             <li key={image.url} className={`overflow-hidden rounded-2xl border bg-white ${image.primary ? "border-[#1677FF] ring-2 ring-blue-100" : "border-slate-200"}`}>
               <div className="relative aspect-[4/3] bg-slate-100">

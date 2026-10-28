@@ -110,7 +110,7 @@ const RatesContent = ({ hotel }: { hotel: HotelSummaryDto }) => {
         <p className="mt-1 text-sm text-slate-500">{hotel.name} · giá áp dụng cho mỗi đêm lưu trú</p>
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <section className="min-w-0 space-y-4 rounded-3xl border border-slate-200/80 bg-white p-3 sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-slate-500 sm:flex-row sm:items-center sm:gap-2">

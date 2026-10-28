@@ -128,7 +128,7 @@ const InventoryContent = ({ hotel }: { hotel: HotelSummaryDto }) => {
         <KpiTile label="Sắp hết phòng" value={loaded ? lowCount : "–"} hint={`Còn ≤ ${LOW_STOCK_THRESHOLD} phòng, chưa khóa`} tone={lowCount ? "text-amber-600" : "text-slate-900"} />
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0 space-y-4 rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5">
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-xs font-semibold text-slate-500">

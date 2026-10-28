@@ -55,7 +55,7 @@ export const AmenitiesTab = ({ hotel, amenities, onSaved, onDirtyChange }: Ameni
       {groups.map(([category, items]) => (
         <fieldset key={category}>
           <legend className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">{category}</legend>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {items.map((item) => {
               const checked = selected.includes(item.id);
               return (

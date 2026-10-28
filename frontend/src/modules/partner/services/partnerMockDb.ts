@@ -12,7 +12,7 @@ import {
   SEED_ROOMS,
 } from "../data/backendSeedMock";
 import { createSeedStaff, type MockStaffRecord } from "../data/partnerOpsSeedMock";
-import type { HotelDto, HotelPolicyDto, RoomDto, RoomInventoryDto, RoomTypeDto } from "../types/backend.types";
+import type { BookingDto, HotelDto, PayoutDto, PromotionDto, ReviewDto, SupportTicketDto, HotelPolicyDto, RoomDto, RoomInventoryDto, RoomTypeDto } from "../types/backend.types";
 import { PartnerApiError } from "./partnerHttp";
 
 const STORAGE_KEY = "mego_partner_mock_db_v1";
@@ -25,6 +25,22 @@ export interface PartnerMockDb {
   /** Chỉ chứa ô tồn kho đã bị sửa, khóa "roomTypeId:yyyy-MM-dd"; ô khác sinh tự động */
   inventory: Record<string, RoomInventoryDto>;
   staff: MockStaffRecord[];
+  bookings: BookingDto[];
+  /** Khách sạn đã được sinh đơn mock (sinh lần đầu khi mở màn Đặt phòng) */
+  bookingHotels: number[];
+  /** Lệnh rút tiền, kèm email chủ cơ sở (backend lọc theo partner_profile) */
+  payouts: Array<PayoutDto & { ownerEmail: string }>;
+  /** Đối tác đã được sinh lịch sử rút tiền mẫu */
+  payoutOwners: string[];
+  /** Khuyến mãi (status tính khi đọc nên không lưu) */
+  promotions: Array<Omit<PromotionDto, "status">>;
+  reviews: ReviewDto[];
+  /** Khách sạn đã sinh khuyến mãi / đánh giá mẫu */
+  promotionHotels: number[];
+  reviewHotels: number[];
+  /** Ticket hỗ trợ, kèm email chủ tài khoản đối tác */
+  tickets: Array<SupportTicketDto & { ownerEmail: string }>;
+  ticketOwners: string[];
   nextId: number;
 }
 
@@ -35,6 +51,16 @@ const createSeedDb = (): PartnerMockDb => ({
   rooms: structuredClone(SEED_ROOMS),
   inventory: {},
   staff: createSeedStaff(),
+  bookings: [],
+  bookingHotels: [],
+  payouts: [],
+  payoutOwners: [],
+  promotions: [],
+  reviews: [],
+  promotionHotels: [],
+  reviewHotels: [],
+  tickets: [],
+  ticketOwners: [],
   nextId: 10_000,
 });
 
@@ -44,7 +70,9 @@ export const readMockDb = (): PartnerMockDb => {
     if (raw) {
       // DB tạo từ phiên bản trước chưa có tồn kho / nhân viên → bổ sung, giữ nguyên dữ liệu đã sửa
       const db = JSON.parse(raw) as Partial<PartnerMockDb>;
-      return { ...createSeedDb(), ...db, inventory: db.inventory ?? {}, staff: db.staff ?? createSeedStaff() } as PartnerMockDb;
+      return { ...createSeedDb(), ...db, inventory: db.inventory ?? {}, staff: db.staff ?? createSeedStaff(), bookings: db.bookings ?? [], bookingHotels: db.bookingHotels ?? [], payouts: db.payouts ?? [], payoutOwners: db.payoutOwners ?? [],
+        promotions: db.promotions ?? [], reviews: db.reviews ?? [], promotionHotels: db.promotionHotels ?? [], reviewHotels: db.reviewHotels ?? [],
+        tickets: db.tickets ?? [], ticketOwners: db.ticketOwners ?? [] } as PartnerMockDb;
     }
   } catch {
     // Dữ liệu hỏng hoặc storage không khả dụng → dùng seed

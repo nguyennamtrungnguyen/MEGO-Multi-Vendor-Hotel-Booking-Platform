@@ -121,7 +121,7 @@ export const PartnerApplicationStatusPage = () => {
           </div>
         )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-5">
             <section className={`space-y-6 rounded-3xl border border-slate-200/80 bg-white p-5 transition-opacity sm:p-6 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
               <ApplicationStatusHero application={application} checkedAt={state.checkedAt} onResubmit={handleResubmit} signedIn={signedInPartner} />

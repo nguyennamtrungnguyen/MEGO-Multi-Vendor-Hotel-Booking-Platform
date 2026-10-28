@@ -28,7 +28,7 @@ export const parseInventoryId = (id: number): { roomTypeId: number; date: string
 });
 
 /** Hash nhỏ cho số giả ngẫu nhiên nhưng cố định */
-const noise = (a: number, b: number): number => {
+export const noise = (a: number, b: number): number => {
   let x = (a * 374761393 + b * 668265263) | 0;
   x = Math.imul(x ^ (x >>> 13), 1274126177);
   return ((x ^ (x >>> 16)) >>> 0) / 4_294_967_296;

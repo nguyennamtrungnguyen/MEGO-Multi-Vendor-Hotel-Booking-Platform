@@ -2,7 +2,8 @@ export type DashboardPeriod = "TODAY" | "LAST_7_DAYS" | "THIS_MONTH";
 
 export interface PartnerKpis {
   revenue: number;
-  revenueChangePct: number;
+  /** null khi kỳ trước chưa có doanh thu để so sánh */
+  revenueChangePct: number | null;
   occupancyPct: number;
   occupancyChangePct: number;
   occupancyTargetPct: number;
@@ -32,6 +33,8 @@ export type PaymentStatus = "PAID" | "CARD_GUARANTEE" | "PAY_AT_HOTEL";
 export type StayStatus = "ARRIVING" | "IN_HOUSE" | "CONFIRMED" | "DEPARTING";
 
 export interface RecentBooking {
+  /** id đơn để mở trang chi tiết */
+  id: number;
   code: string;
   guestName: string;
   guestNote: string;
@@ -53,6 +56,8 @@ export interface UrgentTask {
   id: string;
   label: string;
   count: number;
+  /** Trang xử lý việc này */
+  to: string;
 }
 
 export interface PartnerNotification {
@@ -61,6 +66,8 @@ export interface PartnerNotification {
   description: string;
   time: string;
   unread: boolean;
+  /** Trang mở khi bấm vào thông báo */
+  to?: string;
 }
 
 export interface PartnerDashboardData {

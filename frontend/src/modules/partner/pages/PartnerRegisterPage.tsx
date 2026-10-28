@@ -138,7 +138,7 @@ export const PartnerRegisterPage = () => {
 
       <OnboardingStepper current={step} onSelect={goToStep} />
 
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Formik<OnboardingForm>
           initialValues={initialDraft ?? EMPTY_ONBOARDING_FORM}
           validationSchema={STEP_SCHEMAS[step]}

@@ -26,10 +26,10 @@ interface DashboardState {
 const DashboardSkeleton = () => (
   <div className="animate-pulse space-y-5" aria-busy="true" aria-label="Đang tải dữ liệu tổng quan">
     <div className="h-28 rounded-3xl bg-white" />
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-40 rounded-3xl bg-white" />)}
     </div>
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="h-96 rounded-3xl bg-white" />
       <div className="h-96 rounded-3xl bg-white" />
     </div>
@@ -98,19 +98,18 @@ const PartnerDashboard = ({ hotel }: { hotel: HotelSummaryDto }) => {
         syncing={syncing}
         onPeriodChange={setPeriod}
         onSync={handleSync}
-        onExport={() => toast.info("Báo cáo tổng quan sẽ xuất được khi trang Báo cáo Doanh thu hoàn thành.")}
+        onExport={() => navigate("/partner/revenue")}
       />
 
       {PARTNER_USE_MOCK && (
         <p className="rounded-xl border border-dashed border-slate-300 px-4 py-2 text-xs text-slate-500">
-          Tình trạng phòng lấy theo danh sách phòng của khách sạn. Doanh thu, lượt đặt và đơn gần nhất đang là dữ liệu mẫu vì backend chưa có module Đặt phòng.
+          Số liệu tính từ dữ liệu đặt phòng mẫu (mock), cùng nguồn với các màn Đặt phòng, Doanh thu và Đánh giá; tình trạng phòng lấy theo danh sách phòng vật lý.
         </p>
       )}
 
       {showUrgent && (
         <UrgentTasksBanner
           tasks={data.urgentTasks}
-          onReview={() => navigate("/partner/bookings?filter=early-checkin")}
           onDismiss={() => setShowUrgent(false)}
         />
       )}
@@ -119,7 +118,7 @@ const PartnerDashboard = ({ hotel }: { hotel: HotelSummaryDto }) => {
         <KpiCards period={state.period} kpis={data.kpis} roomStatus={data.roomStatus} />
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <RevenueOccupancyChart trend={data.trend} today={data.today} />
         <RoomStatusCard roomStatus={data.roomStatus} onUpdate={() => navigate("/partner/inventory")} />
       </div>

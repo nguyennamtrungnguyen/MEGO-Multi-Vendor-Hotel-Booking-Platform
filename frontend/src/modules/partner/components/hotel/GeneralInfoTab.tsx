@@ -89,7 +89,7 @@ export const GeneralInfoTab = ({ hotel, destinations, onSaved, onDirtyChange }: 
       {({ dirty, isSubmitting, resetForm }) => (
         <Form noValidate className="space-y-5">
           <DirtyReporter onChange={onDirtyChange} />
-          <div className="grid gap-5 sm:grid-cols-[1.6fr_1fr]">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1.6fr_1fr]">
             <TextField idPrefix="hotel" name="name" label="Tên khách sạn (hiển thị cho khách)" icon={HotelOutlined} required />
             <SelectField
               idPrefix="hotel"
@@ -99,7 +99,7 @@ export const GeneralInfoTab = ({ hotel, destinations, onSaved, onDirtyChange }: 
               options={[5, 4, 3, 2, 1].map((star) => ({ value: String(star), label: `${star} sao` }))}
             />
           </div>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <SelectField
               idPrefix="hotel"
               name="destinationId"
@@ -115,12 +115,12 @@ export const GeneralInfoTab = ({ hotel, destinations, onSaved, onDirtyChange }: 
             </div>
           </div>
           <TextField idPrefix="hotel" name="address" label="Địa chỉ chi tiết" icon={PlaceOutlined} required />
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
             <TextField idPrefix="hotel" name="latitude" label="Vĩ độ (latitude)" inputMode="numeric" placeholder="16.0626" />
             <TextField idPrefix="hotel" name="longitude" label="Kinh độ (longitude)" inputMode="numeric" placeholder="108.2453" />
             <TextField idPrefix="hotel" name="distanceToCenterKm" label="Cách trung tâm (km)" inputMode="numeric" placeholder="2.5" />
           </div>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <TextField idPrefix="hotel" name="checkInTime" label="Giờ nhận phòng tiêu chuẩn" type="time" required />
             <TextField idPrefix="hotel" name="checkOutTime" label="Giờ trả phòng tiêu chuẩn" type="time" required />
           </div>

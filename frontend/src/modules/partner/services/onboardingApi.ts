@@ -72,6 +72,9 @@ const toDocuments = (files: DocumentFiles): ApplicationDocument[] =>
  */
 const seededApplication = (email: string, fullName: string, status: ApplicationStatus): PartnerApplication | null => {
   const seeds: Record<string, Pick<PartnerApplication, "propertyName" | "hotelCategory" | "totalRooms" | "rejectReason">> = {
+    // Hai tài khoản đã duyệt trong ChatDataSeeder: để mục "Hồ sơ đối tác" trên topbar có dữ liệu
+    "partner@sunrise-danang.vn": { propertyName: "Grand Sunrise Boutique Hotel Da Nang", hotelCategory: "HOTEL_4_5_STAR", totalRooms: 18, rejectReason: null },
+    "partner@mego.vn": { propertyName: "Công ty Cổ phần Nghỉ dưỡng Biển Đông", hotelCategory: "RESORT", totalRooms: 92, rejectReason: null },
     "partner.pending@mego.vn": { propertyName: "Khu nghỉ dưỡng Lavender Đà Lạt", hotelCategory: "RESORT", totalRooms: 36, rejectReason: null },
     "partner.rejected@mego.vn": {
       propertyName: "Homestay Biển Xanh",
@@ -82,9 +85,11 @@ const seededApplication = (email: string, fullName: string, status: ApplicationS
   };
   const seed = seeds[email];
   if (!seed) return null;
-  const submittedAt = new Date(Date.now() - 6 * 3_600_000).toISOString();
+  const codes: Record<string, string> = { "partner@mego.vn": "0001", "partner@sunrise-danang.vn": "0002", "partner.pending@mego.vn": "0003", "partner.rejected@mego.vn": "0004" };
+  // Hồ sơ đã duyệt nộp từ lâu; hồ sơ đang chờ / bị từ chối nộp cách đây vài giờ
+  const submittedAt = new Date(Date.now() - (status === "APPROVED" ? 180 * 24 : 6) * 3_600_000).toISOString();
   return {
-    code: `MG-VN-SEED-${email.startsWith("partner.pending") ? "0003" : "0004"}`,
+    code: `MG-VN-SEED-${codes[email] ?? "0000"}`,
     representativeName: fullName.replace(/\s*\(.*\)$/, ""),
     email,
     ...seed,
