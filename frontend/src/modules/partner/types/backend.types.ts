@@ -252,3 +252,443 @@ export interface StaffRequest {
   hotelId: number | null;
   permissions?: PartnerPermission[];
 }
+
+// ─── Đặt phòng, hủy & No-show (module booking / payment) ─────────────────────
+// Backend mới có enum; các DTO dưới đây là đề xuất (xem docs/partner-api-contract.md).
+
+/** Khớp enum BookingStatus của backend */
+export type BookingStatus = "PENDING_PAYMENT" | "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+/** Khớp enum PaymentMethod */
+export type PaymentMethod = "VNPAY" | "BANK_TRANSFER" | "PAY_AT_HOTEL";
+/** Khớp enum PaymentStatus */
+export type PaymentStatus = "PENDING" | "SUCCESS" | "FAILED" | "REFUNDED" | "PARTIALLY_REFUNDED";
+/** Khớp enum RefundStatus */
+export type RefundStatus = "PENDING" | "PROCESSED" | "REJECTED";
+
+export type BookingChannel = "MEGO_APP" | "MEGO_WEB" | "WALK_IN";
+export type MemberTierCode = "BRONZE" | "SILVER" | "GOLD" | "DIAMOND";
+export type SurchargeType = "MINIBAR" | "LAUNDRY" | "LATE_CHECKOUT" | "EXTRA_BED" | "OTHER";
+export type CancellationStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+/** Một dòng trong danh sách đơn */
+export interface BookingSummaryDto {
+  id: number;
+  code: string;
+  hotelId: number;
+  roomTypeId: number;
+  roomTypeName: string;
+  roomCount: number;
+  guestName: string;
+  guestPhone: string;
+  guestEmail: string;
+  memberTier: MemberTierCode | null;
+  adults: number;
+  children: number;
+  /** yyyy-MM-dd */
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  channel: BookingChannel;
+  status: BookingStatus;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  totalAmount: number;
+  paidAmount: number;
+  hasPendingCancellation: boolean;
+  /** Đơn CONFIRMED đã quá giờ nhận phòng mà khách chưa đến */
+  overdueArrival: boolean;
+  /** ISO datetime */
+  createdAt: string;
+}
+
+export interface SurchargeDto {
+  id: number;
+  type: SurchargeType;
+  description: string;
+  amount: number;
+  createdAt: string;
+}
+
+export interface CancellationDto {
+  requestedAt: string;
+  reason: string;
+  status: CancellationStatus;
+  penaltyAmount: number | null;
+  refundAmount: number | null;
+  refundStatus: RefundStatus | null;
+  decidedAt: string | null;
+  note: string | null;
+}
+
+export interface BookingEventDto {
+  at: string;
+  /** Ai thực hiện: "Hệ thống", "Khách hàng" hoặc email nhân viên */
+  actor: string;
+  message: string;
+}
+
+export interface BookingDto extends BookingSummaryDto {
+  roomId: number | null;
+  roomNumber: string | null;
+  /** Tiền phòng trước giảm giá = tổng giá các đêm × số phòng */
+  roomAmount: number;
+  discountAmount: number;
+  voucherCode: string | null;
+  specialRequest: string | null;
+  requestTags: string[];
+  requestReply: string | null;
+  surcharges: SurchargeDto[];
+  cancellation: CancellationDto | null;
+  checkedInAt: string | null;
+  checkedOutAt: string | null;
+  noShowAt: string | null;
+  /** Giờ khách báo đến muộn (HH:mm) trong ngày nhận phòng */
+  expectedArrival: string | null;
+  history: BookingEventDto[];
+}
+
+export type BookingQuickFilter = "ARRIVING_TODAY" | "IN_HOUSE" | "DEPARTING_TODAY" | "NEEDS_ACTION";
+
+export interface BookingListFilters {
+  status?: BookingStatus;
+  quick?: BookingQuickFilter;
+  q?: string;
+  roomTypeId?: number;
+  channel?: BookingChannel;
+  /** Lọc đơn có thời gian lưu trú giao với [from, to] */
+  from?: string;
+  to?: string;
+}
+
+export interface PageDto<T> {
+  content: T[];
+  totalElements: number;
+  page: number;
+  size: number;
+}
+
+export interface BookingStatsDto {
+  byStatus: Record<BookingStatus, number>;
+  total: number;
+  arrivingToday: number;
+  inHouse: number;
+  /** Tổng phòng mở bán (để hiện "đang lưu trú x/y") */
+  totalRooms: number;
+  departingToday: number;
+  pendingCancellations: number;
+  overdueArrivals: number;
+  /** Số đơn đã xử lý hủy / No-show trong 7 ngày qua */
+  resolvedLast7Days: number;
+}
+
+/** Hàng đợi cho màn Hủy & No-Show */
+export interface BookingActionQueueDto {
+  pendingCancellations: BookingDto[];
+  overdueArrivals: BookingDto[];
+  /** Đã duyệt / từ chối hủy hoặc ghi No-show trong 30 ngày */
+  resolved: BookingDto[];
+}
+
+// ─── Doanh thu, đối soát & rút tiền (module payment) ─────────────────────────
+
+/** Khớp enum PayoutStatus của backend */
+export type PayoutStatus = "PENDING" | "APPROVED" | "PAID" | "REJECTED";
+
+/** Loại doanh thu ghi nhận: lưu trú hoàn tất (ghi nhận khi trả phòng), No-show, phí hủy */
+export type RevenueKind = "STAY" | "NO_SHOW" | "CANCELLATION_FEE";
+/** Đối soát T+3 sau ngày ghi nhận; REFUNDED = đơn đã hoàn trả hoàn toàn */
+export type SettlementStatus = "PENDING" | "SETTLED";
+
+export interface RevenueTransactionDto {
+  bookingId: number;
+  bookingCode: string;
+  guestName: string;
+  roomTypeId: number;
+  roomTypeName: string;
+  kind: RevenueKind;
+  /** yyyy-MM-dd: ngày ghi nhận doanh thu */
+  recognizedOn: string;
+  nights: number;
+  paymentMethod: PaymentMethod;
+  /** Doanh thu tính hoa hồng (tiền phòng sau giảm giá / tiền No-show / phí hủy) */
+  grossAmount: number;
+  discountAmount: number;
+  /** Phụ phí khách sạn thu trực tiếp, không tính hoa hồng */
+  surchargeAmount: number;
+  commissionAmount: number;
+  /** Đối tác thực nhận = gross + phụ phí − hoa hồng */
+  netAmount: number;
+  /** Phần MeGo đã thu hộ (thanh toán online), sẽ chuyển cho đối tác sau khi trừ hoa hồng */
+  collectedByMego: number;
+  settlementStatus: SettlementStatus;
+  /** Ngày đối soát xong (yyyy-MM-dd) */
+  settlesOn: string;
+}
+
+export interface RevenueSeriesPoint {
+  /** Nhãn trục: yyyy-MM-dd (ngày), yyyy-MM-dd đầu tuần, hoặc tên hạng phòng */
+  key: string;
+  label: string;
+  grossAmount: number;
+  commissionAmount: number;
+  netAmount: number;
+  bookings: number;
+}
+
+export interface RevenueReportDto {
+  from: string;
+  to: string;
+  commissionRate: number;
+  grossAmount: number;
+  commissionAmount: number;
+  netAmount: number;
+  surchargeAmount: number;
+  completedStays: number;
+  /** Giá phòng bình quân / đêm đã bán */
+  adr: number;
+  /** Doanh thu phòng / đêm phòng sẵn có */
+  revpar: number;
+  /** Công suất % trên số đêm đã qua trong kỳ */
+  occupancyPct: number;
+  /** So sánh doanh thu gộp với kỳ liền trước cùng độ dài (%), null nếu kỳ trước = 0 */
+  grossChangePct: number | null;
+  byDay: RevenueSeriesPoint[];
+  byWeek: RevenueSeriesPoint[];
+  byRoomType: RevenueSeriesPoint[];
+  transactions: RevenueTransactionDto[];
+}
+
+export interface RevenueReportFilters {
+  from: string;
+  to: string;
+  roomTypeId?: number;
+  paymentMethod?: PaymentMethod;
+}
+
+export interface PayoutDto {
+  id: number;
+  code: string;
+  amount: number;
+  status: PayoutStatus;
+  requestedAt: string;
+  processedAt: string | null;
+  bankName: string;
+  bankAccountMasked: string;
+  accountHolder: string;
+  note: string | null;
+  referenceCode: string | null;
+  rejectReason: string | null;
+}
+
+export interface PayoutAccountDto {
+  bankName: string | null;
+  bankAccountNumber: string | null;
+  bankAccountHolder: string | null;
+  commissionRate: number;
+}
+
+export interface WalletSummaryDto {
+  /** Có thể rút ngay = đối soát xong − các lệnh rút chưa bị từ chối */
+  availableBalance: number;
+  /** Đang chờ đối soát (T+3) */
+  pendingBalance: number;
+  /** Lệnh đang chờ duyệt / đang chuyển */
+  inProgressPayouts: number;
+  paidThisMonth: number;
+  minPayout: number;
+  dailyLimit: number;
+  /** Đã đặt lệnh hôm nay (không tính lệnh bị từ chối) */
+  requestedToday: number;
+  account: PayoutAccountDto;
+}
+
+export interface PayoutRequest {
+  amount: number;
+  note: string;
+}
+
+// ─── Khuyến mãi của đối tác (module promotion, VoucherScope.PARTNER) ─────────
+
+/** Khớp enum VoucherType của backend */
+export type VoucherType = "PERCENT" | "FIXED_AMOUNT";
+/** Khớp enum VoucherScope của backend */
+export type VoucherScope = "PLATFORM" | "PARTNER";
+/** Trạng thái hiển thị, tính từ ngày hiệu lực + active + số lượt (không lưu DB) */
+export type PromotionStatus = "SCHEDULED" | "RUNNING" | "PAUSED" | "EXPIRED" | "EXHAUSTED";
+
+export interface PromotionDto {
+  id: number;
+  hotelId: number;
+  scope: VoucherScope;
+  name: string;
+  code: string;
+  type: VoucherType;
+  /** % (1–90) hoặc số tiền VND */
+  value: number;
+  /** Chỉ với PERCENT: giảm tối đa (VND), null = không giới hạn */
+  maxDiscount: number | null;
+  minNights: number;
+  /** Giá trị đơn tối thiểu (VND), null = không yêu cầu */
+  minOrderAmount: number | null;
+  /** Rỗng = mọi hạng phòng */
+  roomTypeIds: number[];
+  /** yyyy-MM-dd: khoảng ngày lưu trú được áp dụng */
+  startDate: string;
+  endDate: string;
+  /** 1 = T2 … 7 = CN: các đêm được giảm */
+  weekdays: number[];
+  usageLimit: number | null;
+  usedCount: number;
+  active: boolean;
+  createdAt: string;
+  status: PromotionStatus;
+}
+
+export type PromotionRequest = Pick<
+  PromotionDto,
+  "name" | "code" | "type" | "value" | "maxDiscount" | "minNights" | "minOrderAmount" | "roomTypeIds" | "startDate" | "endDate" | "weekdays" | "usageLimit"
+>;
+
+export interface PromotionStatsDto {
+  total: number;
+  running: number;
+  totalRedemptions: number;
+  /** 30 ngày qua, tính từ đơn có mã thuộc khách sạn (không tính đơn hủy) */
+  bookingsWithCode: number;
+  revenueWithCode: number;
+  discountGiven: number;
+}
+
+// ─── Đánh giá của khách (module review) ──────────────────────────────────────
+
+/** Khớp enum ReviewStatus của backend */
+export type ReviewStatus = "VISIBLE" | "HIDDEN" | "REPORTED";
+export type TravelType = "COUPLE" | "FAMILY" | "BUSINESS" | "SOLO" | "FRIENDS";
+export type ReviewReportReason = "SPAM" | "OFFENSIVE" | "NOT_A_GUEST" | "WRONG_HOTEL" | "OTHER";
+
+export interface ReviewCriteria {
+  cleanliness: number;
+  service: number;
+  amenities: number;
+  location: number;
+  value: number;
+}
+
+export interface ReviewDto {
+  id: number;
+  hotelId: number;
+  /** null nếu đơn cũ đã lưu trữ */
+  bookingId: number | null;
+  bookingCode: string;
+  roomTypeId: number;
+  roomTypeName: string;
+  guestName: string;
+  memberTier: MemberTierCode | null;
+  travelType: TravelType;
+  stayFrom: string;
+  stayTo: string;
+  rating: number;
+  criteria: ReviewCriteria;
+  title: string;
+  content: string;
+  language: "vi" | "en";
+  photoUrls: string[];
+  createdAt: string;
+  status: ReviewStatus;
+  reply: { content: string; repliedAt: string; repliedBy: string } | null;
+  report: { reason: ReviewReportReason; note: string | null; reportedAt: string } | null;
+}
+
+export type ReviewFilter = "ALL" | "UNREPLIED" | "REPLIED" | "WITH_PHOTOS" | "NEGATIVE";
+
+export interface ReviewListQuery {
+  filter: ReviewFilter;
+  rating?: number;
+  roomTypeId?: number;
+  q?: string;
+  sort: "NEWEST" | "OLDEST" | "LOWEST" | "HIGHEST";
+}
+
+export interface ReviewSummaryDto {
+  /** Từ hotel_hotels (toàn thời gian) */
+  hotelAvgRating: number | null;
+  hotelReviewCount: number;
+  /** Các chỉ số dưới đây tính trên đánh giá trong `windowDays` ngày gần đây */
+  windowDays: number;
+  count: number;
+  average: number;
+  distribution: Record<1 | 2 | 3 | 4 | 5, number>;
+  criteria: ReviewCriteria;
+  replied: number;
+  unreplied: number;
+  /** Chưa trả lời và đã quá hạn 48 giờ */
+  overdue: number;
+  negative: number;
+  withPhotos: number;
+  avgResponseHours: number | null;
+  counts: Record<ReviewFilter, number>;
+}
+
+export interface ReviewPageDto {
+  summary: ReviewSummaryDto;
+  content: ReviewDto[];
+}
+
+// ─── Hỗ trợ đối tác (đề xuất module support) ─────────────────────────────────
+
+export type TicketCategory = "TECHNICAL" | "BOOKING" | "PAYMENT" | "ACCOUNT" | "CONTENT" | "OTHER";
+/** LOW 24h · MEDIUM 4h · HIGH 1h · URGENT 15 phút (thời hạn tiếp nhận) */
+export type TicketPriority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+/** OPEN chờ tiếp nhận · IN_PROGRESS MeGo đang xử lý · ANSWERED MeGo đã trả lời, chờ đối tác xác nhận · CLOSED */
+export type TicketStatus = "OPEN" | "IN_PROGRESS" | "ANSWERED" | "CLOSED";
+
+export interface TicketAttachmentDto {
+  name: string;
+  size: number;
+  mimeType: string;
+}
+
+export interface TicketMessageDto {
+  id: number;
+  author: "PARTNER" | "MEGO";
+  authorName: string;
+  content: string;
+  createdAt: string;
+  attachments: TicketAttachmentDto[];
+}
+
+export interface SupportTicketDto {
+  id: number;
+  code: string;
+  /** null = vấn đề chung của tài khoản đối tác */
+  hotelId: number | null;
+  category: TicketCategory;
+  priority: TicketPriority;
+  subject: string;
+  relatedBookingCodes: string[];
+  status: TicketStatus;
+  createdAt: string;
+  updatedAt: string;
+  /** Hạn tiếp nhận theo mức ưu tiên */
+  slaDueAt: string;
+  firstResponseAt: string | null;
+  closedAt: string | null;
+  assignee: { name: string; team: string } | null;
+  messages: TicketMessageDto[];
+}
+
+export interface TicketRequest {
+  hotelId: number | null;
+  category: TicketCategory;
+  priority: TicketPriority;
+  subject: string;
+  description: string;
+  relatedBookingCodes: string[];
+  attachments: TicketAttachmentDto[];
+}
+
+export interface SupportContactDto {
+  hotline: string;
+  email: string;
+  accountManager: { name: string; phone: string; workingHours: string; online: boolean };
+}

@@ -1,14 +1,14 @@
+import { Link } from "react-router-dom";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import NotificationImportantOutlined from "@mui/icons-material/NotificationImportantOutlined";
 import type { UrgentTask } from "../../types/partner.types";
 
 interface UrgentTasksBannerProps {
   tasks: UrgentTask[];
-  onReview: () => void;
   onDismiss: () => void;
 }
 
-export const UrgentTasksBanner = ({ tasks, onReview, onDismiss }: UrgentTasksBannerProps) => {
+export const UrgentTasksBanner = ({ tasks, onDismiss }: UrgentTasksBannerProps) => {
   const total = tasks.reduce((sum, task) => sum + task.count, 0);
   if (total === 0) return null;
 
@@ -19,15 +19,21 @@ export const UrgentTasksBanner = ({ tasks, onReview, onDismiss }: UrgentTasksBan
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">
-          Cần xử lý gấp trong ca sáng
+          Việc cần xử lý hôm nay
           <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">{total} yêu cầu</span>
         </p>
-        <p className="mt-0.5 text-sm text-slate-600">{tasks.map((task) => `${task.count} ${task.label}`).join(" • ")}</p>
+        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {tasks.map((task) => (
+            <li key={task.id}>
+              <Link to={task.to} className="font-semibold text-teal-800 underline-offset-2 hover:underline dark:text-teal-300">{task.count} {task.label}</Link>
+            </li>
+          ))}
+        </ul>
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" onClick={onReview} className="whitespace-nowrap rounded-xl bg-white px-4 py-2 text-sm font-semibold text-teal-800 shadow-sm hover:bg-teal-50">
-          Duyệt check-in sớm
-        </button>
+        <Link to={tasks[0].to} className="whitespace-nowrap rounded-xl bg-white px-4 py-2 text-sm font-semibold text-teal-800 shadow-sm hover:bg-teal-50">
+          Xử lý ngay
+        </Link>
         <button type="button" onClick={onDismiss} className="rounded-lg p-1.5 text-slate-500 hover:bg-white" aria-label="Ẩn thông báo cần xử lý">
           <CloseOutlined fontSize="small" />
         </button>

@@ -35,7 +35,8 @@ const KpiCard = ({ title, icon: Icon, iconClass, children, footer }: KpiCardProp
   </article>
 );
 
-const Change = ({ value, suffix }: { value: number; suffix: string }) => {
+const Change = ({ value, suffix }: { value: number | null; suffix: string }) => {
+  if (value === null) return <span className="text-slate-400">Chưa có dữ liệu kỳ trước để so sánh</span>;
   const up = value >= 0;
   const Icon = up ? TrendingUpOutlined : TrendingDownOutlined;
   return (
@@ -59,7 +60,7 @@ export const KpiCards = ({ period, kpis, roomStatus }: KpiCardsProps) => {
   const targetReached = kpis.occupancyPct >= kpis.occupancyTargetPct;
 
   return (
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số chính">
+    <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số chính">
       <KpiCard title={copy.revenue} icon={InsertChartOutlined} iconClass="bg-blue-50 text-[#1677FF]" footer={<Change value={kpis.revenueChangePct} suffix={copy.comparison} />}>
         <p className="text-[clamp(1.5rem,2.4vw,2rem)] font-extrabold tracking-tight text-slate-900" title={formatVnd(kpis.revenue)}>
           {formatCompactVnd(kpis.revenue)}

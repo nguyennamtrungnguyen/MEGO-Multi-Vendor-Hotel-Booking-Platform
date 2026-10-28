@@ -138,11 +138,11 @@ export const RoomTypeFormModal = ({ open, roomType, amenities, onClose, onSubmit
       >
         <Form id={FORM_ID} noValidate className="space-y-5">
           <TextField idPrefix="room-type" name="name" label="Tên hạng phòng" icon={BedOutlined} required placeholder="VD: Deluxe Hướng Biển" />
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <TextField idPrefix="room-type" name="basePrice" label="Giá cơ bản mỗi đêm (VND)" required inputMode="numeric" placeholder="1450000" hint={<PricePreview />} />
             <TextField idPrefix="room-type" name="totalRooms" label="Tổng số phòng mở bán" required inputMode="numeric" hint="Số phòng tối đa có thể bán mỗi đêm." />
           </div>
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
             <TextField idPrefix="room-type" name="maxAdults" label="Người lớn tối đa" required inputMode="numeric" />
             <TextField idPrefix="room-type" name="maxChildren" label="Trẻ em tối đa" required inputMode="numeric" />
             <TextField idPrefix="room-type" name="areaM2" label="Diện tích (m²)" inputMode="numeric" />

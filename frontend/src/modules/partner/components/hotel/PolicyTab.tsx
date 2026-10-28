@@ -92,7 +92,7 @@ export const PolicyTab = ({ hotelId, policy, onSaved, onDirtyChange }: PolicyTab
           <DirtyReporter onChange={onDirtyChange} />
           <section className="space-y-4">
             <h3 className="text-sm font-bold text-slate-900">Khung giờ nhận / trả phòng</h3>
-            <div className="grid gap-5 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
               <TextField idPrefix="policy" name="checkInFrom" label="Nhận phòng từ" type="time" required />
               <TextField idPrefix="policy" name="checkInUntil" label="Nhận phòng muộn nhất" type="time" required />
               <TextField idPrefix="policy" name="checkOutUntil" label="Trả phòng trước" type="time" required />
@@ -101,7 +101,7 @@ export const PolicyTab = ({ hotelId, policy, onSaved, onDirtyChange }: PolicyTab
 
           <section className="space-y-4">
             <h3 className="text-sm font-bold text-slate-900">Hủy phòng & hoàn tiền</h3>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <TextField
                 idPrefix="policy"
                 name="freeCancelBeforeHours"
@@ -117,7 +117,7 @@ export const PolicyTab = ({ hotelId, policy, onSaved, onDirtyChange }: PolicyTab
                 hint="Áp dụng khi khách hủy muộn hơn thời hạn hủy miễn phí."
               />
             </div>
-            <div className="grid gap-3 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
               <ToggleField name="refundable" label="Cho phép hoàn tiền" description="Tắt nếu giá phòng không hoàn hủy." />
               <ToggleField name="allowPayAtHotel" label="Thanh toán tại khách sạn" description="Khách có thể đặt trước, trả tiền khi nhận phòng." />
               <ToggleField name="requireManualCancelApproval" label="Duyệt hủy thủ công" description="Yêu cầu hủy phải được khách sạn xác nhận." />
@@ -126,7 +126,7 @@ export const PolicyTab = ({ hotelId, policy, onSaved, onDirtyChange }: PolicyTab
 
           <section className="space-y-4">
             <h3 className="text-sm font-bold text-slate-900">Quy định khác</h3>
-            <div className="grid gap-5 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <TextAreaField idPrefix="policy" name="childPolicy" label="Chính sách trẻ em & giường phụ" />
               <TextAreaField idPrefix="policy" name="petPolicy" label="Chính sách thú cưng" />
             </div>

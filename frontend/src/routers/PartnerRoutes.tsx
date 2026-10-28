@@ -16,6 +16,14 @@ const PartnerRatesPage = lazy(() => import("../modules/partner/pages/PartnerRate
 const PartnerInventoryPage = lazy(() => import("../modules/partner/pages/PartnerInventoryPage"));
 const PartnerStaffPage = lazy(() => import("../modules/partner/pages/PartnerStaffPage"));
 const PartnerStaffPermissionsPage = lazy(() => import("../modules/partner/pages/PartnerStaffPermissionsPage"));
+const PartnerBookingsPage = lazy(() => import("../modules/partner/pages/PartnerBookingsPage"));
+const PartnerBookingDetailPage = lazy(() => import("../modules/partner/pages/PartnerBookingDetailPage"));
+const PartnerCancellationsPage = lazy(() => import("../modules/partner/pages/PartnerCancellationsPage"));
+const PartnerRevenuePage = lazy(() => import("../modules/partner/pages/PartnerRevenuePage"));
+const PartnerPayoutsPage = lazy(() => import("../modules/partner/pages/PartnerPayoutsPage"));
+const PartnerPromotionsPage = lazy(() => import("../modules/partner/pages/PartnerPromotionsPage"));
+const PartnerReviewsPage = lazy(() => import("../modules/partner/pages/PartnerReviewsPage"));
+const PartnerSupportPage = lazy(() => import("../modules/partner/pages/PartnerSupportPage"));
 const PartnerComingSoon = lazy(() => import("../modules/partner/pages/PartnerComingSoon"));
 
 const partnerFallback = (
@@ -56,6 +64,14 @@ export const partnerRoutes: RouteObject[] = [
       { path: "inventory", element: page(<PartnerInventoryPage />) },
       { path: "staff", element: page(<PartnerStaffPage />) },
       { path: "staff/:staffId/permissions", element: page(<PartnerStaffPermissionsPage />) },
+      { path: "bookings", element: page(<PartnerBookingsPage />) },
+      { path: "bookings/:bookingId", element: page(<PartnerBookingDetailPage />) },
+      { path: "cancellations", element: page(<PartnerCancellationsPage />) },
+      { path: "revenue", element: page(<PartnerRevenuePage />) },
+      { path: "payouts", element: page(<PartnerPayoutsPage />) },
+      { path: "promotions", element: page(<PartnerPromotionsPage />) },
+      { path: "reviews", element: page(<PartnerReviewsPage />) },
+      { path: "support", element: page(<PartnerSupportPage />) },
       { path: "*", element: page(<PartnerComingSoon />) },
     ],
   },

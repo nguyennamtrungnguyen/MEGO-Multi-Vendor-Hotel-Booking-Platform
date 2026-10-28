@@ -117,7 +117,7 @@ export const StaffFormModal = ({ open, staff, hotels, onClose, onSubmit }: Staff
               <TextField idPrefix="staff" name="email" label="Email đăng nhập" icon={EmailOutlined} required type="email" inputMode="email" placeholder="ten@khachsan.vn" autoComplete="off" />
             )}
             <TextField idPrefix="staff" name="phone" label="Số điện thoại" icon={PhoneOutlined} inputMode="tel" placeholder="0905 123 456" />
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <SelectField idPrefix="staff" name="position" label="Vai trò" required options={POSITION_OPTIONS} />
               <SelectField idPrefix="staff" name="hotelId" label="Phạm vi làm việc" options={hotelOptions} hint="Khách sạn nhân viên được thao tác." />
             </div>

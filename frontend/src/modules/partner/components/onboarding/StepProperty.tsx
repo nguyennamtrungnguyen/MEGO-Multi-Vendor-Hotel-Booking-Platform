@@ -42,7 +42,7 @@ const CategoryPicker = () => {
   return (
     <fieldset className="space-y-1.5">
       <legend className="mb-1.5 text-sm font-semibold text-slate-700">Loại hình kiến trúc và dịch vụ nghỉ dưỡng <span className="text-red-500">*</span></legend>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {HOTEL_CATEGORIES.map((category) => {
           const Icon = CATEGORY_ICONS[category.value];
           const selected = field.value === category.value;
@@ -78,12 +78,12 @@ const CategoryPicker = () => {
 
 export const StepProperty = () => (
   <div className="space-y-5">
-    <div className="grid gap-5 sm:grid-cols-[1.4fr_1fr]">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1.4fr_1fr]">
       <TextField name="propertyName" label="Tên thương mại cơ sở lưu trú (Brand Name)" icon={HotelOutlined} required placeholder="VD: An Lâm Retreats Saigon River" hint="Tên này hiển thị trực tiếp cho khách trên kênh đặt phòng MeGo." />
       <StarRatingSelect />
     </div>
     <CategoryPicker />
-    <div className="grid gap-5 sm:grid-cols-[1.4fr_1fr]">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-[1.4fr_1fr]">
       <TextField name="address" label="Địa chỉ chi tiết cơ sở lưu trú" icon={PlaceOutlined} required placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" autoComplete="street-address" />
       <TextField name="totalRooms" label="Quy mô tổng số phòng" icon={MeetingRoomOutlined} required inputMode="numeric" placeholder="VD: 128" hint="Bao gồm cả phòng và villa đang kinh doanh." />
     </div>

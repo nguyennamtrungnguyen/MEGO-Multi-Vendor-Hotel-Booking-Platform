@@ -43,12 +43,12 @@ export const PARTNER_NAV: PartnerNavGroup[] = [
   {
     title: "Đặt phòng & Doanh số",
     items: [
-      { label: "Quản lý Đặt phòng", path: "/partner/bookings", icon: EventNoteOutlined, badge: { text: "12 mới", tone: "blue" } },
-      { label: "Hủy & No-Show", path: "/partner/cancellations", icon: EventBusyOutlined, badge: { text: "3 chờ", tone: "red" } },
+      { label: "Quản lý Đặt phòng", path: "/partner/bookings", icon: EventNoteOutlined },
+      { label: "Hủy & No-Show", path: "/partner/cancellations", icon: EventBusyOutlined },
       { label: "Khuyến mãi & Voucher", path: "/partner/promotions", icon: LocalOfferOutlined },
       { label: "Báo cáo Doanh thu", path: "/partner/revenue", icon: InsertChartOutlined },
-      { label: "Dòng tiền & Rút tiền", path: "/partner/payouts", icon: AccountBalanceWalletOutlined, badge: { text: "45,2 tr", tone: "green" } },
-      { label: "Đánh giá từ khách", path: "/partner/reviews", icon: RateReviewOutlined, badge: { text: "4,8★", tone: "slate" } },
+      { label: "Dòng tiền & Rút tiền", path: "/partner/payouts", icon: AccountBalanceWalletOutlined },
+      { label: "Đánh giá từ khách", path: "/partner/reviews", icon: RateReviewOutlined },
     ],
   },
   {

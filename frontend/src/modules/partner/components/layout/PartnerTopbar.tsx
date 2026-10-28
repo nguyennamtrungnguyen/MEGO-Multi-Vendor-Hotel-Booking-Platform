@@ -1,6 +1,5 @@
-import { useCallback, useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
-import { toast } from "react-toastify";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import AddBusinessOutlined from "@mui/icons-material/AddBusinessOutlined";
 import CheckRounded from "@mui/icons-material/CheckRounded";
 import KeyboardArrowDownOutlined from "@mui/icons-material/KeyboardArrowDownOutlined";
@@ -10,10 +9,11 @@ import NotificationsNoneOutlined from "@mui/icons-material/NotificationsNoneOutl
 import PersonOutlineOutlined from "@mui/icons-material/PersonOutlineOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import StarRounded from "@mui/icons-material/StarRounded";
-import { MOCK_NOTIFICATIONS } from "../../data/partnerMock";
+import partnerApi from "../../services/partnerApi";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { useAppSelector } from "../../../../stores/store";
 import type { HotelSummaryDto } from "../../types/backend.types";
+import type { PartnerNotification } from "../../types/partner.types";
 import { usePartnerHotel } from "./hotelContext";
 
 type OpenMenu = "hotel" | "notifications" | "account" | null;
@@ -30,6 +30,16 @@ const initials = (text: string, take: "first" | "last") => {
   return picked.map((word) => word[0]).join("").toUpperCase();
 };
 
+/** Id thông báo đã đọc, lưu theo tài khoản (backend có thể thay bằng cột read_at) */
+const readKey = (email: string) => `mego_partner_read_notifications:${email}`;
+const loadRead = (email: string): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(readKey(email)) ?? "[]") as string[];
+  } catch {
+    return [];
+  }
+};
+
 const ROLE_TITLES: Record<string, string> = { PARTNER: "Chủ cơ sở lưu trú", PARTNER_STAFF: "Nhân viên khách sạn" };
 
 const HotelBadge = ({ hotel }: { hotel: HotelSummaryDto }) => (
@@ -42,7 +52,8 @@ export const PartnerTopbar = ({ userName, onOpenSidebar, onLogout }: PartnerTopb
   const navigate = useNavigate();
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const [query, setQuery] = useState("");
-  const [notifications, setNotifications] = useState(MOCK_NOTIFICATIONS);
+  const { pathname } = useLocation();
+  const [notifications, setNotifications] = useState<PartnerNotification[]>([]);
   const hotelRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
@@ -53,9 +64,31 @@ export const PartnerTopbar = ({ userName, onOpenSidebar, onLogout }: PartnerTopb
   useClickOutside(accountRef, openMenu === "account", close);
 
   const toggle = (menu: Exclude<OpenMenu, null>) => setOpenMenu((current) => (current === menu ? null : menu));
-  const unreadCount = notifications.filter((item) => item.unread).length;
   const { hotels, selectedHotel: hotel, selectHotel, loading: hotelsLoading } = usePartnerHotel();
   const user = useAppSelector((state) => state.auth.user);
+  const email = user?.email ?? "";
+  const [readIds, setReadIds] = useState<string[]>(() => loadRead(email));
+  const hotelId = hotel?.id;
+
+  // Thông báo tính từ dữ liệu đặt phòng / đánh giá / hỗ trợ của khách sạn đang chọn; tải lại khi chuyển trang
+  useEffect(() => {
+    if (!hotelId) return;
+    let cancelled = false;
+    partnerApi.listNotifications(hotelId).then((items) => { if (!cancelled) setNotifications(items); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [hotelId, pathname]);
+
+  const markRead = (ids: string[]) => {
+    const next = [...new Set([...readIds, ...ids])].slice(-300);
+    setReadIds(next);
+    try {
+      localStorage.setItem(readKey(email), JSON.stringify(next));
+    } catch {
+      // Storage không khả dụng: chỉ nhớ trong phiên
+    }
+  };
+  const isUnread = (item: PartnerNotification) => item.unread && !readIds.includes(item.id);
+  const unreadCount = notifications.filter(isUnread).length;
 
   const handleSearch = (event: FormEvent) => {
     event.preventDefault();
@@ -117,7 +150,8 @@ export const PartnerTopbar = ({ userName, onOpenSidebar, onLogout }: PartnerTopb
             ))}
             <button
               type="button"
-              onClick={() => { close(); toast.info("Đăng ký thêm cơ sở lưu trú sẽ có khi luồng Onboarding hoàn thành."); }}
+              // Backend chưa có API tự thêm khách sạn: gửi yêu cầu cho MeGo qua Trung tâm hỗ trợ
+              onClick={() => { close(); navigate(`/partner/support?category=ACCOUNT&subject=${encodeURIComponent("Đăng ký thêm cơ sở lưu trú")}`); }}
               className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#1677FF] hover:bg-slate-50"
             >
               <AddBusinessOutlined sx={{ fontSize: 18 }} /> Thêm cơ sở mới
@@ -162,21 +196,28 @@ export const PartnerTopbar = ({ userName, onOpenSidebar, onLogout }: PartnerTopb
               <button
                 type="button"
                 disabled={unreadCount === 0}
-                onClick={() => setNotifications((items) => items.map((item) => ({ ...item, unread: false })))}
+                onClick={() => markRead(notifications.map((item) => item.id))}
                 className="text-xs font-semibold text-[#1677FF] hover:underline disabled:text-slate-300 disabled:no-underline"
               >
                 Đánh dấu đã đọc
               </button>
             </div>
             <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+              {notifications.length === 0 && <li className="px-4 py-6 text-center text-sm text-slate-500">Không có thông báo mới.</li>}
               {notifications.map((item) => (
-                <li key={item.id} className={`flex gap-3 px-4 py-3 ${item.unread ? "bg-blue-50/40" : ""}`}>
-                  <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.unread ? "bg-[#1677FF]" : "bg-transparent"}`} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-slate-900">{item.title}</span>
-                    <span className="block truncate text-xs text-slate-500">{item.description}</span>
-                  </span>
-                  <span className="shrink-0 text-[11px] text-slate-400">{item.time}</span>
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => { markRead([item.id]); close(); if (item.to) navigate(item.to); }}
+                    className={`flex w-full gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-white/5 ${isUnread(item) ? "bg-blue-50/40 dark:bg-blue-500/10" : ""}`}
+                  >
+                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${isUnread(item) ? "bg-[#1677FF]" : "bg-transparent"}`} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-slate-900">{item.title}</span>
+                      <span className="block truncate text-xs text-slate-500">{item.description}</span>
+                    </span>
+                    <span className="shrink-0 text-[11px] text-slate-400">{item.time}</span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -205,13 +246,15 @@ export const PartnerTopbar = ({ userName, onOpenSidebar, onLogout }: PartnerTopb
               <p className="text-sm font-bold text-slate-900">{userName}</p>
               <p className="truncate text-xs text-slate-500">{user?.email}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => { close(); navigate("/partner/staff"); }}
-              className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
-            >
-              <PersonOutlineOutlined sx={{ fontSize: 18 }} /> Hồ sơ & bảo mật
-            </button>
+            {user?.role === "PARTNER" && (
+              <button
+                type="button"
+                onClick={() => { close(); navigate("/partner/register/status"); }}
+                className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              >
+                <PersonOutlineOutlined sx={{ fontSize: 18 }} /> Hồ sơ đối tác
+              </button>
+            )}
             <button
               type="button"
               onClick={() => { close(); onLogout(); }}

@@ -30,7 +30,7 @@ const PayoutCyclePicker = () => {
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm font-semibold text-slate-700">Chu kỳ đối soát và thanh toán doanh thu</legend>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {PAYOUT_CYCLES.map((cycle) => {
           const selected = field.value === cycle.value;
           return (
@@ -68,7 +68,7 @@ const TermsCheckbox = () => {
 
 export const StepPayout = () => (
   <div className="space-y-5">
-    <div className="grid gap-5 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
       <BankSelect />
       <TextField name="accountNumber" label="Số tài khoản thanh toán doanh nghiệp (VND)" icon={CreditCardOutlined} required inputMode="numeric" placeholder="Chỉ nhập chữ số" />
       <TextField name="accountHolder" label="Tên chủ tài khoản thụ hưởng" icon={PersonOutlineOutlined} required placeholder="VD: CÔNG TY TNHH DU LỊCH BIỂN XANH" hint="Phải trùng khớp 100% với tên trên Giấy chứng nhận ĐKKD." />

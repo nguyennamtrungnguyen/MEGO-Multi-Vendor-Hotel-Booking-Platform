@@ -122,7 +122,7 @@ const PermissionsEditor = ({ staff, onSaved }: { staff: PartnerStaffDto; onSaved
         </div>
       </section>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {PERMISSION_GROUPS.map((group) => {
           const allowedKeys = group.permissions.filter((item) => !permissionLockReason(item, staff.position)).map((item) => item.key);
           const enabledCount = group.permissions.filter((item) => draft.includes(item.key)).length;

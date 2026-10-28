@@ -34,7 +34,7 @@ export const ApplicationHeaderCard = ({ application }: { application: PartnerApp
         </div>
       </div>
       {/* Grid co giãn: bản Figma để "Người đại diện" đè lên "Ngày nộp hồ sơ" */}
-      <dl className="grid gap-4 sm:grid-cols-3 lg:max-w-xl">
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:max-w-xl">
         {facts.map((fact) => (
           <div key={fact.label} className="min-w-0">
             <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{fact.label}</dt>

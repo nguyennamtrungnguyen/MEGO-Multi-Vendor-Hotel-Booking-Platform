@@ -15,7 +15,7 @@ export const StepRepresentative = () => {
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <div className="grid gap-5 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
       <TextField name="representativeName" label="Họ và tên người đại diện pháp luật / GĐKD" icon={BadgeOutlined} required placeholder="VD: Nguyễn Quốc Anh" autoComplete="name" />
       <TextField name="email" label="Email công việc quản lý" icon={MailOutlineOutlined} required type="email" inputMode="email" placeholder="ten@khachsan.vn" autoComplete="email" hint="Dùng để đăng nhập Extranet và nhận thông báo hợp đồng điện tử." />
       <TextField name="phone" label="Số điện thoại liên hệ trực tiếp" icon={PhoneOutlined} required type="tel" inputMode="tel" placeholder="0908 123 456" autoComplete="tel" />

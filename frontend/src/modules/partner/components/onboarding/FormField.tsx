@@ -14,7 +14,8 @@ interface FieldShellProps {
 
 /** Nhãn + nội dung + gợi ý/lỗi cho một trường form. */
 export const FieldShell = ({ id, label, required, hint, error, children }: FieldShellProps) => (
-  <div className="space-y-1.5">
+  // min-w-0: trong lưới, ô chọn có tên dài không được đẩy rộng cột (tràn ngang trên mobile)
+  <div className="min-w-0 space-y-1.5">
     <label htmlFor={id} className="block text-sm font-semibold text-slate-700">
       {label} {required && <span className="text-red-500">*</span>}
     </label>

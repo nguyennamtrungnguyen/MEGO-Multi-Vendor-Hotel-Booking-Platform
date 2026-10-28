@@ -12,9 +12,9 @@ import { PAYMENT_STATUS, STAY_STATUS } from "./dashboardLabels";
 const PAGE_SIZE = 4;
 
 const actionFor = (booking: RecentBooking): { label: string; primary: boolean } => {
-  if (booking.stayStatus === "ARRIVING") return { label: "Check-in nhanh", primary: true };
+  if (booking.stayStatus === "ARRIVING") return { label: "Nhận phòng", primary: true };
   if (booking.stayStatus === "DEPARTING") return { label: "Trả phòng", primary: true };
-  if (booking.paymentStatus === "PAY_AT_HOTEL") return { label: "Thu ngân", primary: false };
+  if (booking.paymentStatus === "PAY_AT_HOTEL") return { label: "Thu tại quầy", primary: false };
   return { label: "Xem đơn", primary: false };
 };
 
@@ -119,7 +119,7 @@ export const RecentBookingsTable = ({ bookings, totalBookings }: RecentBookingsT
                     <td className="px-4 py-4 text-right">
                       <button
                         type="button"
-                        onClick={() => navigate(`/partner/bookings/${booking.code}`)}
+                        onClick={() => navigate(`/partner/bookings/${booking.id}`)}
                         className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold ${
                           action.primary ? "bg-[#1677FF] text-white hover:bg-blue-600" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                         }`}

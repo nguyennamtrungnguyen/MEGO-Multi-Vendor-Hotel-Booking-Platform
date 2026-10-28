@@ -3,6 +3,7 @@ import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import LogoutOutlined from "@mui/icons-material/LogoutOutlined";
 import PartnerBrand from "./PartnerBrand";
 import { PARTNER_HOME_PATH, PARTNER_NAV, type PartnerNavBadgeTone } from "./partnerNav";
+import usePartnerNavBadges from "./usePartnerNavBadges";
 
 const badgeTone: Record<PartnerNavBadgeTone, string> = {
   blue: "bg-blue-100 text-[#004CCD]",
@@ -20,6 +21,7 @@ interface PartnerSidebarProps {
 export const PartnerSidebar = ({ open, onClose, onLogout }: PartnerSidebarProps) => {
   const { pathname } = useLocation();
   const isDashboardAlias = pathname === "/partner/dashboard";
+  const liveBadges = usePartnerNavBadges();
 
   return (
     <>
@@ -46,7 +48,9 @@ export const PartnerSidebar = ({ open, onClose, onLogout }: PartnerSidebarProps)
             <div key={group.title}>
               <p className="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">{group.title}</p>
               <ul className="space-y-0.5">
-                {group.items.map(({ label, path, icon: Icon, badge }) => (
+                {group.items.map(({ label, path, icon: Icon, badge: staticBadge }) => {
+                  const badge = path in liveBadges ? liveBadges[path] : staticBadge;
+                  return (
                   <li key={path}>
                     <NavLink
                       to={path}
@@ -75,7 +79,8 @@ export const PartnerSidebar = ({ open, onClose, onLogout }: PartnerSidebarProps)
                       }}
                     </NavLink>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </div>
           ))}

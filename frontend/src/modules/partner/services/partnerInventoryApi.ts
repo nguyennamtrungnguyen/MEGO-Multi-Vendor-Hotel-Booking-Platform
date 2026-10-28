@@ -27,7 +27,21 @@ const writeCell = (db: PartnerMockDb, cell: RoomInventoryDto): RoomInventoryDto 
   return saved;
 };
 
-const assertRange = (from: string, to: string) => {
+/**
+ * Trả phòng về tồn kho (mock) khi đơn bị hủy / No-show: cộng `rooms` vào availableRooms
+ * của các đêm `dates`, không vượt totalRooms. Backend làm việc này khi nhận sự kiện hủy đơn.
+ */
+export const releaseInventoryInMockDb = (db: PartnerMockDb, roomTypeId: number, dates: string[], rooms: number): number => {
+  const roomType = db.roomTypes.find((item) => item.id === roomTypeId);
+  if (!roomType) return 0;
+  dates.forEach((date) => {
+    const cell = readCell(db, roomType, date);
+    writeCell(db, { ...cell, availableRooms: Math.min(cell.totalRooms, cell.availableRooms + rooms) });
+  });
+  return dates.length;
+};
+
+const assertRange =(from: string, to: string) => {
   if (!from || !to || from > to) throw new PartnerApiError("Khoảng ngày không hợp lệ.", 400);
   if (dateRange(from, to).length > MAX_RANGE_DAYS) throw new PartnerApiError(`Chỉ xử lý tối đa ${MAX_RANGE_DAYS} ngày mỗi lần.`, 400);
 };
