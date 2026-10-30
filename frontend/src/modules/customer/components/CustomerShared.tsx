@@ -83,7 +83,7 @@ export function AccountLayout({ children }: { children: ReactNode }) {
   }, []);
   const links = [
     ["♙ Hồ sơ cá nhân", "/customer/profile"],
-    ["▣ Đơn đặt phòng", "/customer/bookings"],
+    ["▣ Đơn đặt phòng", "/customer/mybookings"],
     ["♡ Danh sách yêu thích", "/customer/wishlist"],
     ["✧ Điểm thưởng & Voucher", "/customer/loyalty"],
     ["◉ Đổi mật khẩu", "/customer/change-password"],
