@@ -1,4 +1,7 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { ThemeProvider as MuiThemeProvider } from "@mui/material/styles";
+import CustomTheme from "../themes/CustomTheme";
 
 type Theme = "light" | "dark";
 
@@ -9,9 +12,6 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
-
-// Inline script để tránh flash of wrong theme - chạy ngay khi parse HTML
-// (đặt vào index.html riêng bên dưới)
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -51,7 +51,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme, isDark: theme === "dark" }}>
-      {children}
+      <MuiThemeProvider theme={CustomTheme}>
+        {children}
+      </MuiThemeProvider>
     </ThemeContext.Provider>
   );
 };

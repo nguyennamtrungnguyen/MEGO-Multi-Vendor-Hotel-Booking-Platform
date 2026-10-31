@@ -107,10 +107,32 @@ export const HotelsPage = () => {
     [destination, keyword, checkIn, checkOut, guests, rooms, sort, page, viewMode]
   );
 
-  const searchResult = useMemo(
-    () => HotelsService.getHotels(searchParamsObject, filters),
-    [searchParamsObject, filters]
+  const [searchResult, setSearchResult] = useState(() =>
+    HotelsService.getHotels(searchParamsObject, filters)
   );
+
+  useEffect(() => {
+    let isMounted = true;
+    setIsLoading(true);
+    HotelsService.fetchHotels(searchParamsObject, filters)
+      .then((res) => {
+        if (isMounted) {
+          setSearchResult(res);
+          setIsLoading(false);
+        }
+      })
+      .catch((err) => {
+        console.error(err);
+        if (isMounted) {
+          setSearchResult(HotelsService.getHotels(searchParamsObject, filters));
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [searchParamsObject, filters]);
 
   // Helper
   const updateUrlParams = (updater: (p: URLSearchParams) => void) => {

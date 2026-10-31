@@ -200,6 +200,21 @@ export const AuthService = {
     }
   },
 
+  /**
+   * Kiểm tra tính hợp lệ của token đặt lại mật khẩu trước khi người dùng nhập form.
+   */
+  async validateResetToken(token: string): Promise<{ valid: boolean }> {
+    try {
+      const res = await apiClient.get<{ valid: boolean }>(
+        "/auth/validate-reset-token",
+        { params: { token } }
+      );
+      return res.data;
+    } catch {
+      return { valid: false };
+    }
+  },
+
   /** Chuyển AuthResponse của backend → User lưu trong Redux store. */
   toAuthUser(res: AuthResponse): User {
     return {

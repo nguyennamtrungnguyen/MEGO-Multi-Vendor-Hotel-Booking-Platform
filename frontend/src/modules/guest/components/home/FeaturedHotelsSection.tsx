@@ -1,17 +1,53 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import HotelCard from "./HotelCard";
 import { FEATURED_HOTELS_DATA } from "../../data/homeData";
+import { HotelsService } from "../../../../services/hotels.service";
+import type { FeaturedHotel } from "../../types/homeTypes";
+import type { HotelItem } from "../../../../types/hotel";
 
 export const FeaturedHotelsSection: React.FC = () => {
   const [selectedCity, setSelectedCity] = useState<string>("Tất cả");
+  const [hotels, setHotels] = useState<FeaturedHotel[]>(FEATURED_HOTELS_DATA);
+
+  useEffect(() => {
+    let isMounted = true;
+    HotelsService.fetchFeaturedHotels(selectedCity)
+      .then((data: HotelItem[]) => {
+        if (isMounted && data && data.length > 0) {
+          const mapped: FeaturedHotel[] = data.map((h) => ({
+            id: h.id,
+            name: h.name,
+            city: h.city,
+            area: h.district || h.address,
+            rating: h.rating,
+            reviewCount: h.reviewCount,
+            ratingText: h.ratingText || "Xuất sắc",
+            imageUrl: h.coverImage || (h.images && h.images[0]) || "",
+            amenities: h.amenities || [],
+            originalPrice: h.originalPrice,
+            salePrice: h.pricePerNight,
+            discountPercent: h.discountPercent || 25,
+            isPopular: h.isPopular,
+            badge: h.badge,
+            distanceToBeach: h.distanceToBeach,
+          }));
+          setHotels(mapped);
+        }
+      })
+      .catch((err) => console.warn("[FeaturedHotelsSection] Fetch error:", err));
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedCity]);
 
   const cities = ["Tất cả", "Đà Nẵng", "Nha Trang", "Phú Quốc", "Đà Lạt", "Vũng Tàu"];
 
   const filteredHotels =
     selectedCity === "Tất cả"
-      ? FEATURED_HOTELS_DATA
-      : FEATURED_HOTELS_DATA.filter((h) => h.city === selectedCity);
+      ? hotels
+      : hotels.filter((h) => h.city === selectedCity);
 
   return (
     <section

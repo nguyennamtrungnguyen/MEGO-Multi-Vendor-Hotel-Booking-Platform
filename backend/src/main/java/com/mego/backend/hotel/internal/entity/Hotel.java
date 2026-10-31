@@ -98,6 +98,11 @@ public class Hotel extends BaseEntity {
     @Column(name = "distance_to_center_km", precision = 6, scale = 2)
     private BigDecimal distanceToCenterKm;
 
+    /** Loại hình cơ sở lưu trú (hotel, resort, villa, apartment, homestay). */
+    @Builder.Default
+    @Column(name = "property_type", length = 50)
+    private String propertyType = "hotel";
+
     /** Trạng thái duyệt của admin – mặc định PENDING khi đăng ký. */
     @NotNull
     @Enumerated(EnumType.STRING)

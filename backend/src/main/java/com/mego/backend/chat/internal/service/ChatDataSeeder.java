@@ -396,6 +396,18 @@ public class ChatDataSeeder implements ApplicationRunner {
                 FROM inventory_room_types
                 """, tomorrow);
 
+        // 6. Cập nhật property_type cho từng khách sạn
+        try {
+            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'hotel' WHERE slug = 'grand-sunrise-boutique-hotel-da-nang'");
+            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'resort' WHERE slug = 'furama-resort-da-nang'");
+            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'resort' WHERE slug = 'intercontinental-danang-sun-peninsula'");
+            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'resort' WHERE slug = 'jw-marriott-phu-quoc'");
+            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'resort' WHERE slug = 'vinpearl-resort-spa-nha-trang'");
+            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'resort' WHERE slug = 'dalat-edensee-lake-resort'");
+            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'hotel' WHERE slug = 'the-imperial-hotel-vung-tau'");
+            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'hotel' WHERE slug = 'saigon-luxury-hotel-center'");
+        } catch (Exception ignored) {}
+
         log.info("[ChatDataSeeder] Đã đồng bộ 8 khách sạn và 16 hạng phòng chuẩn của sàn MeGo vào CSDL MariaDB.");
     }
 

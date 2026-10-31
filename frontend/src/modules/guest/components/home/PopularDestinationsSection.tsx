@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { POPULAR_DESTINATIONS, TOP_DESTINATIONS_CONFIG } from "../../data/homeData";
 import type { DestinationItem } from "../../types/homeTypes";
+import { HotelsService } from "../../../../services/hotels.service";
 import ProvincesGalleryModal from "./ProvincesGalleryModal";
 
 // ─── Config ──────────────────────────────────────────────────────────────────
@@ -71,8 +72,36 @@ const DestinationCard: React.FC<DestinationCardProps> = ({ dest }) => (
 
 export const PopularDestinationsSection: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [destList, setDestList] = useState<DestinationItem[]>(POPULAR_DESTINATIONS);
   const { displayCount, totalProvinces } = TOP_DESTINATIONS_CONFIG;
-  const topDestinations = POPULAR_DESTINATIONS.slice(0, displayCount);
+
+  useEffect(() => {
+    let isMounted = true;
+    HotelsService.fetchDestinations()
+      .then((data: any[]) => {
+        if (isMounted && data && data.length > 0) {
+          const mapped: DestinationItem[] = data.map((d) => ({
+            id: d.slug || String(d.id),
+            name: d.name,
+            cityKey: d.cityKey || d.name,
+            tagline: d.description || "",
+            badgeLabel: d.badgeLabel || d.name.toUpperCase(),
+            accommodationBadge: d.accommodationBadge || "500+ chỗ ở",
+            hotelCount: d.hotelCount || 20,
+            imageUrl: d.imageUrl,
+            startingPrice: d.startingPrice,
+          }));
+          setDestList(mapped);
+        }
+      })
+      .catch((err) => console.warn("[PopularDestinationsSection] Fetch error:", err));
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const topDestinations = destList.slice(0, displayCount);
 
   return (
     <section

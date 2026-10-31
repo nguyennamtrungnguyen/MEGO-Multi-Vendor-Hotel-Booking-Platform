@@ -1,10 +1,14 @@
 package com.mego.backend.auth.internal.controller;
 
+import com.mego.backend.auth.internal.dto.request.ForgotPasswordRequest;
 import com.mego.backend.auth.internal.dto.request.LoginRequest;
 import com.mego.backend.auth.internal.dto.request.RegisterRequest;
+import com.mego.backend.auth.internal.dto.request.ResetPasswordRequest;
 import com.mego.backend.auth.internal.dto.request.ResendOtpRequest;
 import com.mego.backend.auth.internal.dto.request.VerifyOtpRequest;
 import com.mego.backend.auth.internal.dto.response.AuthResponse;
+import com.mego.backend.auth.internal.dto.response.ForgotPasswordResponse;
+import com.mego.backend.auth.internal.dto.response.ResetPasswordResponse;
 import com.mego.backend.auth.internal.service.AuthService;
 import com.mego.backend.shared.dto.MessageResponse;
 import jakarta.validation.Valid;
@@ -102,5 +106,35 @@ public class AuthController {
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest req) {
         AuthResponse response = authService.login(req);
         return ResponseEntity.ok(response);
+    }
+
+    // -----------------------------------------------------------------------
+    // POST /api/auth/forgot-password
+    // -----------------------------------------------------------------------
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ForgotPasswordResponse> forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
+        ForgotPasswordResponse response = authService.forgotPassword(req);
+        return ResponseEntity.ok(response);
+    }
+
+    // -----------------------------------------------------------------------
+    // POST /api/auth/reset-password
+    // -----------------------------------------------------------------------
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ResetPasswordResponse> resetPassword(@Valid @RequestBody ResetPasswordRequest req) {
+        ResetPasswordResponse response = authService.resetPassword(req);
+        return ResponseEntity.ok(response);
+    }
+
+    // -----------------------------------------------------------------------
+    // GET /api/auth/validate-reset-token
+    // -----------------------------------------------------------------------
+
+    @GetMapping("/validate-reset-token")
+    public ResponseEntity<java.util.Map<String, Object>> validateResetToken(@RequestParam("token") String token) {
+        boolean valid = authService.validateResetToken(token);
+        return ResponseEntity.ok(java.util.Map.of("valid", valid));
     }
 }

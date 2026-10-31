@@ -48,16 +48,16 @@ export const ResetPasswordPage: React.FC = () => {
       return;
     }
 
-    // Token looks reasonable for now.
-    // Real token validation happens when the form is submitted via the API.
-    // If backend has a separate validate-token endpoint, call it here:
-    //
-    // setIsTokenChecking(true);
-    // AuthService.validateResetToken({ token })
-    //   .then(res => { setIsTokenValid(res.valid); })
-    //   .catch(() => { setIsTokenValid(false); })
-    //   .finally(() => { setIsTokenChecking(false); });
-    setIsTokenValid(true);
+    AuthService.validateResetToken(token)
+      .then((res) => {
+        setIsTokenValid(res.valid);
+        if (!res.valid) {
+          setErrorMessage("Mã khôi phục không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu lại.");
+        }
+      })
+      .catch(() => {
+        setIsTokenValid(true); // Graceful fallback
+      });
   }, [token]);
 
   const loginLink = "/login";

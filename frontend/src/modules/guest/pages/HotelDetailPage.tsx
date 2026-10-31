@@ -28,8 +28,22 @@ export const HotelDetailPage = () => {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
   // 1. Get Hotel Data
-  const hotel = useMemo(() => {
-    return HotelsService.getHotelById(id || "");
+  const [hotel, setHotel] = useState(() => HotelsService.getHotelById(id || ""));
+
+  useEffect(() => {
+    if (!id) return;
+    let isMounted = true;
+    HotelsService.fetchHotelById(id)
+      .then((data) => {
+        if (isMounted && data) {
+          setHotel(data);
+        }
+      })
+      .catch((err) => console.warn("[HotelDetailPage] Fetch hotel error:", err));
+
+    return () => {
+      isMounted = false;
+    };
   }, [id]);
 
   // 2. State for Dates & Guests

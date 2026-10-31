@@ -47,6 +47,52 @@ public class EmailService {
     }
 
     /**
+     * Gửi email khôi phục mật khẩu.
+     */
+    @Async
+    public void sendPasswordResetEmail(String toEmail, String resetLink, String fullName) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setTo(toEmail);
+            helper.setSubject("MeGo – Yêu cầu đặt lại mật khẩu");
+            helper.setText(buildResetPasswordEmailHtml(fullName, resetLink), true);
+
+            mailSender.send(message);
+            log.info("[EmailService] Đã gửi email đặt lại mật khẩu tới: {}", toEmail);
+
+        } catch (MessagingException e) {
+            log.error("[EmailService] Gửi email đặt lại mật khẩu thất bại tới {}: {}", toEmail, e.getMessage());
+        }
+    }
+
+    private String buildResetPasswordEmailHtml(String fullName, String resetLink) {
+        return """
+                <div style="font-family: Arial, sans-serif; max-width: 480px; margin: auto;
+                            border: 1px solid #e0e0e0; border-radius: 8px; padding: 32px;">
+                  <h2 style="color: #FF6B35; margin-bottom: 4px;">MeGo</h2>
+                  <p style="color: #555;">Xin chào <strong>%s</strong>,</p>
+                  <p style="color: #555;">Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản MeGo của bạn.</p>
+                  <div style="text-align: center; margin: 24px 0;">
+                    <a href="%s" style="background-color: #1677FF; color: white; padding: 12px 24px;
+                               text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                      Đặt lại mật khẩu
+                    </a>
+                  </div>
+                  <p style="color: #888; font-size: 13px;">
+                    ⏱ Liên kết có hiệu lực trong <strong>30 phút</strong>.<br>
+                    Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email và mật khẩu của bạn vẫn an toàn.
+                  </p>
+                  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
+                  <p style="color: #bbb; font-size: 11px; text-align: center;">
+                    © 2026 MeGo – Đặt phòng khách sạn trực tuyến
+                  </p>
+                </div>
+                """.formatted(fullName, resetLink);
+    }
+
+    /**
      * Tạo nội dung HTML cho email OTP.
      */
     private String buildOtpEmailHtml(String fullName, String otpCode) {

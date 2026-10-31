@@ -20,4 +20,7 @@ public interface RoomTypeRepository extends JpaRepository<RoomType, Long> {
 
     /** Lấy tất cả loại phòng của khách sạn (kể cả inactive – dùng cho partner dashboard). */
     List<RoomType> findByHotelId(Long hotelId);
+
+    /** Lấy phòng có giá cơ bản thấp nhất để hiển thị giá từ ... */
+    java.util.Optional<RoomType> findFirstByHotelIdAndActiveTrueOrderByBasePriceAsc(Long hotelId);
 }

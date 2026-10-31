@@ -1,3 +1,4 @@
+import apiClient from "./apiClient";
 import { MOCK_HOTELS } from "../data/hotels";
 import type {
   HotelItem,
@@ -8,6 +9,129 @@ import type {
 } from "../types/hotel";
 
 export const HotelsService = {
+  /**
+   * Gọi API Spring Boot backend: GET /api/hotels với đầy đủ bộ lọc, tìm kiếm và phân trang
+   * Tự động fallback sang mock data nếu máy chủ chưa bật hoặc lỗi kết nối.
+   */
+  async fetchHotels(
+    params: HotelSearchParams,
+    filters?: HotelFilterState
+  ): Promise<PaginatedResult<HotelItem>> {
+    try {
+      const queryParams: Record<string, any> = {
+        keyword: params.keyword,
+        destination: params.destination,
+        checkIn: params.checkIn,
+        checkOut: params.checkOut,
+        guests: params.guests,
+        rooms: params.rooms,
+        sort: params.sort,
+        page: params.page,
+        limit: params.limit,
+      };
+
+      if (filters?.stars && filters.stars.length > 0) {
+        queryParams.stars = filters.stars.join(",");
+      }
+      if (filters?.propertyTypes && filters.propertyTypes.length > 0) {
+        queryParams.types = filters.propertyTypes.join(",");
+      }
+      if (filters?.amenities && filters.amenities.length > 0) {
+        queryParams.amenities = filters.amenities.join(",");
+      }
+      if (filters?.policies && filters.policies.length > 0) {
+        queryParams.policies = filters.policies.join(",");
+      }
+      if (filters?.priceRange) {
+        queryParams.priceRange = filters.priceRange;
+      }
+      if (typeof filters?.minPrice === "number") {
+        queryParams.minPrice = filters.minPrice;
+      }
+      if (typeof filters?.maxPrice === "number") {
+        queryParams.maxPrice = filters.maxPrice;
+      }
+
+      const res = await apiClient.get<PaginatedResult<HotelItem>>("/hotels", {
+        params: queryParams,
+      });
+
+      if (res.data && res.data.items && res.data.items.length > 0) {
+        return res.data;
+      }
+      return this.getHotels(params, filters);
+    } catch (err) {
+      console.warn("[HotelsService] Fallback to mock data:", err);
+      return this.getHotels(params, filters);
+    }
+  },
+
+  /**
+   * Lấy chi tiết khách sạn từ backend: GET /api/hotels/:idOrSlug
+   */
+  async fetchHotelById(id: string): Promise<HotelItem> {
+    try {
+      const res = await apiClient.get<HotelItem>(`/hotels/${encodeURIComponent(id)}`);
+      if (res.data && res.data.id) {
+        return res.data;
+      }
+      return this.getHotelById(id);
+    } catch (err) {
+      console.warn("[HotelsService] Fallback to hotel mock:", err);
+      return this.getHotelById(id);
+    }
+  },
+
+  /**
+   * Lấy chi tiết phòng từ backend: GET /api/hotels/:hotelId/rooms/:roomId
+   */
+  async fetchRoomById(
+    hotelId: string,
+    roomId: string
+  ): Promise<{ hotel: HotelItem; room: HotelRoom } | null> {
+    try {
+      const res = await apiClient.get<{ hotel: HotelItem; room: HotelRoom }>(
+        `/hotels/${encodeURIComponent(hotelId)}/rooms/${encodeURIComponent(roomId)}`
+      );
+      if (res.data && res.data.hotel && res.data.room) {
+        return res.data;
+      }
+      return this.getRoomById(hotelId, roomId);
+    } catch (err) {
+      console.warn("[HotelsService] Fallback to room mock:", err);
+      return this.getRoomById(hotelId, roomId);
+    }
+  },
+
+  /**
+   * Lấy danh sách khách sạn ưu đãi/nổi bật: GET /api/hotels/featured
+   */
+  async fetchFeaturedHotels(city?: string): Promise<HotelItem[]> {
+    try {
+      const res = await apiClient.get<HotelItem[]>("/hotels/featured", {
+        params: city && city !== "Tất cả" ? { city } : undefined,
+      });
+      if (res.data && res.data.length > 0) {
+        return res.data;
+      }
+      return MOCK_HOTELS;
+    } catch {
+      return MOCK_HOTELS;
+    }
+  },
+
+  /**
+   * Lấy danh sách điểm đến: GET /api/destinations
+   */
+  async fetchDestinations(): Promise<any[]> {
+    try {
+      const res = await apiClient.get("/destinations");
+      return res.data;
+    } catch {
+      return [];
+    }
+  },
+
   getHotels(
     params: HotelSearchParams,
     filters?: HotelFilterState

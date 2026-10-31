@@ -3,13 +3,19 @@ package com.mego.backend.auth.internal.service;
 import com.mego.backend.shared.security.JwtProvider;
 import com.mego.backend.auth.internal.domain.RoleName;
 import com.mego.backend.auth.internal.domain.UserStatus;
+import com.mego.backend.auth.internal.dto.request.ForgotPasswordRequest;
 import com.mego.backend.auth.internal.dto.request.LoginRequest;
 import com.mego.backend.auth.internal.dto.request.RegisterRequest;
+import com.mego.backend.auth.internal.dto.request.ResetPasswordRequest;
 import com.mego.backend.auth.internal.dto.request.VerifyOtpRequest;
 import com.mego.backend.auth.internal.dto.response.AuthResponse;
+import com.mego.backend.auth.internal.dto.response.ForgotPasswordResponse;
+import com.mego.backend.auth.internal.dto.response.ResetPasswordResponse;
 import com.mego.backend.auth.internal.entity.EmailOtpCode;
+import com.mego.backend.auth.internal.entity.PasswordResetToken;
 import com.mego.backend.auth.internal.entity.User;
 import com.mego.backend.auth.internal.repository.EmailOtpCodeRepository;
+import com.mego.backend.auth.internal.repository.PasswordResetTokenRepository;
 import com.mego.backend.auth.internal.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 /**
  * Service xử lý nghiệp vụ đăng ký và đăng nhập cho MeGo.
@@ -51,6 +58,7 @@ public class AuthService {
 
     private final UserRepository          userRepository;
     private final EmailOtpCodeRepository  otpRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordEncoder         passwordEncoder;
     private final AuthenticationManager   authenticationManager;
     private final JwtProvider             jwtProvider;
@@ -220,6 +228,80 @@ public class AuthService {
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .approvalStatus(approvalStatus)
+                .build();
+    }
+
+    // -----------------------------------------------------------------------
+    // QUÊN VÀ ĐẶT LẠI MẬT KHẨU
+    // -----------------------------------------------------------------------
+
+    /**
+     * Gửi yêu cầu đặt lại mật khẩu. Luôn trả lời trung tính vì lý do bảo mật.
+     */
+    @Transactional
+    public ForgotPasswordResponse forgotPassword(ForgotPasswordRequest req) {
+        String email = req.getEmail().trim().toLowerCase();
+        userRepository.findByEmail(email).ifPresent(user -> {
+            // Vô hiệu token cũ
+            passwordResetTokenRepository.invalidateAllByEmail(email);
+
+            // Tạo token mới
+            String token = UUID.randomUUID().toString().replace("-", "");
+            PasswordResetToken resetToken = PasswordResetToken.builder()
+                    .email(email)
+                    .token(token)
+                    .expiredAt(LocalDateTime.now().plusMinutes(30))
+                    .used(false)
+                    .build();
+            passwordResetTokenRepository.save(resetToken);
+
+            String resetLink = "http://localhost:5173/reset-password?token=" + token;
+            emailService.sendPasswordResetEmail(email, resetLink, user.getFullName());
+            log.info("[AuthService] Đã tạo reset token cho email: {}", email);
+        });
+
+        return ForgotPasswordResponse.builder()
+                .success(true)
+                .message("Nếu email tồn tại trên hệ thống, chúng tôi đã gửi liên kết khôi phục mật khẩu.")
+                .cooldownSeconds(60)
+                .build();
+    }
+
+    /**
+     * Xác minh token khôi phục mật khẩu.
+     */
+    public boolean validateResetToken(String token) {
+        if (token == null || token.isBlank()) return false;
+        return passwordResetTokenRepository.findValidToken(token, LocalDateTime.now()).isPresent();
+    }
+
+    /**
+     * Đặt lại mật khẩu với token.
+     */
+    @Transactional
+    public ResetPasswordResponse resetPassword(ResetPasswordRequest req) {
+        PasswordResetToken resetToken = passwordResetTokenRepository
+                .findValidToken(req.getToken(), LocalDateTime.now())
+                .orElseThrow(() -> new IllegalArgumentException("Mã khôi phục không hợp lệ hoặc đã hết hạn."));
+
+        if (!req.getNewPassword().equals(req.getConfirmPassword()) && req.getConfirmPassword() != null) {
+            throw new IllegalArgumentException("Mật khẩu xác nhận không khớp.");
+        }
+
+        User user = userRepository.findByEmail(resetToken.getEmail())
+                .orElseThrow(() -> new IllegalArgumentException("Tài khoản không tồn tại."));
+
+        user.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
+        userRepository.save(user);
+
+        resetToken.setUsed(true);
+        passwordResetTokenRepository.save(resetToken);
+
+        log.info("[AuthService] Đã đặt lại mật khẩu thành công cho: {}", user.getEmail());
+
+        return ResetPasswordResponse.builder()
+                .success(true)
+                .message("Mật khẩu đã được cập nhật thành công. Vui lòng đăng nhập bằng mật khẩu mới.")
                 .build();
     }
 

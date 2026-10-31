@@ -3,154 +3,252 @@
 /* Tailwind v4: cấu hình dark mode dùng class .dark trên <html> */
 @variant dark (&:where(.dark, .dark *));
 
-@theme {
-  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --color-mego-primary: #004CCD;
-  --color-mego-primary-hover: #003db3;
-  --color-mego-blue: #1677FF;
-  --color-mego-bg: #F9F9FF;
-  --color-mego-surface: #FFFFFF;
-  --color-mego-text-primary: #111C2D;
-  --color-mego-text-secondary: #424656;
-  --color-mego-tertiary: #00A389;
-  --color-mego-tertiary-light: #E0F7F4;
-  --color-mego-outline: #E2E8F0;
+/* ============================================================================
+   MEGO LUXURY HOSPITALITY DESIGN SYSTEM — SINGLE SOURCE OF TRUTH
+   Chủ đạo: Deep Midnight Navy (#0F223D)
+   Nhấn (Accent): Champagne Gold (#B8935A)
+   Nền sáng ấm: Warm Ivory (#FAF8F5) & Pure Surface (#FFFFFF)
+   Typography: Playfair Display (Serif) + Be Vietnam Pro (Sans)
+   ============================================================================ */
 
-  /* Material 3 & MeGo Color Palette from uudai.txt */
-  --color-primary: #004CCD;
-  --color-primary-container: #0F62FE;
-  --color-surface-tint: #0052DD;
+@theme {
+  /* Typography Families */
+  --font-sans: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+
+  /* Core Brand Tokens (Tailwind classes: bg-primary, text-primary, border-primary, bg-accent, text-accent...) */
+  --color-primary: var(--brand-primary);
+  --color-primary-hover: var(--brand-primary-hover);
+  --color-primary-light: var(--brand-primary-light);
+  --color-primary-subtle: var(--brand-primary-bg);
+
+  --color-accent: var(--brand-accent);
+  --color-accent-hover: var(--brand-accent-hover);
+  --color-accent-light: var(--brand-accent-light);
+  --color-accent-subtle: var(--brand-accent-bg);
+
+  /* Surface & Canvas Tokens (bg-canvas, bg-surface, bg-surface-subtle, bg-surface-muted) */
+  --color-canvas: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-surface-subtle: var(--bg-surface-secondary);
+  --color-surface-muted: var(--bg-muted);
+
+  /* Typography Ink Tokens (text-ink, text-ink-secondary, text-ink-muted) */
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+
+  /* Border Tokens (border-subtle, border-divider) */
+  --color-subtle: var(--border-default);
+  --color-divider: var(--border-light);
+
+  /* Status Tokens (text-status-success, bg-status-success-bg, etc.) */
+  --color-status-success: var(--status-success);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-error: var(--status-error);
+  --color-status-error-bg: var(--status-error-bg);
+
+  /* Legacy alias tokens mapped to Luxury Palette so existing classes automatically harmonize */
+  --color-mego-primary: #0F223D;
+  --color-mego-primary-hover: #1E3A5F;
+  --color-mego-blue: #0F223D;
+  --color-mego-bg: #FAF8F5;
+  --color-mego-surface: #FFFFFF;
+  --color-mego-text-primary: #141C2B;
+  --color-mego-text-secondary: #4A5568;
+  --color-mego-tertiary: #1F6F54;
+  --color-mego-tertiary-light: #EBF5F0;
+  --color-mego-outline: #E6E1DA;
+
+  --color-primary-container: #1E3A5F;
+  --color-surface-tint: #0F223D;
   --color-surface-container-lowest: #FFFFFF;
-  --color-surface-container-low: #F0F3FF;
-  --color-surface-container: #E7EEFF;
-  --color-surface-container-high: #DEE8FF;
-  --color-surface-bright: #F9F9FF;
-  --color-tertiary: #006072;
-  --color-tertiary-fixed: #AFECFF;
-  --color-on-tertiary-fixed: #001F27;
+  --color-surface-container-low: #F3EFEA;
+  --color-surface-container: #EAE4DC;
+  --color-surface-container-high: #E0D9CE;
+  --color-surface-bright: #FAF8F5;
+  --color-tertiary: #96733C;
+  --color-tertiary-fixed: #F9F4EB;
+  --color-on-tertiary-fixed: #2C200E;
   --color-on-primary: #FFFFFF;
-  --color-on-primary-container: #F3F3FF;
-  --color-error: #BA1A1A;
-  --color-error-container: #FFDAD6;
+  --color-on-primary-container: #FAF8F5;
+  --color-error: #A83232;
+  --color-error-container: #FCEEED;
   --color-on-error: #FFFFFF;
-  --color-on-surface: #111C2D;
-  --color-on-surface-variant: #424656;
-  --color-outline: #737687;
-  --color-outline-variant: #C3C6D8;
-  --color-inverse-surface: #263143;
-  --color-inverse-on-surface: #ECF1FF;
-  --color-on-background: #111C2D;
-  --color-secondary-fixed: #D2E4FF;
-  --color-on-secondary-fixed: #001C37;
-  --color-primary-fixed: #DBE1FF;
-  --color-on-primary-fixed: #00174C;
+  --color-on-surface: #141C2B;
+  --color-on-surface-variant: #4A5568;
+  --color-outline: #7B8494;
+  --color-outline-variant: #E6E1DA;
+  --color-inverse-surface: #141C2B;
+  --color-inverse-on-surface: #FAF8F5;
+  --color-on-background: #141C2B;
+  --color-secondary-fixed: #EDF2F8;
+  --color-on-secondary-fixed: #0F223D;
+  --color-primary-fixed: #EDF2F8;
+  --color-on-primary-fixed: #091526;
+
+  /* Unified Luxury Shadows */
+  --shadow-card: 0 4px 20px -2px rgb(20 28 43 / 0.05), 0 1px 3px -1px rgb(20 28 43 / 0.03);
+  --shadow-elevated: 0 12px 32px -4px rgb(20 28 43 / 0.08), 0 4px 12px -2px rgb(20 28 43 / 0.04);
+  --shadow-floating: 0 20px 48px -8px rgb(20 28 43 / 0.12);
 }
 
 /* ============================================
-   CSS VARIABLES THEME SYSTEM
-   Dùng data-theme attribute trên <html>
+   CSS VARIABLES THEME SYSTEM (Light & Dark)
    ============================================ */
 
-/* Light Mode (mặc định) */
 :root,
 [data-theme="light"] {
-  --bg-page: #F9F9FF;
+  /* Surfaces (Warm Ivory & Alabaster) */
+  --bg-page: #FAF8F5;
   --bg-surface: #FFFFFF;
-  --bg-surface-secondary: #F8FAFC;
+  --bg-surface-secondary: #F3EFEA;
   --bg-surface-elevated: #FFFFFF;
-  --bg-surface-hover: #F0F4FF;
-  --bg-muted: #F1F5F9;
+  --bg-surface-hover: #F5F1EB;
+  --bg-muted: #EAE4DC;
   --bg-input: #FFFFFF;
 
-  --text-primary: #111C2D;
-  --text-secondary: #424656;
-  --text-muted: #64748B;
-  --text-placeholder: #94A3B8;
+  /* Typography Ink */
+  --text-primary: #141C2B;
+  --text-secondary: #4A5568;
+  --text-muted: #7B8494;
+  --text-placeholder: #9AA2B1;
   --text-on-primary: #FFFFFF;
 
-  --border-default: #E2E8F0;
-  --border-light: #F1F5F9;
-  --border-focus: #1677FF;
+  /* Borders & Dividers */
+  --border-default: #E6E1DA;
+  --border-light: #EFECE6;
+  --border-focus: #0F223D;
+  --divider: #E6E1DA;
 
-  --header-bg: #FFFFFF;
-  --header-border: #E5E7EB;
-  --header-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05);
+  /* Primary: Deep Midnight Navy */
+  --brand-primary: #0F223D;
+  --brand-primary-hover: #1E3A5F;
+  --brand-primary-light: #2B4C7E;
+  --brand-primary-bg: #EDF2F8;
+  --brand-primary-bg-hover: #DCE6F2;
+
+  /* Accent: Warm Champagne Gold */
+  --brand-accent: #B8935A;
+  --brand-accent-hover: #96733C;
+  --brand-accent-light: #D4B483;
+  --brand-accent-bg: #F9F4EB;
+  --brand-accent-border: #E6D5B8;
+
+  /* Semantic Status Colors */
+  --status-success: #1F6F54;
+  --status-success-bg: #EBF5F0;
+  --status-success-border: #BFE0D2;
+
+  --status-warning: #B4690E;
+  --status-warning-bg: #FDF4E7;
+  --status-warning-border: #F3D5A8;
+
+  --status-error: #A83232;
+  --status-error-bg: #FCEEED;
+  --status-error-border: #F2C2C0;
+
+  /* Component Tokens */
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --header-border: #E6E1DA;
+  --header-shadow: 0 1px 2px 0 rgb(20 28 43 / 0.04);
 
   --card-bg: #FFFFFF;
-  --card-border: #E2E8F0;
-  --card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.08);
+  --card-border: #E6E1DA;
+  --card-shadow: 0 4px 20px -2px rgb(20 28 43 / 0.05), 0 1px 3px -1px rgb(20 28 43 / 0.03);
 
   --dropdown-bg: #FFFFFF;
-  --dropdown-border: #F1F5F9;
-  --dropdown-item-hover: #F0F4FF;
+  --dropdown-border: #E6E1DA;
+  --dropdown-item-hover: #F3EFEA;
 
   --popover-bg: #FFFFFF;
-  --popover-border: #F1F5F9;
+  --popover-border: #E6E1DA;
 
-  --icon-default: #4B5563;
-  --icon-hover: #1677FF;
+  --icon-default: #4A5568;
+  --icon-hover: #0F223D;
 
-  --divider: #E5E7EB;
+  --scrollbar-track: #F3EFEA;
+  --scrollbar-thumb: #C8C1B6;
 
-  --scrollbar-track: #F1F5F9;
-  --scrollbar-thumb: #CBD5E1;
-
-  /* Brand stays the same */
-  --brand-primary: #1677FF;
-  --brand-primary-hover: #0F62D4;
-  --brand-primary-bg: #EFF6FF;
-  --brand-primary-bg-hover: #DBEAFE;
+  /* Spacing & Shape Tokens */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --container-max: 1280px;
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 220ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Dark Mode */
+/* Dark Mode — Deep Obsidian & Warm Gold */
 .dark,
 [data-theme="dark"] {
-  --bg-page: #0F1623;
-  --bg-surface: #1A2235;
-  --bg-surface-secondary: #151E2E;
-  --bg-surface-elevated: #1E2A3E;
-  --bg-surface-hover: #243248;
-  --bg-muted: #1A2235;
-  --bg-input: #1E2A3E;
+  --bg-page: #0B111D;
+  --bg-surface: #131C2E;
+  --bg-surface-secondary: #182338;
+  --bg-surface-elevated: #1C2940;
+  --bg-surface-hover: #22314C;
+  --bg-muted: #182338;
+  --bg-input: #182338;
 
-  --text-primary: #E8EDF5;
-  --text-secondary: #9BAABF;
-  --text-muted: #6B7F99;
-  --text-placeholder: #4E6080;
+  --text-primary: #F4F1EA;
+  --text-secondary: #B0B8C5;
+  --text-muted: #7E899B;
+  --text-placeholder: #596579;
   --text-on-primary: #FFFFFF;
 
-  --border-default: #2A3A52;
-  --border-light: #1E2A3E;
-  --border-focus: #3B82F6;
+  --border-default: #26344D;
+  --border-light: #1D293E;
+  --border-focus: #D4B483;
+  --divider: #26344D;
 
-  --header-bg: #141C2E;
-  --header-border: #1F2D42;
-  --header-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3);
+  --brand-primary: #2B4C7E;
+  --brand-primary-hover: #39619B;
+  --brand-primary-light: #527BB8;
+  --brand-primary-bg: #182740;
+  --brand-primary-bg-hover: #213556;
 
-  --card-bg: #1A2235;
-  --card-border: #2A3A52;
-  --card-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3);
+  --brand-accent: #D4B483;
+  --brand-accent-hover: #E2C79C;
+  --brand-accent-light: #EAD6B5;
+  --brand-accent-bg: rgba(184, 147, 90, 0.16);
+  --brand-accent-border: rgba(212, 180, 131, 0.32);
 
-  --dropdown-bg: #1A2235;
-  --dropdown-border: #2A3A52;
-  --dropdown-item-hover: #243248;
+  --status-success: #47A786;
+  --status-success-bg: rgba(31, 111, 84, 0.2);
+  --status-success-border: rgba(71, 167, 134, 0.35);
 
-  --popover-bg: #1A2235;
-  --popover-border: #2A3A52;
+  --status-warning: #E09F41;
+  --status-warning-bg: rgba(180, 105, 14, 0.2);
+  --status-warning-border: rgba(224, 159, 65, 0.35);
 
-  --icon-default: #9BAABF;
-  --icon-hover: #60A5FA;
+  --status-error: #DF6565;
+  --status-error-bg: rgba(168, 50, 50, 0.2);
+  --status-error-border: rgba(223, 101, 101, 0.35);
 
-  --divider: #2A3A52;
+  --header-bg: rgba(19, 28, 46, 0.92);
+  --header-border: #26344D;
+  --header-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.35);
 
-  --scrollbar-track: #1A2235;
-  --scrollbar-thumb: #2A3A52;
+  --card-bg: #131C2E;
+  --card-border: #26344D;
+  --card-shadow: 0 4px 20px -2px rgb(0 0 0 / 0.35);
 
-  /* Brand stays the same - xanh dương là màu nhấn thương hiệu */
-  --brand-primary: #3B82F6;
-  --brand-primary-hover: #2563EB;
-  --brand-primary-bg: #1E3A5F;
-  --brand-primary-bg-hover: #1E40AF30;
+  --dropdown-bg: #131C2E;
+  --dropdown-border: #26344D;
+  --dropdown-item-hover: #22314C;
+
+  --popover-bg: #131C2E;
+  --popover-border: #26344D;
+
+  --icon-default: #B0B8C5;
+  --icon-hover: #D4B483;
+
+  --scrollbar-track: #131C2E;
+  --scrollbar-thumb: #26344D;
 }
 
 @layer base {
@@ -160,7 +258,15 @@
     background-color: var(--bg-page);
     overflow-x: hidden;
     scroll-behavior: smooth;
-    transition: background-color 0.2s ease, color 0.2s ease;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color var(--transition-smooth), color var(--transition-smooth);
+  }
+
+  /* Editorial Serif Headings helper */
+  .font-Editorial,
+  .font-serif {
+    font-family: var(--font-serif);
   }
 
   /* Scrollbar styling */
@@ -200,13 +306,13 @@
 .dark .bg-\[\#F4F6FC\],
 .dark .bg-\[\#F8FAFC\],
 .dark .bg-\[\#F9F9FF\],
-.dark .bg-\[#F9F9FF\] {
+.dark .bg-\[#F9F9FF\],
+.dark .bg-\[\#FAF8F5\] {
   background-color: var(--bg-page) !important;
 }
 .dark .min-h-screen {
   background-color: var(--bg-page);
 }
-/* GuestHome wrapper */
 .dark .bg-\[\#111C2D\] { background-color: var(--bg-page) !important; }
 
 /* ── Card backgrounds ── */
@@ -225,6 +331,7 @@
 .dark .text-slate-900,
 .dark .text-slate-800,
 .dark .text-\[\#111C2D\],
+.dark .text-\[\#141C2B\],
 .dark .text-\[\#2C3E50\] {
   color: var(--text-primary) !important;
 }
@@ -241,7 +348,6 @@
 .dark .text-\[\#64748B\] {
   color: var(--text-muted) !important;
 }
-/* Amber text giữ nguyên trong dark (vẫn readable) */
 .dark .text-amber-800 {
   color: #fcd34d !important;
 }
@@ -270,6 +376,7 @@
 }
 .dark .border-\[#E5E7EB\],
 .dark .border-\[#E2E8F0\],
+.dark .border-\[#E6E1DA\],
 .dark .border-white\/80 {
   border-color: var(--header-border) !important;
 }
@@ -287,13 +394,13 @@
 }
 .dark .bg-blue-100 {
   background-color: var(--brand-primary-bg) !important;
-  color: var(--brand-primary) !important;
+  color: var(--brand-accent) !important;
 }
 .dark .bg-teal-50 {
-  background-color: rgba(0, 163, 137, 0.15) !important;
+  background-color: var(--status-success-bg) !important;
 }
 .dark .bg-teal-100 {
-  background-color: rgba(0, 163, 137, 0.25) !important;
+  background-color: var(--status-success-bg) !important;
 }
 .dark .bg-sky-50 {
   background-color: var(--bg-surface-secondary) !important;
@@ -301,11 +408,11 @@
   color: var(--text-secondary) !important;
 }
 .dark .text-blue-800 {
-  color: #93c5fd !important;
+  color: var(--brand-accent-light) !important;
 }
 .dark .text-blue-700,
 .dark .text-blue-600 {
-  color: #60a5fa !important;
+  color: var(--brand-accent) !important;
 }
 .dark .border-blue-100,
 .dark .border-blue-300 {
@@ -333,8 +440,8 @@
 }
 .dark .hover\:border-blue-100:hover,
 .dark .hover\:border-blue-200:hover {
-  border-color: var(--brand-primary) !important;
-  opacity: 0.5;
+  border-color: var(--brand-accent) !important;
+  opacity: 0.6;
 }
 
 /* ── Inputs & Form ── */
@@ -351,23 +458,19 @@
 }
 
 /* ── Hotel / Benefit / Testimonial cards ── */
-/* Catch card với background cụ thể */
 .dark .bg-gray-50\/70 {
   background-color: var(--bg-surface-secondary) !important;
 }
-/* Amenity chips */
 .dark .bg-gray-50.border.border-gray-100 {
   background-color: var(--bg-muted) !important;
   border-color: var(--border-light) !important;
   color: var(--text-secondary) !important;
 }
-/* Amber rating badge */
 .dark .bg-amber-50 {
-  background-color: rgba(120, 80, 0, 0.25) !important;
+  background-color: var(--brand-accent-bg) !important;
 }
-/* Rating text in amber */
 .dark .text-amber-800 {
-  color: #fcd34d !important;
+  color: var(--brand-accent-light) !important;
 }
 
 /* ── Filter tabs (FeaturedHotelsSection) ── */
@@ -380,7 +483,7 @@
   background-color: var(--bg-surface-hover) !important;
 }
 
-/* ── Blue brand badges (section labels) ── */
+/* ── Brand badges (section labels) ── */
 .dark .bg-blue-50 {
   background-color: var(--brand-primary-bg) !important;
 }
@@ -399,7 +502,7 @@
   background-color: color-mix(in srgb, var(--brand-primary-bg) 70%, transparent) !important;
 }
 
-/* ── Dividers (bg-gray-200 used as separator) ── */
+/* ── Dividers ── */
 .dark .bg-gray-200 {
   background-color: var(--border-default) !important;
 }
@@ -428,18 +531,16 @@
   border-color: var(--border-light) !important;
 }
 
-/* ── MeGoClubBanner, MeGoRadarSection (nền đặc biệt) ── */
-/* Giữ nguyên gradient/màu nền của những section này vì chữ đã trắng */
-
 /* ── Footer ── */
 .dark footer {
   background-color: var(--bg-surface) !important;
   border-color: var(--border-default) !important;
 }
 
-/* ── Inline style bg-[#F9F9FF] và bg-[#F8FAFC] trong GuestHome ── */
+/* ── Inline style bg-[#F9F9FF] và bg-[#F8FAFC] ── */
 .dark [style*="background-color: rgb(249, 249, 255)"],
 .dark [style*="background-color: #F9F9FF"],
+.dark [style*="background-color: #FAF8F5"],
 .dark [style*="background-color: #F8FAFC"] {
   background-color: var(--bg-page) !important;
 }

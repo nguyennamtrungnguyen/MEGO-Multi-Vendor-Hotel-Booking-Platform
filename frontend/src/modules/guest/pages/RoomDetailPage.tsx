@@ -23,8 +23,24 @@ export const RoomDetailPage: React.FC = () => {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
   // Load hotel and room data
-  const data = useMemo(() => {
-    return HotelsService.getRoomById(hotelId || "", roomId || "");
+  const [data, setData] = useState(() =>
+    HotelsService.getRoomById(hotelId || "", roomId || "")
+  );
+
+  useEffect(() => {
+    if (!hotelId || !roomId) return;
+    let isMounted = true;
+    HotelsService.fetchRoomById(hotelId, roomId)
+      .then((res) => {
+        if (isMounted && res) {
+          setData(res);
+        }
+      })
+      .catch((err) => console.warn("[RoomDetailPage] Fetch room error:", err));
+
+    return () => {
+      isMounted = false;
+    };
   }, [hotelId, roomId]);
 
   // Search parameters for dates and occupancy
