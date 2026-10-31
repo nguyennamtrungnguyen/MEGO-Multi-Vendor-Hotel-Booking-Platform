@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { SEARCH_SUGGESTION_TAGS } from "../../data/homeData";
+import { useAppSelector } from "../../../../stores/store";
 
 interface HotelSearchFormProps {
   className?: string;
@@ -10,6 +11,7 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
   className = "",
 }) => {
   const navigate = useNavigate();
+  const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
 
   // Helper date strings (today and 2 days later)
   const today = new Date();
@@ -95,6 +97,7 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
         }}
       >
         {/* Login notice */}
+        {!isAuthenticated && (
         <div
           className="mb-3 flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-[10px] sm:text-xs"
           style={{
@@ -114,6 +117,7 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
             Đăng nhập ngay
           </button>
         </div>
+        )}
 
         {/* Search fields */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1.45fr)_minmax(220px,1.05fr)_minmax(155px,1fr)_104px] lg:items-stretch">

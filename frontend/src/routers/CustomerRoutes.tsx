@@ -11,7 +11,7 @@ const PaymentResult = lazy(() => import("../modules/customer/pages/PaymentResult
 const ProfilePage = lazy(() => import("../modules/customer/pages/CustomerProfilePage"));
 const PasswordPage = lazy(() => import("../modules/customer/pages/ChangePasswordPage"));
 const PaymentMethodsPage = lazy(() => import("../modules/customer/pages/SavedPaymentMethodsPage"));
-const BookingsPage = lazy(() => import("../modules/customer/pages/MyBookingsPage"));
+const MyBookingsPage = lazy(() => import("../modules/customer/pages/MyBookingsPage"));
 const BookingDetailPage = lazy(() => import("../modules/customer/pages/BookingDetailPage"));
 const WishlistPage = lazy(() => import("../modules/customer/pages/WishlistPage"));
 const LoyaltyPage = lazy(() => import("../modules/customer/pages/LoyaltyRewardsPage"));
@@ -48,7 +48,7 @@ export const customerRoutes: RouteObject[] = [
       { path: "payment-result", element: page(<PaymentResult />) },
       { path: "change-password", element: page(<PasswordPage />) },
       { path: "payment-methods", element: page(<PaymentMethodsPage />) },
-      { path: "bookings", element: page(<BookingsPage />) },
+      { path: "mybookings", element: page(<MyBookingsPage />) },
       { path: "bookings/:bookingId", element: page(<BookingDetailPage />) },
       { path: "wishlist", element: page(<WishlistPage />) },
       { path: "loyalty", element: page(<LoyaltyPage />) },

@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 
 interface HeaderLogoProps {
   className?: string;
@@ -7,18 +8,17 @@ interface HeaderLogoProps {
 export const HeaderLogo: React.FC<HeaderLogoProps> = ({
   className = "",
 }) => {
-  const handleLogoClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    // Cuộn mượt về đầu trang hiện tại (không chuyển trang hoặc tải lại)
+  const handleLogoClick = () => {
+    // Cuộn mượt về đầu trang khi logo được bấm ngay trên trang chủ.
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
-    <button
-      type="button"
+    <Link
+      to="/"
       onClick={handleLogoClick}
-      aria-label="MeGo - Cuộn về đầu trang"
-      title="Cuộn về đầu trang"
+      aria-label="MeGo - Về trang chủ"
+      title="Về trang chủ"
       className={`inline-flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg py-1
         transition-all duration-150 hover:opacity-85 active:scale-95 cursor-pointer bg-transparent border-none ${className}`}
     >
@@ -31,7 +31,7 @@ export const HeaderLogo: React.FC<HeaderLogoProps> = ({
           draggable={false}
         />
       </div>
-    </button>
+    </Link>
   );
 };
 
