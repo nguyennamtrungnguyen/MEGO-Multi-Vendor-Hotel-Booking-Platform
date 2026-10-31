@@ -64,6 +64,14 @@ public class User extends BaseEntity {
     @Column(name = "gender", length = 10)
     private String gender;
 
+    /** Quốc tịch (vd: Việt Nam). */
+    @Column(name = "nationality", length = 100)
+    private String nationality;
+
+    /** Địa chỉ thường trú. */
+    @Column(name = "address", length = 500)
+    private String address;
+
     /** Vai trò trong hệ thống. */
     @NotNull
     @Enumerated(EnumType.STRING)

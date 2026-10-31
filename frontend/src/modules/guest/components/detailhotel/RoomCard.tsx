@@ -37,14 +37,6 @@ export const RoomCard = ({
 
   const totalPrice = room.pricePerNight * nightsCount * quantity;
 
-  const handleDecrease = () => {
-    setQuantity((prev) => Math.max(1, prev - 1));
-  };
-
-  const handleIncrease = () => {
-    setQuantity((prev) => Math.min(maxAvailable, prev + 1));
-  };
-
   return (
     <div className="bg-white rounded-3xl border border-slate-200/90 hover:border-blue-400 p-5 sm:p-6 transition-all duration-300 shadow-xs flex flex-col md:flex-row gap-5 group">
       {/* ── 1. Room Image & Status ── */}
@@ -196,6 +188,29 @@ export const RoomCard = ({
 
           {/* Quantity Selector + CTA */}
           <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+            {!isSoldOut && (
+              <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
+                  disabled={quantity <= 1}
+                  className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 disabled:opacity-40 text-sm font-bold"
+                >
+                  -
+                </button>
+                <span className="px-3 py-1 text-xs font-bold text-slate-800">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((prev) => Math.min(maxAvailable, prev + 1))}
+                  disabled={quantity >= maxAvailable}
+                  className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 disabled:opacity-40 text-sm font-bold"
+                >
+                  +
+                </button>
+              </div>
+            )}
             <button
               type="button"
               disabled={isSoldOut}

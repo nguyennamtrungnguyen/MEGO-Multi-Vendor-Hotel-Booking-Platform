@@ -74,6 +74,9 @@ public class AppConfig {
                 .requestMatchers(HttpMethod.GET, "/api/destinations/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/room-types/**").permitAll()
 
+                // ── Customer APIs: hỗ trợ cả xác thực lẫn demo ──────────────
+                .requestMatchers("/api/customer/**").permitAll()
+
                 // ── Mọi /api/** khác → phải có JWT ───────────────────────────
                 .requestMatchers("/api/**").authenticated()
 

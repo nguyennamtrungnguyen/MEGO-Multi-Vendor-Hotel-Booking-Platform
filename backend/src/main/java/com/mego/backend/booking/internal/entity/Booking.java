@@ -1,0 +1,122 @@
+package com.mego.backend.booking.internal.entity;
+
+import com.mego.backend.booking.internal.domain.BookingStatus;
+import com.mego.backend.shared.persistence.BaseEntity;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(
+        name = "booking_bookings",
+        indexes = {
+                @Index(name = "idx_booking_code", columnList = "booking_code"),
+                @Index(name = "idx_booking_user", columnList = "user_id"),
+                @Index(name = "idx_booking_status", columnList = "status"),
+                @Index(name = "idx_booking_hotel", columnList = "hotel_id")
+        },
+        uniqueConstraints = @UniqueConstraint(name = "uq_booking_code", columnNames = "booking_code")
+)
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Booking extends BaseEntity {
+
+    @Column(name = "booking_code", nullable = false, length = 64)
+    private String bookingCode;
+
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
+
+    @Column(name = "hotel_id", length = 100)
+    private String hotelId;
+
+    @Column(name = "hotel_name", length = 255)
+    private String hotelName;
+
+    @Column(name = "hotel_address", length = 500)
+    private String hotelAddress;
+
+    @Column(name = "hotel_image_url", length = 1000)
+    private String hotelImageUrl;
+
+    @Column(name = "room_type_id", length = 100)
+    private String roomTypeId;
+
+    @Column(name = "room_name", length = 255)
+    private String roomName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    private BookingStatus status;
+
+    @Builder.Default
+    @Column(name = "payment_status", length = 30)
+    private String paymentStatus = "UNPAID";
+
+    @Builder.Default
+    @Column(name = "payment_method", length = 100)
+    private String paymentMethod = "Chưa chọn";
+
+    @Column(name = "check_in_date")
+    private LocalDate checkInDate;
+
+    @Column(name = "check_out_date")
+    private LocalDate checkOutDate;
+
+    @Column(name = "number_of_nights")
+    private int numberOfNights;
+
+    @Column(name = "number_of_rooms")
+    private int numberOfRooms;
+
+    @Column(name = "number_of_guests")
+    private int numberOfGuests;
+
+    @Column(name = "price_per_night", precision = 15, scale = 2)
+    private BigDecimal pricePerNight;
+
+    @Column(name = "taxes", precision = 15, scale = 2)
+    private BigDecimal taxes;
+
+    @Column(name = "discount", precision = 15, scale = 2)
+    private BigDecimal discount;
+
+    @Column(name = "total", precision = 15, scale = 2)
+    private BigDecimal total;
+
+    @Column(name = "hold_until")
+    private LocalDateTime holdUntil;
+
+    @Builder.Default
+    @Column(name = "reviewed")
+    private boolean reviewed = false;
+
+    @Column(name = "contact_name", length = 150)
+    private String contactName;
+
+    @Column(name = "contact_email", length = 255)
+    private String contactEmail;
+
+    @Column(name = "contact_phone", length = 30)
+    private String contactPhone;
+
+    @Column(name = "guest_name", length = 150)
+    private String guestName;
+
+    @Column(name = "special_request", columnDefinition = "TEXT")
+    private String specialRequest;
+
+    @Column(name = "cancellation_policy", length = 500)
+    private String cancellationPolicy;
+
+    @Builder.Default
+    @Column(name = "pay_at_hotel")
+    private boolean payAtHotel = false;
+}
+
