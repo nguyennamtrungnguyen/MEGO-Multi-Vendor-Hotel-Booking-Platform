@@ -32,6 +32,7 @@ docker compose up -d --build
 | :--- | :--- | :--- |
 | **Frontend Web** (Guest / Customer / Partner / Admin) | [http://localhost:5173](http://localhost:5173) | Giao diện chính của nền tảng |
 | **Backend REST API** | [http://localhost:8080/api](http://localhost:8080/api) | Spring Boot REST endpoints |
+| **Mailpit (Hộp thư kiểm tra Email)** | [http://localhost:8025](http://localhost:8025) | Giao diện xem email OTP / thông báo tức thì |
 | **MariaDB Database** | `localhost:3306` | User: `root`, Password: `rootpassword` |
 
 ---
