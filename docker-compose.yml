@@ -1,7 +1,7 @@
 services:
-  # ── 1. Database: MariaDB 11.4 ──────────────────────────────────────────
+  # ── 1. Database: MariaDB 11.7 (Native Vector Support) ──────────────────
   mariadb:
-    image: mariadb:11.4
+    image: mariadb:11.7
     container_name: mego_mariadb
     restart: unless-stopped
     environment:

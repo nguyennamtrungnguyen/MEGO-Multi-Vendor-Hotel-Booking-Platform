@@ -62,4 +62,8 @@ public interface HotelRepository extends JpaRepository<Hotel, Long>,
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"destination", "amenities"})
     @org.springframework.data.jpa.repository.Query("SELECT h FROM Hotel h WHERE h.id IN :ids")
     java.util.List<Hotel> findAllByIdWithDetails(@org.springframework.data.repository.query.Param("ids") java.util.Collection<Long> ids);
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"destination", "amenities"})
+    @org.springframework.data.jpa.repository.Query("SELECT h FROM Hotel h WHERE h.id = :id")
+    Optional<Hotel> findByIdWithDetails(@org.springframework.data.repository.query.Param("id") Long id);
 }

@@ -26,7 +26,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class GeminiEmbeddingService {
+public class GeminiEmbeddingService implements EmbeddingService {
 
     public static final int EMBEDDING_DIMENSIONS = 768;
     public static final String MODEL_NAME = "text-embedding-004";
@@ -36,6 +36,55 @@ public class GeminiEmbeddingService {
 
     @Value("${gemini.api.key:}")
     private String configuredGeminiKey;
+
+    @Override
+    public int getDimensions() {
+        return EMBEDDING_DIMENSIONS;
+    }
+
+    @Override
+    public String getModelName() {
+        return MODEL_NAME;
+    }
+
+    @Override
+    public boolean validateDimensions(List<Double> vector) {
+        return vector != null && vector.size() == EMBEDDING_DIMENSIONS;
+    }
+
+    @Override
+    public String formatVectorForMariaDb(List<Double> vector) {
+        if (vector == null || vector.isEmpty()) {
+            vector = generateZeroVector(EMBEDDING_DIMENSIONS);
+        }
+        StringBuilder sb = new StringBuilder("[");
+        for (int i = 0; i < vector.size(); i++) {
+            if (i > 0) sb.append(",");
+            sb.append(String.format(Locale.US, "%.6f", vector.get(i)));
+        }
+        sb.append("]");
+        return sb.toString();
+    }
+
+    /**
+     * Tính mã băm SHA-256 cho văn bản để phát hiện thay đổi nội dung, tránh sinh lại embedding thừa thãi.
+     */
+    public static String computeSha256(String text) {
+        if (text == null) return "";
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] hash = md.digest(text.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) hexString.append('0');
+                hexString.append(hex);
+            }
+            return hexString.toString();
+        } catch (Exception e) {
+            return Integer.toHexString(text.hashCode());
+        }
+    }
 
     /**
      * Tạo vector nhúng cho một đoạn văn bản.

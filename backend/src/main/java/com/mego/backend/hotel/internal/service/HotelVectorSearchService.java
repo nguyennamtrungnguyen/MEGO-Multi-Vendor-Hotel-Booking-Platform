@@ -1,18 +1,13 @@
 package com.mego.backend.hotel.internal.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mego.backend.hotel.HotelVectorSearchApi;
 import com.mego.backend.hotel.internal.domain.ApprovalStatus;
 import com.mego.backend.hotel.internal.dto.HotelSummaryDto;
-import com.mego.backend.hotel.internal.entity.*;
-import com.mego.backend.hotel.internal.repository.*;
-import com.mego.backend.inventory.internal.entity.RoomType;
-import com.mego.backend.inventory.internal.repository.RoomTypeRepository;
+import com.mego.backend.hotel.internal.entity.Hotel;
+import com.mego.backend.hotel.internal.repository.HotelEmbeddingDao;
+import com.mego.backend.hotel.internal.repository.HotelRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,95 +16,32 @@ import java.util.stream.Collectors;
 
 /**
  * Dịch vụ tìm kiếm thông minh bằng Vector Database (Semantic Vector Search) cho khách sạn MeGo.
- * Lưu trữ và truy vấn vector trực tiếp trên MariaDB thông qua bảng `hotel_vectors`.
+ * Sử dụng Native MariaDB Vector Storage và hàm khoảng cách SQL `VEC_DISTANCE_COSINE`.
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class HotelVectorSearchService {
+public class HotelVectorSearchService implements HotelVectorSearchApi {
 
     private final HotelRepository hotelRepository;
-    private final HotelVectorRepository hotelVectorRepository;
-    private final HotelPolicyRepository policyRepository;
-    private final RoomTypeRepository roomTypeRepository;
-    private final GeminiEmbeddingService embeddingService;
+    private final HotelEmbeddingDao hotelEmbeddingDao;
+    private final HotelEmbeddingService hotelEmbeddingService;
+    private final EmbeddingService embeddingService;
     private final HotelGuestService hotelGuestService;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
-     * Tự động đồng bộ Vector Embeddings khi ứng dụng khởi động nếu bảng vector chưa có dữ liệu.
+     * Đồng bộ vector embeddings cho toàn bộ khách sạn vào CSDL MariaDB.
      */
-    @EventListener(ApplicationReadyEvent.class)
-    public void onStartup() {
-        try {
-            long vectorCount = hotelVectorRepository.count();
-            long hotelCount = hotelRepository.count();
-            if (vectorCount == 0 && hotelCount > 0) {
-                log.info("[VectorSearch] Khởi chạy đồng bộ Vector Embeddings cho CSDL MariaDB lần đầu...");
-                syncAllHotelVectors();
-            } else {
-                log.info("[VectorSearch] Đã có {} vector embeddings trong MariaDB sẵn sàng phục vụ tìm kiếm.", vectorCount);
-            }
-        } catch (Exception ex) {
-            log.warn("[VectorSearch] Không thể tự động đồng bộ vector lúc startup: {}", ex.getMessage());
-        }
-    }
-
-    /**
-     * Đồng bộ vector embeddings cho toàn bộ khách sạn trong hệ thống vào MariaDB.
-     */
-    @Transactional
     public int syncAllHotelVectors() {
-        List<Hotel> hotels = hotelRepository.findAllActiveByStatusWithDetails(ApprovalStatus.APPROVED);
-
-        int synced = 0;
-        for (Hotel hotel : hotels) {
-            try {
-                indexSingleHotel(hotel);
-                synced++;
-            } catch (Exception ex) {
-                log.error("[VectorSearch] Lỗi khi tạo vector cho khách sạn {}: {}", hotel.getName(), ex.getMessage());
-            }
-        }
-        log.info("[VectorSearch] Hoàn tất đồng bộ {}/{} khách sạn vào Vector Database MariaDB.", synced, hotels.size());
-        return synced;
-    }
-
-    /**
-     * Đánh chỉ mục vector cho 1 khách sạn cụ thể.
-     */
-    @Transactional
-    public void indexSingleHotel(Hotel hotel) {
-        String profileText = buildHotelSemanticProfile(hotel);
-        List<Double> vector = embeddingService.embedText(profileText);
-
-        try {
-            String vectorJson = objectMapper.writeValueAsString(vector);
-
-            HotelVector hotelVector = hotelVectorRepository.findByHotelId(hotel.getId())
-                    .orElse(HotelVector.builder()
-                            .hotelId(hotel.getId())
-                            .build());
-
-            hotelVector.setHotelName(hotel.getName());
-            hotelVector.setProfileText(profileText);
-            hotelVector.setEmbeddingJson(vectorJson);
-            hotelVector.setDimensions(vector.size());
-            hotelVector.setModelName(GeminiEmbeddingService.MODEL_NAME);
-            hotelVector.setActive(hotel.isActive() && hotel.getApprovalStatus() == ApprovalStatus.APPROVED);
-
-            hotelVectorRepository.save(hotelVector);
-        } catch (Exception ex) {
-            throw new RuntimeException("Lỗi lưu vector: " + ex.getMessage(), ex);
-        }
+        return hotelEmbeddingService.indexAllHotels();
     }
 
     /**
      * Tìm kiếm khách sạn theo ngữ nghĩa (Semantic Vector Search) dựa trên câu hỏi/truy vấn của người dùng.
      *
-     * @param query Câu truy vấn tự nhiên (vd: "khách sạn lãng mạn view biển đà nẵng có hồ bơi cho kỳ trăng mật")
+     * @param query Câu truy vấn tự nhiên (vd: "khách sạn lãng mạn view biển đà nẵng có hồ bơi")
      * @param limit Số lượng kết quả tối đa muốn lấy
-     * @param minScore Ngưỡng điểm tương đồng tối thiểu (0.0 -> 1.0, mặc định khoảng 0.35 - 0.4)
+     * @param minScore Ngưỡng điểm tương đồng tối thiểu (0.0 -> 1.0, mặc định 0.05)
      * @return Danh sách HotelSummaryDto kèm matchScore (%) và matchReason
      */
     @Transactional(readOnly = true)
@@ -124,58 +56,61 @@ public class HotelVectorSearchService {
         // 1. Chuyển câu truy vấn thành Vector 768 chiều
         List<Double> queryVector = embeddingService.embedText(query);
 
-        // 2. Lấy tất cả vector khách sạn từ MariaDB
-        List<HotelVector> vectorRecords = hotelVectorRepository.findByActiveTrue();
-        if (vectorRecords.isEmpty()) {
-            log.info("[VectorSearch] Bảng vector rỗng, đang kích hoạt đồng bộ tức thời...");
-            syncAllHotelVectors();
-            vectorRecords = hotelVectorRepository.findByActiveTrue();
-        }
+        // 2. Thực hiện Native MariaDB Vector Similarity Search trên bảng `hotel_embeddings`
+        List<HotelEmbeddingDao.VectorSearchResult> searchResults =
+                hotelEmbeddingDao.searchSimilar(queryVector, maxResults * 4, threshold);
 
-        // 3. Tính toán Cosine Similarity cho từng khách sạn
-        List<VectorScoredHotel> scoredList = new ArrayList<>();
-        TypeReference<List<Double>> typeRef = new TypeReference<>() {};
-
-        for (HotelVector hv : vectorRecords) {
-            try {
-                List<Double> docVector = objectMapper.readValue(hv.getEmbeddingJson(), typeRef);
-                double similarity = GeminiEmbeddingService.cosineSimilarity(queryVector, docVector);
-
-                if (similarity >= threshold) {
-                    scoredList.add(new VectorScoredHotel(hv.getHotelId(), similarity, hv.getProfileText()));
-                }
-            } catch (Exception ex) {
-                log.warn("[VectorSearch] Không thể đọc vector của hotel {}: {}", hv.getHotelId(), ex.getMessage());
+        if (searchResults.isEmpty()) {
+            long totalEmbeddings = hotelEmbeddingDao.count();
+            if (totalEmbeddings == 0) {
+                log.info("[VectorSearch] Bảng `hotel_embeddings` rỗng, tiến hành đồng bộ tức thời...");
+                hotelEmbeddingService.indexAllHotels();
+                searchResults = hotelEmbeddingDao.searchSimilar(queryVector, maxResults * 4, threshold);
             }
         }
 
-        // 4. Sắp xếp điểm tương đồng từ cao xuống thấp
-        scoredList.sort((a, b) -> Double.compare(b.similarity(), a.similarity()));
+        if (searchResults.isEmpty()) {
+            return List.of();
+        }
 
-        // 5. Lấy thông tin chi tiết các khách sạn đứng đầu
+        // 3. Gom nhóm kết quả theo từng khách sạn và lấy điểm tương đồng cao nhất
+        Map<Long, Double> maxSimByHotel = new LinkedHashMap<>();
+        Map<Long, List<String>> matchedChunksByHotel = new LinkedHashMap<>();
+
+        for (HotelEmbeddingDao.VectorSearchResult r : searchResults) {
+            double currentSim = maxSimByHotel.getOrDefault(r.hotelId(), 0.0);
+            if (r.similarity() > currentSim) {
+                maxSimByHotel.put(r.hotelId(), r.similarity());
+            }
+            matchedChunksByHotel.computeIfAbsent(r.hotelId(), k -> new ArrayList<>()).add(r.content());
+        }
+
+        List<Map.Entry<Long, Double>> sortedHotels = new ArrayList<>(maxSimByHotel.entrySet());
+        sortedHotels.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+
+        List<Long> topIds = sortedHotels.stream().map(Map.Entry::getKey).toList();
+        Map<Long, Hotel> hotelMap = hotelRepository.findAllByIdWithDetails(topIds).stream()
+                .collect(Collectors.toMap(Hotel::getId, h -> h));
+
+        double topSim = sortedHotels.isEmpty() ? 1.0 : Math.max(0.01, sortedHotels.get(0).getValue());
+
         List<HotelSummaryDto> results = new ArrayList<>();
-        List<Long> topIds = scoredList.stream().map(VectorScoredHotel::hotelId).toList();
-        Map<Long, Hotel> hotelMap = topIds.isEmpty() ? Map.of() :
-                hotelRepository.findAllByIdWithDetails(topIds).stream()
-                        .collect(Collectors.toMap(Hotel::getId, h -> h));
-
-        double maxSim = scoredList.isEmpty() ? 1.0 : Math.max(0.01, scoredList.get(0).similarity());
-
-        for (VectorScoredHotel item : scoredList) {
+        for (Map.Entry<Long, Double> entry : sortedHotels) {
             if (results.size() >= maxResults) break;
 
-            Hotel h = hotelMap.get(item.hotelId());
+            Long hotelId = entry.getKey();
+            Hotel h = hotelMap.get(hotelId);
             if (h != null && h.isActive() && h.getApprovalStatus() == ApprovalStatus.APPROVED) {
                 HotelSummaryDto dto = hotelGuestService.mapToSummaryDto(h);
 
-                // Điểm % trực quan cho giao diện (từ 70% đến 99% theo độ tương đồng tương đối)
-                double relativeRatio = item.similarity() / maxSim;
+                // Điểm % trực quan cho giao diện
+                double relativeRatio = entry.getValue() / topSim;
                 double matchPercent = Math.round((70.0 + relativeRatio * 29.0) * 10.0) / 10.0;
                 dto.setMatchScore(matchPercent);
 
-                // Tạo tóm tắt điểm phù hợp ngữ nghĩa
-                String reason = buildMatchReason(query, item.profileText(), h);
-                dto.setMatchReason(reason);
+                List<String> matchedContents = matchedChunksByHotel.getOrDefault(hotelId, List.of());
+                String combinedText = String.join(" ", matchedContents);
+                dto.setMatchReason(buildMatchReason(query, combinedText, h));
 
                 results.add(dto);
             }
@@ -184,63 +119,26 @@ public class HotelVectorSearchService {
         return results;
     }
 
-    // ─── Xây dựng văn bản đặc trưng ngữ nghĩa (Semantic Profile) ──────────────
-
-    private String buildHotelSemanticProfile(Hotel hotel) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Tên khách sạn: ").append(hotel.getName()).append(". ");
-
-        if (hotel.getDestination() != null) {
-            sb.append("Điểm đến: ").append(hotel.getDestination().getName()).append(", ");
-            if (hotel.getDestination().getProvince() != null) {
-                sb.append(hotel.getDestination().getProvince()).append(". ");
-            }
+    /**
+     * Trả về danh sách ID của các khách sạn phù hợp nhất cho RAG Chat Assistant.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> findTopHotelIdsForQuery(String query, int limit) {
+        if (query == null || query.isBlank()) {
+            return List.of();
         }
+        List<Double> queryVector = embeddingService.embedText(query);
+        List<HotelEmbeddingDao.VectorSearchResult> searchResults =
+                hotelEmbeddingDao.searchSimilar(queryVector, Math.max(limit * 3, 10), 0.05);
 
-        if (hotel.getAddress() != null) {
-            sb.append("Địa chỉ: ").append(hotel.getAddress()).append(". ");
-        }
-
-        sb.append("Loại hình: ").append(hotel.getPropertyType() != null ? hotel.getPropertyType() : "Khách sạn").append(". ");
-        sb.append("Tiêu chuẩn: ").append(hotel.getStarRating()).append(" sao. ");
-
-        if (hotel.getDescription() != null && !hotel.getDescription().isBlank()) {
-            sb.append("Mô tả: ").append(hotel.getDescription()).append(". ");
-        }
-
-        // Tiện nghi
-        if (hotel.getAmenities() != null && !hotel.getAmenities().isEmpty()) {
-            String amenitiesStr = hotel.getAmenities().stream()
-                    .map(Amenity::getName)
-                    .collect(Collectors.joining(", "));
-            sb.append("Tiện nghi nổi bật: ").append(amenitiesStr).append(". ");
-        }
-
-        // Chính sách
-        Optional<HotelPolicy> policyOpt = policyRepository.findByHotelId(hotel.getId());
-        if (policyOpt.isPresent()) {
-            HotelPolicy p = policyOpt.get();
-            if (p.isRefundable()) sb.append("Chính sách: Miễn phí hủy phòng. ");
-            if (p.isAllowPayAtHotel()) sb.append("Thanh toán khi nhận phòng tại khách sạn. ");
-            if (p.getChildPolicy() != null) sb.append("Trẻ em: ").append(p.getChildPolicy()).append(". ");
-            if (p.getPetPolicy() != null) sb.append("Thú cưng: ").append(p.getPetPolicy()).append(". ");
-        }
-
-        // Các hạng phòng
-        List<RoomType> roomTypes = roomTypeRepository.findByHotelIdAndActiveTrue(hotel.getId());
-        if (!roomTypes.isEmpty()) {
-            sb.append("Các hạng phòng: ");
-            for (RoomType rt : roomTypes) {
-                sb.append(rt.getName()).append(" (")
-                        .append(rt.getBedType() != null ? rt.getBedType() : "giường đôi")
-                        .append(", diện tích ").append(rt.getAreaM2() != null ? rt.getAreaM2() : 35).append("m2), ");
-            }
-        }
-
-        return sb.toString();
+        return searchResults.stream()
+                .map(HotelEmbeddingDao.VectorSearchResult::hotelId)
+                .distinct()
+                .limit(limit)
+                .toList();
     }
 
-    private String buildMatchReason(String query, String profile, Hotel h) {
+    private String buildMatchReason(String query, String content, Hotel h) {
         String q = query.toLowerCase();
         List<String> highlights = new ArrayList<>();
 
@@ -276,6 +174,4 @@ public class HotelVectorSearchService {
 
         return "Khớp ngữ nghĩa: " + String.join(" • ", highlights);
     }
-
-    private record VectorScoredHotel(Long hotelId, double similarity, String profileText) {}
 }

@@ -2,6 +2,7 @@ package com.mego.backend.admin.internal.service;
 
 import com.mego.backend.admin.internal.dto.AdminHotelDto;
 import com.mego.backend.admin.internal.dto.AdminHotelStatusRequest;
+import com.mego.backend.hotel.HotelChangedEvent;
 import com.mego.backend.hotel.internal.domain.ApprovalStatus;
 import com.mego.backend.hotel.internal.entity.Hotel;
 import com.mego.backend.hotel.internal.entity.HotelImage;
@@ -30,6 +31,7 @@ public class AdminHotelService {
     private final RoomTypeRepository roomTypeRepository;
     private final PartnerProfileRepository partnerProfileRepository;
     private final AdminAuditLogService auditLogService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<AdminHotelDto> getAllHotels(String status, String city, String search) {
@@ -93,6 +95,7 @@ public class AdminHotelService {
         }
 
         hotelRepository.save(h);
+        eventPublisher.publishEvent(new HotelChangedEvent(h.getId(), HotelChangedEvent.ChangeType.STATUS_CHANGED));
         return toDto(h);
     }
 

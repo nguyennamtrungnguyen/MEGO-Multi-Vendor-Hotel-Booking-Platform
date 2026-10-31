@@ -1,5 +1,6 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.hotel.HotelChangedEvent;
 import com.mego.backend.hotel.internal.domain.ApprovalStatus;
 import com.mego.backend.hotel.internal.entity.Amenity;
 import com.mego.backend.hotel.internal.entity.Destination;
@@ -16,6 +17,7 @@ import com.mego.backend.partner.internal.dto.*;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +38,7 @@ public class PartnerHotelService {
     private final AmenityRepository amenityRepository;
     private final DestinationRepository destinationRepository;
     private final PartnerAuthHelper authHelper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<HotelSummaryDto> listMyHotels() {
@@ -81,6 +84,7 @@ public class PartnerHotelService {
         }
 
         hotelRepository.save(h);
+        eventPublisher.publishEvent(new HotelChangedEvent(h.getId(), HotelChangedEvent.ChangeType.UPDATED));
         return toHotelDto(h);
     }
 
@@ -92,6 +96,7 @@ public class PartnerHotelService {
         List<Amenity> amenities = amenityRepository.findAllById(amenityIds != null ? amenityIds : List.of());
         h.setAmenities(new HashSet<>(amenities));
         hotelRepository.save(h);
+        eventPublisher.publishEvent(new HotelChangedEvent(h.getId(), HotelChangedEvent.ChangeType.UPDATED));
         return toHotelDto(h);
     }
 
@@ -168,6 +173,7 @@ public class PartnerHotelService {
         p.setOtherRules(req.getOtherRules());
 
         hotelPolicyRepository.save(p);
+        eventPublisher.publishEvent(new HotelChangedEvent(hotelId, HotelChangedEvent.ChangeType.UPDATED));
         return toPolicyDto(p);
     }
 

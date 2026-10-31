@@ -3,6 +3,7 @@ package com.mego.backend.chat.internal.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mego.backend.chat.internal.dto.*;
+import com.mego.backend.hotel.HotelVectorSearchApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,6 +38,7 @@ public class ChatService {
 
     private final JdbcTemplate jdbcTemplate;
     private final RestTemplate restTemplate;
+    private final HotelVectorSearchApi vectorSearchApi;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Value("${gemini.api.key:}")
@@ -125,8 +127,11 @@ public class ChatService {
         String role = request.getRole() != null ? request.getRole().trim().toUpperCase() : "GUEST";
         String language = "en".equalsIgnoreCase(request.getLanguage()) ? "en" : "vi";
 
-        // 1. Truy vấn dữ liệu thực tế từ CSDL MariaDB
-        List<HotelRow> hotels = queryHotelsFromDb();
+        // 1. RAG Vector Search: Tìm kiếm các khách sạn liên quan nhất bằng MariaDB Vector
+        List<Long> matchedHotelIds = (vectorSearchApi != null)
+                ? vectorSearchApi.findTopHotelIdsForQuery(userMessage, 8)
+                : List.of();
+        List<HotelRow> hotels = queryHotelsFromDb(matchedHotelIds);
         Map<Long, List<RoomRow>> roomsByHotel = queryRoomsByHotelFromDb();
         List<MemberTierRow> memberTiers = queryMemberTiersFromDb();
         List<String> amenities = queryAmenitiesFromDb();
@@ -403,8 +408,51 @@ public class ChatService {
     // ─── Truy vấn trực tiếp CSDL MariaDB ──────────────────────────────────────
 
     private List<HotelRow> queryHotelsFromDb() {
+        return queryHotelsFromDb(List.of());
+    }
+
+    private List<HotelRow> queryHotelsFromDb(List<Long> matchedHotelIds) {
         try {
-            return jdbcTemplate.query("""
+            if (matchedHotelIds == null || matchedHotelIds.isEmpty()) {
+                return jdbcTemplate.query("""
+                        SELECT h.id, h.name, h.slug,
+                               d.name AS destination_name, d.province,
+                               h.address, h.star_rating, h.avg_rating, h.review_count,
+                               h.check_in_time, h.check_out_time, h.distance_to_center_km, h.description,
+                               p.free_cancel_before_hours, p.cancellation_fee_percent,
+                               p.refundable, p.allow_pay_at_hotel, p.child_policy, p.pet_policy
+                        FROM hotel_hotels h
+                        LEFT JOIN hotel_destinations d ON h.destination_id = d.id
+                        LEFT JOIN hotel_policies p ON p.hotel_id = h.id
+                        WHERE h.active = true
+                        ORDER BY h.star_rating DESC, h.avg_rating DESC
+                        LIMIT 20
+                        """,
+                        (rs, rowNum) -> new HotelRow(
+                                rs.getLong("id"),
+                                rs.getString("name"),
+                                rs.getString("slug"),
+                                rs.getString("destination_name"),
+                                rs.getString("province"),
+                                rs.getString("address"),
+                                rs.getInt("star_rating"),
+                                rs.getBigDecimal("avg_rating"),
+                                rs.getInt("review_count"),
+                                rs.getString("check_in_time"),
+                                rs.getString("check_out_time"),
+                                rs.getBigDecimal("distance_to_center_km"),
+                                rs.getString("description"),
+                                (Integer) rs.getObject("free_cancel_before_hours"),
+                                rs.getBigDecimal("cancellation_fee_percent"),
+                                (Boolean) rs.getObject("refundable"),
+                                (Boolean) rs.getObject("allow_pay_at_hotel"),
+                                rs.getString("child_policy"),
+                                rs.getString("pet_policy")
+                        ));
+            }
+
+            String inSql = String.join(",", Collections.nCopies(matchedHotelIds.size(), "?"));
+            String sql = String.format("""
                     SELECT h.id, h.name, h.slug,
                            d.name AS destination_name, d.province,
                            h.address, h.star_rating, h.avg_rating, h.review_count,
@@ -414,31 +462,32 @@ public class ChatService {
                     FROM hotel_hotels h
                     LEFT JOIN hotel_destinations d ON h.destination_id = d.id
                     LEFT JOIN hotel_policies p ON p.hotel_id = h.id
-                    WHERE h.active = true
-                    ORDER BY h.star_rating DESC, h.avg_rating DESC
-                    LIMIT 20
-                    """,
-                    (rs, rowNum) -> new HotelRow(
-                            rs.getLong("id"),
-                            rs.getString("name"),
-                            rs.getString("slug"),
-                            rs.getString("destination_name"),
-                            rs.getString("province"),
-                            rs.getString("address"),
-                            rs.getInt("star_rating"),
-                            rs.getBigDecimal("avg_rating"),
-                            rs.getInt("review_count"),
-                            rs.getString("check_in_time"),
-                            rs.getString("check_out_time"),
-                            rs.getBigDecimal("distance_to_center_km"),
-                            rs.getString("description"),
-                            (Integer) rs.getObject("free_cancel_before_hours"),
-                            rs.getBigDecimal("cancellation_fee_percent"),
-                            (Boolean) rs.getObject("refundable"),
-                            (Boolean) rs.getObject("allow_pay_at_hotel"),
-                            rs.getString("child_policy"),
-                            rs.getString("pet_policy")
-                    ));
+                    WHERE h.active = true AND h.id IN (%s)
+                    """, inSql);
+
+            List<HotelRow> list = jdbcTemplate.query(sql, (rs, rowNum) -> new HotelRow(
+                    rs.getLong("id"),
+                    rs.getString("name"),
+                    rs.getString("slug"),
+                    rs.getString("destination_name"),
+                    rs.getString("province"),
+                    rs.getString("address"),
+                    rs.getInt("star_rating"),
+                    rs.getBigDecimal("avg_rating"),
+                    rs.getInt("review_count"),
+                    rs.getString("check_in_time"),
+                    rs.getString("check_out_time"),
+                    rs.getBigDecimal("distance_to_center_km"),
+                    rs.getString("description"),
+                    (Integer) rs.getObject("free_cancel_before_hours"),
+                    rs.getBigDecimal("cancellation_fee_percent"),
+                    (Boolean) rs.getObject("refundable"),
+                    (Boolean) rs.getObject("allow_pay_at_hotel"),
+                    rs.getString("child_policy"),
+                    rs.getString("pet_policy")
+            ), matchedHotelIds.toArray());
+
+            return list.isEmpty() ? queryHotelsFromDb(List.of()) : list;
         } catch (Exception ex) {
             log.warn("[ChatService] Không thể truy vấn bảng hotel_hotels: {}", ex.getMessage());
             return List.of();
