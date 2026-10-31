@@ -14,6 +14,15 @@ import com.mego.backend.customer.internal.repository.CustomerVoucherRepository;
 import com.mego.backend.customer.internal.repository.CustomerWishlistRepository;
 import com.mego.backend.customer.internal.repository.PointHistoryRepository;
 import com.mego.backend.customer.internal.repository.SavedPaymentMethodRepository;
+import com.mego.backend.review.ReviewRepository;
+import com.mego.backend.review.internal.domain.ReviewStatus;
+import com.mego.backend.review.internal.entity.Review;
+import com.mego.backend.shared.exception.BadRequestException;
+import com.mego.backend.hotel.internal.entity.Hotel;
+import com.mego.backend.hotel.internal.repository.HotelRepository;
+import com.mego.backend.customer.internal.service.CustomerNotificationService;
+import com.mego.backend.partner.internal.entity.PartnerNotification;
+import com.mego.backend.partner.internal.repository.PartnerNotificationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -43,6 +52,10 @@ public class CustomerService {
     private final CustomerVoucherRepository voucherRepository;
     private final PointHistoryRepository pointHistoryRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CustomerNotificationService customerNotificationService;
+    private final PartnerNotificationRepository partnerNotificationRepository;
+    private final HotelRepository hotelRepository;
+    private final ReviewRepository reviewRepository;
 
     public User getCurrentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -215,6 +228,7 @@ public class CustomerService {
 
         bookingRepository.save(booking);
         log.info("[CustomerService] Đã tạo booking mới: {} cho user: {}", bookingCode, user.getEmail());
+        notifyOnBookingCreated(booking, user);
         return mapToBookingDto(booking);
     }
 
@@ -232,6 +246,7 @@ public class CustomerService {
             booking.setPaymentStatus("REFUNDED");
         }
         bookingRepository.save(booking);
+        notifyOnBookingCancelled(booking, user);
         return mapToBookingDto(booking);
     }
 
@@ -254,7 +269,230 @@ public class CustomerService {
         booking.setStatus(isPayAtHotel || "PAID".equals(booking.getPaymentStatus()) ? BookingStatus.CONFIRMED : BookingStatus.PENDING_PAYMENT);
 
         bookingRepository.save(booking);
+        notifyOnPaymentConfirmed(booking, user);
         return mapToBookingDto(booking);
+    }
+
+    private void notifyOnBookingCreated(Booking booking, User user) {
+        try {
+            customerNotificationService.createNotification(
+                    user.getId(),
+                    "Đặt phòng thành công!",
+                    "Đơn đặt phòng " + booking.getHotelName() + " (Mã: " + booking.getBookingCode() + ") đã được tạo.",
+                    "booking",
+                    "/customer/bookings"
+            );
+
+            Long hotelId = parseHotelId(booking.getHotelId());
+            if (hotelId != null) {
+                hotelRepository.findById(hotelId).ifPresent(h -> {
+                    if (h.getPartnerProfileId() != null) {
+                        partnerNotificationRepository.save(PartnerNotification.builder()
+                                .partnerProfileId(h.getPartnerProfileId())
+                                .hotelId(h.getId())
+                                .title("Đơn đặt phòng mới #" + booking.getBookingCode())
+                                .description("Khách hàng " + booking.getContactName() + " vừa đặt phòng " + booking.getRoomName() + " (" + booking.getCheckInDate() + " - " + booking.getCheckOutDate() + ").")
+                                .timeLabel("Vừa xong")
+                                .read(false)
+                                .toUrl("/partner/bookings")
+                                .build());
+                    }
+                });
+            }
+        } catch (Exception e) {
+            log.warn("[CustomerService] Gửi thông báo đặt phòng thất bại: {}", e.getMessage());
+        }
+    }
+
+    private void notifyOnBookingCancelled(Booking booking, User user) {
+        try {
+            customerNotificationService.createNotification(
+                    user.getId(),
+                    "Hủy đặt phòng thành công",
+                    "Đơn đặt phòng " + booking.getBookingCode() + " tại " + booking.getHotelName() + " đã được hủy.",
+                    "booking",
+                    "/customer/bookings"
+            );
+
+            Long hotelId = parseHotelId(booking.getHotelId());
+            if (hotelId != null) {
+                hotelRepository.findById(hotelId).ifPresent(h -> {
+                    if (h.getPartnerProfileId() != null) {
+                        partnerNotificationRepository.save(PartnerNotification.builder()
+                                .partnerProfileId(h.getPartnerProfileId())
+                                .hotelId(h.getId())
+                                .title("Yêu cầu hủy phòng #" + booking.getBookingCode())
+                                .description("Khách hàng " + booking.getContactName() + " đã gửi yêu cầu hủy đơn.")
+                                .timeLabel("Vừa xong")
+                                .read(false)
+                                .toUrl("/partner/cancellations")
+                                .build());
+                    }
+                });
+            }
+        } catch (Exception e) {
+            log.warn("[CustomerService] Gửi thông báo hủy thất bại: {}", e.getMessage());
+        }
+    }
+
+    private void notifyOnPaymentConfirmed(Booking booking, User user) {
+        try {
+            customerNotificationService.createNotification(
+                    user.getId(),
+                    "Thanh toán thành công!",
+                    "Thanh toán cho đơn đặt phòng #" + booking.getBookingCode() + " đã được xác nhận.",
+                    "booking",
+                    "/customer/bookings"
+            );
+
+            Long hotelId = parseHotelId(booking.getHotelId());
+            if (hotelId != null) {
+                hotelRepository.findById(hotelId).ifPresent(h -> {
+                    if (h.getPartnerProfileId() != null) {
+                        partnerNotificationRepository.save(PartnerNotification.builder()
+                                .partnerProfileId(h.getPartnerProfileId())
+                                .hotelId(h.getId())
+                                .title("Thanh toán hoàn tất #" + booking.getBookingCode())
+                                .description("Khách hàng đã thanh toán qua " + booking.getPaymentMethod() + ".")
+                                .timeLabel("Vừa xong")
+                                .read(false)
+                                .toUrl("/partner/bookings")
+                                .build());
+                    }
+                });
+            }
+        } catch (Exception e) {
+            log.warn("[CustomerService] Gửi thông báo thanh toán thất bại: {}", e.getMessage());
+        }
+    }
+
+    private Long parseHotelId(String hotelIdStr) {
+        if (hotelIdStr == null || hotelIdStr.isBlank()) return null;
+        try {
+            return Long.parseLong(hotelIdStr);
+        } catch (NumberFormatException e) {
+            String digits = hotelIdStr.replaceAll("\\D+", "");
+            if (!digits.isEmpty()) {
+                try {
+                    return Long.parseLong(digits);
+                } catch (NumberFormatException ignored) {}
+            }
+            return null;
+        }
+    }
+
+    @Transactional
+    public PublicReviewDto submitReview(String idOrCode, ReviewSubmitRequest req) {
+        User user = getCurrentUser();
+        Booking booking = findBookingByIdOrCode(idOrCode, user.getId());
+
+        if (booking.isReviewed()) {
+            throw new BadRequestException("Đơn đặt phòng này đã được đánh giá trước đó.");
+        }
+
+        Long hotelNumericId = parseHotelId(booking.getHotelId());
+        int rating = req.getRating() != null ? Math.max(1, Math.min(10, req.getRating())) : 10;
+        String tier = user.getLoyaltyPoints() >= 3000 ? "DIAMOND" : (user.getLoyaltyPoints() >= 1500 ? "GOLD" : (user.getLoyaltyPoints() >= 500 ? "SILVER" : "BRONZE"));
+
+        Review review = Review.builder()
+                .hotelId(hotelNumericId != null ? hotelNumericId : 1L)
+                .bookingId(booking.getId())
+                .bookingCode(booking.getBookingCode())
+                .roomTypeName(booking.getRoomName())
+                .guestName(user.getFullName())
+                .memberTier(tier)
+                .travelType(req.getTravelerType() != null ? req.getTravelerType() : "Gia đình")
+                .stayFrom(booking.getCheckInDate())
+                .stayTo(booking.getCheckOutDate())
+                .rating(rating)
+                .cleanliness(req.getCleanliness() != null ? req.getCleanliness() : 5)
+                .service(req.getService() != null ? req.getService() : 5)
+                .amenities(req.getAmenities() != null ? req.getAmenities() : 5)
+                .location(req.getLocation() != null ? req.getLocation() : 5)
+                .value(req.getValue() != null ? req.getValue() : 5)
+                .title(req.getTitle() != null ? req.getTitle() : "Kỳ nghỉ tại " + booking.getHotelName())
+                .content(req.getComment() != null ? req.getComment() : "Dịch vụ phòng rất tốt và sạch sẽ.")
+                .photoUrls(req.getPhotoUrls() != null ? req.getPhotoUrls() : List.of())
+                .status(ReviewStatus.VISIBLE)
+                .build();
+
+        review = reviewRepository.save(review);
+
+        booking.setReviewed(true);
+        bookingRepository.save(booking);
+
+        if (hotelNumericId != null) {
+            Optional<Hotel> hotelOpt = hotelRepository.findById(hotelNumericId);
+            if (hotelOpt.isPresent()) {
+                Hotel hotel = hotelOpt.get();
+                int currentCount = hotel.getReviewCount();
+                BigDecimal currentAvg = hotel.getAvgRating() != null ? hotel.getAvgRating() : BigDecimal.valueOf(9.0);
+                BigDecimal newAvg = currentAvg.multiply(BigDecimal.valueOf(currentCount))
+                        .add(BigDecimal.valueOf(rating))
+                        .divide(BigDecimal.valueOf(currentCount + 1), 2, RoundingMode.HALF_UP);
+                hotel.setReviewCount(currentCount + 1);
+                hotel.setAvgRating(newAvg);
+                hotelRepository.save(hotel);
+
+                if (hotel.getPartnerProfileId() != null) {
+                    partnerNotificationRepository.save(PartnerNotification.builder()
+                            .partnerProfileId(hotel.getPartnerProfileId())
+                            .hotelId(hotel.getId())
+                            .title("Đánh giá mới #" + booking.getBookingCode())
+                            .description("Khách hàng " + user.getFullName() + " vừa đánh giá " + rating + " sao cho khách sạn " + hotel.getName() + ".")
+                            .timeLabel("Vừa xong")
+                            .read(false)
+                            .toUrl("/partner/reviews")
+                            .build());
+                }
+            }
+        }
+
+        customerNotificationService.createNotification(
+                user.getId(),
+                "Cảm ơn bạn đã gửi đánh giá!",
+                "Đánh giá của bạn về kỳ nghỉ tại " + booking.getHotelName() + " đã được ghi nhận.",
+                "booking",
+                "/customer/mybookings"
+        );
+
+        log.info("[CustomerService] Đã gửi review mới cho booking: {} bởi user: {}", booking.getBookingCode(), user.getEmail());
+        return mapToPublicReviewDto(review);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PublicReviewDto> getReviewsByHotel(Long hotelId) {
+        List<Review> list = reviewRepository.findByHotelIdAndStatusOrderByCreatedAtDesc(hotelId, ReviewStatus.VISIBLE);
+        if (list.isEmpty()) {
+            list = reviewRepository.findByHotelIdOrderByCreatedAtDesc(hotelId);
+        }
+        return list.stream().map(this::mapToPublicReviewDto).collect(Collectors.toList());
+    }
+
+    private PublicReviewDto mapToPublicReviewDto(Review r) {
+        String stayDate = r.getStayFrom() != null
+                ? "Tháng " + r.getStayFrom().format(DateTimeFormatter.ofPattern("MM/yyyy"))
+                : (r.getCreatedAt() != null ? "Tháng " + r.getCreatedAt().format(DateTimeFormatter.ofPattern("MM/yyyy")) : "Gần đây");
+
+        String ratingText = r.getRating() >= 9 ? "Tuyệt vời" : (r.getRating() >= 8 ? "Rất tốt" : "Hài lòng");
+
+        return PublicReviewDto.builder()
+                .id(r.getId() != null ? String.valueOf(r.getId()) : "rev-1")
+                .authorName(r.getGuestName() != null ? r.getGuestName() : "Khách hàng MeGo")
+                .authorAvatar("https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=120&q=80")
+                .rating(r.getRating())
+                .ratingText(ratingText)
+                .stayDate(stayDate)
+                .roomType(r.getRoomTypeName() != null ? r.getRoomTypeName() : "Phòng tiêu chuẩn")
+                .travelerType(r.getTravelType() != null ? r.getTravelType() : "Gia đình")
+                .comment(r.getContent())
+                .likes(12)
+                .photoUrls(r.getPhotoUrls())
+                .replyContent(r.getReplyContent())
+                .repliedAt(r.getRepliedAt())
+                .repliedBy(r.getRepliedBy())
+                .createdAt(r.getCreatedAt())
+                .build();
     }
 
     @Transactional(readOnly = true)

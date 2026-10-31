@@ -4,7 +4,7 @@ import com.mego.backend.admin.internal.dto.AdminReviewDto;
 import com.mego.backend.admin.internal.dto.ReviewModerationActionRequest;
 import com.mego.backend.review.internal.domain.ReviewStatus;
 import com.mego.backend.review.internal.entity.Review;
-import com.mego.backend.review.internal.repository.ReviewRepository;
+import com.mego.backend.review.ReviewRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

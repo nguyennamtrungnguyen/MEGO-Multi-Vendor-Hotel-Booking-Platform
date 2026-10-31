@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "react-toastify";
 import AddPhotoAlternateOutlined from "@mui/icons-material/AddPhotoAlternateOutlined";
 import ArrowBackIosNewRounded from "@mui/icons-material/ArrowBackIosNewRounded";
@@ -6,6 +6,7 @@ import ArrowForwardIosRounded from "@mui/icons-material/ArrowForwardIosRounded";
 import DeleteOutlineOutlined from "@mui/icons-material/DeleteOutlineOutlined";
 import StarRounded from "@mui/icons-material/StarRounded";
 import partnerHotelApi from "../../services/partnerHotelApi";
+import apiClient from "../../../../services/apiClient";
 import type { HotelDto, HotelImageRequest } from "../../types/backend.types";
 import { inputClassName } from "../onboarding/formStyles";
 import SaveBar from "../shared/SaveBar";
@@ -21,6 +22,7 @@ const normalize = (images: HotelImageRequest[]): HotelImageRequest[] => {
 };
 
 const isHttpUrl = (value: string) => {
+  if (value.startsWith("/uploads/")) return true;
   try {
     const url = new URL(value);
     return url.protocol === "https:" || url.protocol === "http:";
@@ -40,7 +42,36 @@ export const ImagesTab = ({ hotel, onSaved, onDirtyChange }: ImagesTabProps) => 
   const [newUrl, setNewUrl] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const dirty = JSON.stringify(images) !== JSON.stringify(toRequests(hotel));
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (images.length >= MAX_IMAGES) {
+      toast.error(`Tối đa ${MAX_IMAGES} ảnh cho mỗi khách sạn.`);
+      return;
+    }
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await apiClient.post<{ url: string }>("/upload", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      if (res.data?.url) {
+        const url = res.data.url;
+        setImages((current) => normalize([...current, { url, caption: file.name.replace(/\.[^/.]+$/, ""), primary: false, sortOrder: current.length }]));
+        toast.success("Tải ảnh từ máy lên thành công!");
+      }
+    } catch {
+      toast.error("Không thể tải ảnh lên máy chủ. Vui lòng thử lại.");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -89,24 +120,39 @@ export const ImagesTab = ({ hotel, onSaved, onDirtyChange }: ImagesTabProps) => 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="rounded-2xl border border-slate-200 p-4">
-        <label htmlFor="hotel-image-url" className="block text-sm font-semibold text-slate-700">Thêm ảnh bằng đường dẫn</label>
+        <label htmlFor="hotel-image-url" className="block text-sm font-semibold text-slate-700">Thêm ảnh khách sạn</label>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row">
           <input
             id="hotel-image-url"
             value={newUrl}
             onChange={(event) => { setNewUrl(event.target.value); setUrlError(null); }}
             onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addImage(); } }}
-            placeholder="https://..."
+            placeholder="https://... hoặc đường dẫn ảnh"
             className={inputClassName(!!urlError, false)}
           />
-          <button type="button" onClick={addImage} className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-50 px-4 py-2.5 text-sm font-semibold text-[#1677FF] hover:bg-blue-100">
-            <AddPhotoAlternateOutlined sx={{ fontSize: 18 }} /> Thêm ảnh
+          <button type="button" onClick={addImage} className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-50 px-4 py-2.5 text-sm font-semibold text-[#1677FF] hover:bg-blue-100 cursor-pointer">
+            <AddPhotoAlternateOutlined sx={{ fontSize: 18 }} /> Thêm link
+          </button>
+          <input
+            type="file"
+            ref={fileInputRef}
+            className="hidden"
+            accept="image/*"
+            onChange={handleFileUpload}
+          />
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-600 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+          >
+            <AddPhotoAlternateOutlined sx={{ fontSize: 18 }} /> {uploading ? "Đang tải..." : "Tải ảnh từ máy"}
           </button>
         </div>
         {urlError ? (
           <p className="mt-1.5 text-xs font-semibold text-red-500">{urlError}</p>
         ) : (
-          <p className="mt-1.5 text-xs text-slate-500">Tải ảnh trực tiếp từ máy sẽ có khi backend hỗ trợ upload. Ảnh đầu tiên được chọn làm ảnh đại diện nếu chưa chọn.</p>
+          <p className="mt-1.5 text-xs text-slate-500">Hỗ trợ dán đường dẫn ảnh hoặc tải trực tiếp ảnh từ máy tính. Ảnh đầu tiên được chọn làm ảnh đại diện nếu chưa chọn.</p>
         )}
       </div>
 

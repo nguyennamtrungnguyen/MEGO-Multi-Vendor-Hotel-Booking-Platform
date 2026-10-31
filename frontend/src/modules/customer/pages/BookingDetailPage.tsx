@@ -34,6 +34,24 @@ export default function BookingDetailPage() {
   const [error, setError] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewRating, setReviewRating] = useState<number>(5);
+  const [reviewComment, setReviewComment] = useState<string>("");
+  const [submittingReview, setSubmittingReview] = useState<boolean>(false);
+
+  const handleReviewSubmit = async () => {
+    if (!booking) return;
+    setSubmittingReview(true);
+    try {
+      await customerApiMethods.submitReview(booking.id, reviewRating, reviewComment);
+      setBooking({ ...booking, reviewed: true });
+      setReviewOpen(false);
+      toast.success("Cảm ơn bạn đã gửi đánh giá kỳ nghỉ!");
+    } catch {
+      toast.error("Không thể gửi đánh giá. Vui lòng thử lại sau.");
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
   const load = () => {
     customerApiMethods
       .getBooking(bookingId)
@@ -260,25 +278,30 @@ export default function BookingDetailPage() {
       </Dialog>
       <Dialog open={reviewOpen} onClose={() => setReviewOpen(false)}>
         <DialogTitle>Đánh giá kỳ nghỉ</DialogTitle>
-        <DialogContent>
-          <Rating defaultValue={5} />
+        <DialogContent className="space-y-4 pt-2">
+          <Rating
+            value={reviewRating}
+            max={10}
+            onChange={(_, val) => setReviewRating(val || 5)}
+          />
           <TextField
             fullWidth
             multiline
             minRows={3}
+            value={reviewComment}
+            onChange={(e) => setReviewComment(e.target.value)}
+            placeholder="Chia sẻ trải nghiệm của bạn về phòng nghỉ, nhân viên và tiện ích khách sạn..."
             label="Nhận xét phòng và dịch vụ"
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setReviewOpen(false)}>Đóng</Button>
+          <Button onClick={() => setReviewOpen(false)} disabled={submittingReview}>Đóng</Button>
           <Button
-            onClick={() => {
-              setBooking({ ...booking, reviewed: true });
-              setReviewOpen(false);
-              toast.success("Cảm ơn bạn đã đánh giá.");
-            }}
+            variant="contained"
+            onClick={handleReviewSubmit}
+            disabled={submittingReview}
           >
-            Gửi đánh giá
+            {submittingReview ? "Đang gửi..." : "Gửi đánh giá"}
           </Button>
         </DialogActions>
       </Dialog>

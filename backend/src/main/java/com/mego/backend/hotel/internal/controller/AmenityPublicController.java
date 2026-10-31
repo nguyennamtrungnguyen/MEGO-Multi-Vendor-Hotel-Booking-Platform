@@ -1,9 +1,9 @@
 package com.mego.backend.hotel.internal.controller;
 
 import com.mego.backend.hotel.internal.domain.AmenityScope;
+import com.mego.backend.hotel.internal.dto.AmenityDto;
 import com.mego.backend.hotel.internal.entity.Amenity;
 import com.mego.backend.hotel.internal.repository.AmenityRepository;
-import com.mego.backend.partner.internal.dto.AmenityDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { DEMO_NOTIFICATIONS } from "./headerData";
 import type { NotificationItem } from "./types";
+import { customerApiMethods } from "../../modules/customer/services/customerApi";
 
 interface NotificationPopoverProps {
   className?: string;
@@ -18,6 +19,20 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   useEffect(() => {
+    let active = true;
+    customerApiMethods.getNotifications()
+      .then((items) => {
+        if (active && items && items.length > 0) {
+          setNotifications(items as NotificationItem[]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
         popoverRef.current &&
@@ -32,6 +47,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
 
   const markAllAsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    void customerApiMethods.markAllNotificationsRead();
   };
 
   const markItemAsRead = (id: string) => {

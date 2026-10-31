@@ -486,6 +486,37 @@ export const customerApiMethods = {
     });
   },
 
+  submitReview: async (bookingId: string, rating: number, comment: string): Promise<any> => {
+    try {
+      const res = await apiClient.post(`/customer/bookings/${encodeURIComponent(bookingId)}/reviews`, {
+        rating,
+        comment,
+      });
+      return res.data;
+    } catch (e) {
+      console.warn("[customerApi] submitReview error:", e);
+      throw e;
+    }
+  },
+
+  getNotifications: async (): Promise<any[]> => {
+    try {
+      const res = await apiClient.get<any[]>("/customer/notifications");
+      if (res.data) return res.data;
+    } catch (e) {
+      console.warn("[customerApi] Fallback getNotifications:", e);
+    }
+    return [];
+  },
+
+  markAllNotificationsRead: async (): Promise<void> => {
+    try {
+      await apiClient.put("/customer/notifications/read-all");
+    } catch (e) {
+      console.warn("[customerApi] markAllNotificationsRead error:", e);
+    }
+  },
+
   exportCustomerData: () => exportCustomerData(),
   importCustomerData: (value: unknown) => importCustomerData(value),
   resetCustomerData: () => resetStore(),

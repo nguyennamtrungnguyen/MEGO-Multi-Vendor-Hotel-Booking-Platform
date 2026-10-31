@@ -1,6 +1,7 @@
 package com.mego.backend.customer.internal.controller;
 
 import com.mego.backend.customer.internal.dto.*;
+import com.mego.backend.customer.internal.service.CustomerNotificationService;
 import com.mego.backend.customer.internal.service.CustomerService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import java.util.Map;
 public class CustomerController {
 
     private final CustomerService customerService;
+    private final CustomerNotificationService notificationService;
 
     @GetMapping("/data")
     public ResponseEntity<CustomerDataDto> getCustomerData() {
@@ -124,6 +126,43 @@ public class CustomerController {
                 "serviceFeeRate", 0,
                 "holdMinutes", 10
         ));
+    }
+
+    // ── Customer Reviews ───────────────────────────────────────────────────
+
+    @PostMapping("/bookings/{idOrCode}/reviews")
+    public ResponseEntity<PublicReviewDto> submitReview(
+            @PathVariable String idOrCode,
+            @RequestBody ReviewSubmitRequest request
+    ) {
+        return ResponseEntity.ok(customerService.submitReview(idOrCode, request));
+    }
+
+    @PostMapping("/reviews")
+    public ResponseEntity<PublicReviewDto> submitReviewFromBody(
+            @RequestBody ReviewSubmitRequest request
+    ) {
+        String idOrCode = request.getBookingId();
+        return ResponseEntity.ok(customerService.submitReview(idOrCode, request));
+    }
+
+    // ── Customer Notifications ─────────────────────────────────────────────
+
+    @GetMapping("/notifications")
+    public ResponseEntity<List<CustomerNotificationDto>> getNotifications() {
+        return ResponseEntity.ok(notificationService.getNotifications());
+    }
+
+    @PutMapping("/notifications/{id}/read")
+    public ResponseEntity<Map<String, String>> markNotificationRead(@PathVariable Long id) {
+        notificationService.markAsRead(id);
+        return ResponseEntity.ok(Map.of("message", "Đã đánh dấu thông báo là đã đọc."));
+    }
+
+    @PutMapping("/notifications/read-all")
+    public ResponseEntity<Map<String, String>> markAllNotificationsRead() {
+        notificationService.markAllAsRead();
+        return ResponseEntity.ok(Map.of("message", "Đã đánh dấu tất cả thông báo là đã đọc."));
     }
 }
 

@@ -63,6 +63,7 @@ public class AppConfig {
 
                 // ── Public: Auth flow (đăng ký, đăng nhập, OTP) ──────────────
                 .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers("/api/upload/**").permitAll()
 
                 // ── Trợ lý AI Chatbox: Đặt phòng phải đăng nhập, Hỏi đáp mở public ─
                 .requestMatchers("/api/chat/book").authenticated()

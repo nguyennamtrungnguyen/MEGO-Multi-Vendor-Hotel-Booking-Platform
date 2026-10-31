@@ -5,7 +5,7 @@ import com.mego.backend.hotel.internal.repository.HotelRepository;
 import com.mego.backend.partner.internal.dto.*;
 import com.mego.backend.review.internal.domain.ReviewStatus;
 import com.mego.backend.review.internal.entity.Review;
-import com.mego.backend.review.internal.repository.ReviewRepository;
+import com.mego.backend.review.ReviewRepository;
 import com.mego.backend.shared.exception.BadRequestException;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;

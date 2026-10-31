@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Star, ThumbsUp, Sparkles, ChevronRight } from "../../../../components/common/Icons";
 import type { HotelReview } from "../../../../types/hotel";
+import apiClient from "../../../../services/apiClient";
 
 interface HotelReviewsProps {
+  hotelId?: string | number;
   rating: number;
   ratingText: string;
   reviewCount: number;
@@ -51,12 +53,29 @@ const DEFAULT_REVIEWS: HotelReview[] = [
 ];
 
 export const HotelReviews = ({
+  hotelId,
   rating,
   ratingText,
   reviewCount,
 }: HotelReviewsProps) => {
+  const [reviewList, setReviewList] = useState<HotelReview[]>(DEFAULT_REVIEWS);
   const [likesMap, setLikesMap] = useState<Record<string, number>>({});
   const [likedKeys, setLikedKeys] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!hotelId) return;
+    let active = true;
+    apiClient.get<HotelReview[]>(`/hotels/${hotelId}/reviews`)
+      .then((res) => {
+        if (active && res.data && res.data.length > 0) {
+          setReviewList(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [hotelId]);
 
   const handleLike = (id: string, initialLikes: number) => {
     if (likedKeys[id]) return;
@@ -143,7 +162,7 @@ export const HotelReviews = ({
 
       {/* ── Reviews Cards List ── */}
       <div className="space-y-4 pt-2">
-        {DEFAULT_REVIEWS.map((rev) => {
+        {reviewList.map((rev) => {
           const currentLikes = likesMap[rev.id] ?? rev.likes;
           const isLiked = likedKeys[rev.id];
 
