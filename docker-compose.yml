@@ -5,10 +5,8 @@ services:
     container_name: mego_mariadb
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-sapassword}
-      MYSQL_DATABASE: ${DB_NAME:-mego_hotel_system}
-      MYSQL_USER: ${DB_USERNAME:-root}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-sapassword}
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-sapassword}
+      MARIADB_DATABASE: ${DB_NAME:-mego_hotel_system}
     ports:
       - "3306:3306"
     volumes:
