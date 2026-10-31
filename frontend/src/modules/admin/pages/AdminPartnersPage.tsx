@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 
 interface PartnerApplication {
@@ -195,7 +196,8 @@ export const AdminPartnersPage: React.FC = () => {
     return matchesSearch && matchesTab && matchesRegion;
   });
 
-  const handleApprove = (id: string, name: string) => {
+  const handleApprove = async (id: string, name: string) => {
+    await adminApi.verifyPartner(id, "approve");
     setApplications((prev) =>
       prev.map((a) =>
         a.id === id
@@ -206,11 +208,13 @@ export const AdminPartnersPage: React.FC = () => {
     toast.success(`Hồ sơ đối tác "${name}" đã được phê duyệt và kích hoạt tài khoản Partner thành công!`);
   };
 
-  const handleRequestDocs = (name: string) => {
+  const handleRequestDocs = async (name: string) => {
+    await adminApi.verifyPartner(selectedApp.id, "request_docs");
     toast.info(`Đã phát lệnh yêu cầu bổ sung hồ sơ tới "${name}" qua Email & SMS.`);
   };
 
-  const handleReject = (id: string, name: string) => {
+  const handleReject = async (id: string, name: string) => {
+    await adminApi.verifyPartner(id, "reject");
     setApplications((prev) =>
       prev.map((a) =>
         a.id === id

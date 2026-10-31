@@ -101,4 +101,24 @@ public class User extends BaseEntity {
      */
     @Column(name = "member_tier_id")
     private Long memberTierId;
+
+    /** Thời điểm đăng nhập gần nhất. */
+    @Column(name = "last_login_at")
+    private java.time.LocalDateTime lastLoginAt;
+
+    /** Thông tin đình chỉ tài khoản. */
+    @Column(name = "suspension_reason", length = 255)
+    private String suspensionReason;
+
+    @Column(name = "suspension_note", length = 1000)
+    private String suspensionNote;
+
+    @Column(name = "suspension_duration", length = 50)
+    private String suspensionDuration;
+
+    @Column(name = "suspended_at")
+    private java.time.LocalDateTime suspendedAt;
+
+    @Column(name = "suspended_by", length = 150)
+    private String suspendedBy;
 }

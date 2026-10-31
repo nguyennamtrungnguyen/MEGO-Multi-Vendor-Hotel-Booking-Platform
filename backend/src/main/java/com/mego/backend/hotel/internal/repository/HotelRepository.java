@@ -36,6 +36,11 @@ public interface HotelRepository extends JpaRepository<Hotel, Long>,
     Page<Hotel> findByPartnerProfileId(Long partnerProfileId, Pageable pageable);
 
     /**
+     * Lấy toàn bộ danh sách khách sạn của một đối tác.
+     */
+    java.util.List<Hotel> findByPartnerProfileId(Long partnerProfileId);
+
+    /**
      * Lấy danh sách khách sạn theo trạng thái duyệt (phân trang).
      * Dùng cho trang quản trị admin.
      */

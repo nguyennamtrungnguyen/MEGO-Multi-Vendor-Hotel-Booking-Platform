@@ -52,4 +52,16 @@ public class PartnerStaff extends BaseEntity {
      */
     @Column(name = "hotel_id")
     private Long hotelId;
+
+    /**
+     * Danh sách quyền của nhân viên trong cổng đối tác.
+     */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(
+            name = "partner_staff_permissions",
+            joinColumns = @JoinColumn(name = "staff_id")
+    )
+    @Column(name = "permission", length = 50)
+    @Builder.Default
+    private java.util.List<String> permissions = new java.util.ArrayList<>();
 }

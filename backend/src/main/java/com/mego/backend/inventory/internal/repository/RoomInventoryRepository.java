@@ -48,6 +48,29 @@ public interface RoomInventoryRepository extends JpaRepository<RoomInventory, Lo
             @Param("checkOut") LocalDate checkOut
     );
 
+    @Query("""
+            SELECT ri FROM RoomInventory ri
+            WHERE ri.roomType.id IN :roomTypeIds
+              AND ri.date >= :from
+              AND ri.date <= :to
+            ORDER BY ri.date ASC
+            """)
+    List<RoomInventory> findByRoomTypeIdsAndDateBetweenInclusive(
+            @Param("roomTypeIds") List<Long> roomTypeIds,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to
+    );
+
+    @Query("""
+            SELECT ri FROM RoomInventory ri
+            WHERE ri.roomType.id = :roomTypeId
+              AND ri.date = :date
+            """)
+    java.util.Optional<RoomInventory> findByRoomTypeIdAndDate(
+            @Param("roomTypeId") Long roomTypeId,
+            @Param("date") LocalDate date
+    );
+
     // -----------------------------------------------------------------------
     // Query khóa ghi PESSIMISTIC_WRITE (chống double booking)
     // -----------------------------------------------------------------------

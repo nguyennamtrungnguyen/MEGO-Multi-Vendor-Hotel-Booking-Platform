@@ -1,10 +1,17 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 import { MOCK_AUDIT_LOGS } from "../data/adminMockData";
 import type { AuditLogEntry } from "../types/admin";
 
 export const AdminAuditLogsPage: React.FC = () => {
-  const [logs] = useState<AuditLogEntry[]>(MOCK_AUDIT_LOGS);
+  const [logs, setLogs] = useState<AuditLogEntry[]>(MOCK_AUDIT_LOGS);
+
+  useEffect(() => {
+    adminApi.getAuditLogs().then((res) => {
+      if (res && res.length > 0) setLogs(res);
+    });
+  }, []);
   const [search, setSearch] = useState("");
 
   const filtered = logs.filter(

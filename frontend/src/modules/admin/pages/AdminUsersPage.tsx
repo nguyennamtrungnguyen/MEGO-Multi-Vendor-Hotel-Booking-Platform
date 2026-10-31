@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { INITIAL_USERS } from "../data/adminMockData";
 import type { AdminUser } from "../types/admin";
 import SuspendUserModal from "../components/users/SuspendUserModal";
+import adminApi from "../services/adminApi";
 
 export const AdminUsersPage: React.FC = () => {
   const [users, setUsers] = useState<AdminUser[]>(INITIAL_USERS);
@@ -10,6 +11,21 @@ export const AdminUsersPage: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedUserForSuspend, setSelectedUserForSuspend] = useState<AdminUser | null>(null);
+
+  const loadUsers = async () => {
+    try {
+      const data = await adminApi.getUsers(roleFilter, statusFilter, search);
+      if (data && data.length > 0) {
+        setUsers(data);
+      }
+    } catch (e) {
+      console.warn("Lỗi tải users từ backend:", e);
+    }
+  };
+
+  useEffect(() => {
+    loadUsers();
+  }, [roleFilter, statusFilter]);
 
   const filteredUsers = users.filter((u) => {
     const matchesSearch =
@@ -26,7 +42,7 @@ export const AdminUsersPage: React.FC = () => {
     setSelectedUserForSuspend(user);
   };
 
-  const handleConfirmSuspend = (
+  const handleConfirmSuspend = async (
     userId: string,
     reason: string,
     note: string,
@@ -34,6 +50,9 @@ export const AdminUsersPage: React.FC = () => {
     sendNotification: boolean,
     writeAuditLog: boolean
   ) => {
+    // Gọi backend API
+    await adminApi.suspendUser(userId, { reason, note, duration, writeAuditLog });
+
     setUsers((prev) =>
       prev.map((u) => {
         if (u.id === userId) {
@@ -56,13 +75,13 @@ export const AdminUsersPage: React.FC = () => {
     if (sendNotification) {
       toast.info("Đã gửi email cảnh cáo và SMS thông báo thời hạn khóa.");
     }
-    if (writeAuditLog) {
-      console.log("Logged to Audit Trail P42:", { userId, reason, note });
-    }
     setSelectedUserForSuspend(null);
   };
 
-  const handleUnsuspend = (userId: string, userName: string) => {
+  const handleUnsuspend = async (userId: string, userName: string) => {
+    // Gọi backend API
+    await adminApi.unsuspendUser(userId);
+
     setUsers((prev) =>
       prev.map((u) => {
         if (u.id === userId) {

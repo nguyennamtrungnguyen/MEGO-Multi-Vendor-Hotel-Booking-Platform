@@ -118,5 +118,65 @@ public class Booking extends BaseEntity {
     @Builder.Default
     @Column(name = "pay_at_hotel")
     private boolean payAtHotel = false;
+
+    @Column(name = "paid_amount", precision = 15, scale = 2)
+    private BigDecimal paidAmount;
+
+    @Column(name = "room_id")
+    private Long roomId;
+
+    @Column(name = "room_number", length = 50)
+    private String roomNumber;
+
+    @Builder.Default
+    @Column(name = "adults")
+    private int adults = 2;
+
+    @Builder.Default
+    @Column(name = "children")
+    private int children = 0;
+
+    @Builder.Default
+    @Column(name = "channel", length = 50)
+    private String channel = "MEGO_WEB";
+
+    @Column(name = "member_tier", length = 50)
+    private String memberTier;
+
+    @Column(name = "checked_in_at")
+    private LocalDateTime checkedInAt;
+
+    @Column(name = "checked_out_at")
+    private LocalDateTime checkedOutAt;
+
+    @Column(name = "no_show_at")
+    private LocalDateTime noShowAt;
+
+    @Column(name = "expected_arrival", length = 20)
+    private String expectedArrival;
+
+    @Column(name = "voucher_code", length = 50)
+    private String voucherCode;
+
+    @Column(name = "request_reply", columnDefinition = "TEXT")
+    private String requestReply;
+
+    @Column(name = "cancellation_status", length = 30)
+    private String cancellationStatus;
+
+    @Column(name = "cancellation_reason", length = 500)
+    private String cancellationReason;
+
+    @Column(name = "cancellation_penalty", precision = 15, scale = 2)
+    private BigDecimal cancellationPenalty;
+
+    @Column(name = "cancellation_refund", precision = 15, scale = 2)
+    private BigDecimal cancellationRefund;
+
+    @Column(name = "cancellation_decided_at")
+    private LocalDateTime cancellationDecidedAt;
+
+    @Column(name = "cancellation_note", length = 1000)
+    private String cancellationNote;
 }
 

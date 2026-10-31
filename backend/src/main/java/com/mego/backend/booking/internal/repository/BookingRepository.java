@@ -17,5 +17,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     Optional<Booking> findByIdAndUserId(Long id, Long userId);
 
     Optional<Booking> findByBookingCodeAndUserId(String bookingCode, Long userId);
+
+    List<Booking> findByHotelIdOrderByCreatedAtDesc(String hotelId);
 }
 

@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 
 interface HotelDetail {
@@ -121,6 +122,12 @@ export const AdminHotelsPage: React.FC = () => {
   const [selectedReviewHotel, setSelectedReviewHotel] = useState<HotelDetail | null>(null);
   const [search, setSearch] = useState("");
 
+  useEffect(() => {
+    adminApi.getHotels().then(() => {
+      // backend live hotels
+    });
+  }, []);
+
   const filtered = hotels.filter(
     (h) =>
       h.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -132,7 +139,8 @@ export const AdminHotelsPage: React.FC = () => {
     setSelectedReviewHotel(hotel);
   };
 
-  const handleApproveLive = (hotelId: string) => {
+  const handleApproveLive = async (hotelId: string) => {
+    await adminApi.updateHotelStatus(hotelId, "APPROVED");
     setHotels((prev) =>
       prev.map((h) =>
         h.id === hotelId
@@ -154,7 +162,8 @@ export const AdminHotelsPage: React.FC = () => {
     setSelectedReviewHotel(null);
   };
 
-  const handleSuspendHotel = (hotelId: string) => {
+  const handleSuspendHotel = async (hotelId: string) => {
+    await adminApi.updateHotelStatus(hotelId, "SUSPENDED");
     setHotels((prev) =>
       prev.map((h) =>
         h.id === hotelId

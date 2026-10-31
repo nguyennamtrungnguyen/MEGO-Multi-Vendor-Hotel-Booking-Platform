@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 
 interface PartnerRevenueItem {
@@ -105,9 +106,32 @@ const P45_PARTNERS: PartnerRevenueItem[] = [
 
 export const AdminFinancePage: React.FC = () => {
   const [partners, setPartners] = useState<PartnerRevenueItem[]>(P45_PARTNERS);
+
+  
   const [periodTab, setPeriodTab] = useState<string>("month");
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState("all");
+
+  useEffect(() => {
+    adminApi.getSettlements(periodTab, locationFilter, search).then((res) => {
+      if (res && res.length > 0) {
+        setPartners(res.map((r) => ({
+          id: r.id,
+          code: r.code,
+          name: r.name,
+          hotelCode: r.hotelCode,
+          location: r.region || "Đà Nẵng",
+          orderCount: r.orderCount,
+          totalGmv: r.totalGmv,
+          commissionRate: r.takeRate || 15.0,
+          commissionAmount: r.commission || 0,
+          netPayout: r.netPayout,
+          status: (r.status === "paid" ? "paid" : "pending_w4") as any,
+          statusLabel: r.statusLabel || "Đã chi trả",
+        })));
+      }
+    });
+  }, [periodTab, locationFilter]);
 
   const filtered = partners.filter((p) => {
     const matchesSearch =
@@ -118,7 +142,8 @@ export const AdminFinancePage: React.FC = () => {
     return matchesSearch && matchesLocation;
   });
 
-  const handleApprovePayout = (partner: PartnerRevenueItem) => {
+  const handleApprovePayout = async (partner: PartnerRevenueItem) => {
+    await adminApi.approvePayout(partner.id, partner.netPayout);
     setPartners((prev) =>
       prev.map((item) =>
         item.id === partner.id

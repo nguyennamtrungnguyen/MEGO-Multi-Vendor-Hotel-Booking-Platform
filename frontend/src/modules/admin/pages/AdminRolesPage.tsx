@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import adminApi from "../services/adminApi";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
@@ -8,10 +9,24 @@ import {
 import type { AdminRoleItem, RolePermissionModule } from "../types/admin";
 
 export const AdminRolesPage: React.FC = () => {
-  const [roles] = useState<AdminRoleItem[]>(INITIAL_ROLES);
+  const [roles, setRoles] = useState<AdminRoleItem[]>(INITIAL_ROLES);
   const [selectedRoleId, setSelectedRoleId] = useState<string>("r-02"); // Content Moderator by default
   const [modules, setModules] = useState<RolePermissionModule[]>(INITIAL_PERMISSION_MODULES);
   const [searchRole, setSearchRole] = useState("");
+
+  useEffect(() => {
+    adminApi.getRoles().then((res) => {
+      if (res && res.length > 0) setRoles(res);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (selectedRoleId) {
+      adminApi.getRolePermissions(selectedRoleId).then((res) => {
+        if (res && res.length > 0) setModules(res);
+      });
+    }
+  }, [selectedRoleId]);
 
   const selectedRole = roles.find((r) => r.id === selectedRoleId) || roles[0];
 
@@ -41,7 +56,8 @@ export const AdminRolesPage: React.FC = () => {
     toast.info(selectAll ? "Đã bật tất cả đặc quyền cho vai trò này." : "Đã bỏ chọn tất cả đặc quyền.");
   };
 
-  const handleSavePermissions = () => {
+  const handleSavePermissions = async () => {
+    await adminApi.updateRolePermissions(selectedRole.id, modules);
     toast.success(`Đã lưu cấu hình phân quyền cho vai trò "${selectedRole.name}"!`);
   };
 

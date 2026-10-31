@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 
 interface CampaignItem {
@@ -94,6 +95,31 @@ const INITIAL_CAMPAIGNS: CampaignItem[] = [
 
 export const AdminPromotionsPage: React.FC = () => {
   const [campaigns, setCampaigns] = useState<CampaignItem[]>(INITIAL_CAMPAIGNS);
+
+  useEffect(() => {
+    adminApi.getPromotions().then((res) => {
+      if (res && res.length > 0) {
+        setCampaigns(res.map((p: any) => ({
+          id: p.id,
+          code: p.code,
+          name: p.name,
+          tierBadge: p.tierBadge,
+          scopeBadge: p.scopeBadge || "Toàn quốc",
+          discountType: (p.discountType || "percent") as any,
+          discountDisplay: p.discountDisplay || "",
+          discountMaxDisplay: p.discountMaxDisplay,
+          minSpendDisplay: p.minSpendDisplay || "",
+          usageCount: p.usageCount,
+          usageLimit: p.usageLimit,
+          usagePercent: p.usagePercent,
+          budgetUsedDisplay: p.budgetUsedDisplay || "0 đ",
+          budgetTotalDisplay: p.budgetTotalDisplay || "",
+          warningAlert: p.warningAlert,
+          status: (p.status || "active") as any,
+        })));
+      }
+    });
+  }, []);
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
 
   // Modal Form State

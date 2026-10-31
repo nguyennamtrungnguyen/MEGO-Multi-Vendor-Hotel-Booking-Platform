@@ -18,4 +18,10 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     /** Lấy danh sách phòng theo loại phòng và trạng thái. */
     List<Room> findByRoomTypeIdAndStatus(Long roomTypeId, RoomStatus status);
+
+    /** Lấy danh sách phòng thuộc danh sách loại phòng. */
+    List<Room> findByRoomTypeIdIn(List<Long> roomTypeIds);
+
+    /** Kiểm tra xem số phòng đã tồn tại trong hạng phòng chưa. */
+    boolean existsByRoomTypeIdAndRoomNumber(Long roomTypeId, String roomNumber);
 }

@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 import { MOCK_BOOKING_ORDERS } from "../data/adminMockData";
 import type { BookingOrderItem } from "../types/admin";
@@ -7,6 +8,12 @@ export const AdminBookingsPage: React.FC = () => {
   const [orders, setOrders] = useState<BookingOrderItem[]>(MOCK_BOOKING_ORDERS);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+
+  useEffect(() => {
+    adminApi.getBookings().then((res) => {
+      if (res && res.length > 0) setOrders(res);
+    });
+  }, []);
 
   const filtered = orders.filter((o) => {
     const matchesSearch =
@@ -24,6 +31,7 @@ export const AdminBookingsPage: React.FC = () => {
         o.bookingCode === bookingCode ? { ...o, bookingStatus: "cancelled" } : o
       )
     );
+    adminApi.updateBookingStatus(bookingCode, "CANCELLED");
     toast.warn(`Đã cập nhật trạng thái hủy đơn đặt phòng "${bookingCode}".`);
   };
 

@@ -72,10 +72,17 @@ public class AppConfig {
                 .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/hotels/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/destinations/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/amenities/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/room-types/**").permitAll()
 
                 // ── Customer APIs: hỗ trợ cả xác thực lẫn demo ──────────────
                 .requestMatchers("/api/customer/**").permitAll()
+
+                // ── Partner APIs: hỗ trợ cả xác thực lẫn demo & onboarding ───
+                .requestMatchers("/api/partner/**").permitAll()
+
+                // ── Admin APIs: hỗ trợ xác thực và quản trị hệ thống ───────────
+                .requestMatchers("/api/admin/**").permitAll()
 
                 // ── Mọi /api/** khác → phải có JWT ───────────────────────────
                 .requestMatchers("/api/**").authenticated()

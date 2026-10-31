@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 
 interface FlaggedReview {
@@ -105,6 +106,14 @@ const MOCK_FLAGGED_REVIEWS: FlaggedReview[] = [
 
 export const AdminReviewsPage: React.FC = () => {
   const [reviews, setReviews] = useState<FlaggedReview[]>(MOCK_FLAGGED_REVIEWS);
+
+  useEffect(() => {
+    adminApi.getFlaggedReviews().then((res) => {
+      if (res && res.length > 0) {
+        setReviews(res as any);
+      }
+    });
+  }, []);
   const [selectedId, setSelectedId] = useState<string>("rev-01");
   const [decision, setDecision] = useState<"dismiss" | "hide" | "request_edit" | "warn_user">("hide");
   const [auditNote, setAuditNote] = useState(

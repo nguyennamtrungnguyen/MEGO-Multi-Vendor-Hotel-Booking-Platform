@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import MetricCard from "../components/dashboard/MetricCard";
 import GmvRevenueChart from "../components/dashboard/GmvRevenueChart";
@@ -6,17 +6,35 @@ import RevenueDonutChart from "../components/dashboard/RevenueDonutChart";
 import PartnerVerificationTable from "../components/dashboard/PartnerVerificationTable";
 import AdminAlertsWidget from "../components/dashboard/AdminAlertsWidget";
 import { OVERVIEW_METRICS } from "../data/adminMockData";
+import adminApi from "../services/adminApi";
 
 export const AdminHome: React.FC = () => {
   const [selectedRange, setSelectedRange] = useState<string>("month");
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [metrics, setMetrics] = useState(OVERVIEW_METRICS);
 
-  const handleRefreshData = () => {
+  const loadDashboardData = async () => {
+    try {
+      const data = await adminApi.getDashboardOverview();
+      if (data?.metrics && data.metrics.length > 0) {
+        setMetrics(data.metrics);
+      }
+    } catch (e) {
+      console.warn("Lỗi load dashboard data:", e);
+    }
+  };
+
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
+
+  const handleRefreshData = async () => {
     setIsRefreshing(true);
+    await loadDashboardData();
     setTimeout(() => {
       setIsRefreshing(false);
       toast.success("Dữ liệu chỉ số toàn sàn đã được đồng bộ mới nhất (Độ trễ: 12ms)!");
-    }, 600);
+    }, 400);
   };
 
   const handleExportSummary = () => {
@@ -118,7 +136,7 @@ export const AdminHome: React.FC = () => {
 
       {/* Top 5 KPI Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {OVERVIEW_METRICS.map((metric) => (
+        {metrics.map((metric) => (
           <MetricCard key={metric.id} metric={metric} />
         ))}
       </div>
