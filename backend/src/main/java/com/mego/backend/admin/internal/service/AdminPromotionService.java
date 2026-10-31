@@ -144,10 +144,10 @@ public class AdminPromotionService {
         // Lưu vào PromotionVoucher DB để khách hàng có thể áp dụng mã
         try {
             PromotionVoucher voucher = PromotionVoucher.builder()
-                    .scope(VoucherScope.SYSTEM)
+                    .scope(VoucherScope.PLATFORM)
                     .name(dto.getName())
                     .code(dto.getCode())
-                    .type("percent".equalsIgnoreCase(dto.getDiscountType()) ? VoucherType.PERCENT : VoucherType.FIXED)
+                    .type("percent".equalsIgnoreCase(dto.getDiscountType()) ? VoucherType.PERCENT : VoucherType.FIXED_AMOUNT)
                     .value(BigDecimal.valueOf(100000))
                     .startDate(LocalDate.now())
                     .endDate(LocalDate.now().plusMonths(3))

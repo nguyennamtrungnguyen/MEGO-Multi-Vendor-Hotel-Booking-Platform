@@ -2,7 +2,6 @@ package com.mego.backend.admin.internal.service;
 
 import com.mego.backend.admin.internal.dto.PayoutApprovalRequest;
 import com.mego.backend.admin.internal.dto.SettlementPartnerDto;
-import com.mego.backend.booking.internal.domain.BookingStatus;
 import com.mego.backend.booking.internal.entity.Booking;
 import com.mego.backend.booking.internal.repository.BookingRepository;
 import com.mego.backend.hotel.internal.entity.Hotel;
@@ -34,14 +33,15 @@ public class AdminFinanceService {
         List<Hotel> hotels = hotelRepository.findAll();
         List<Booking> allBookings = bookingRepository.findAll();
 
-        Map<Long, List<Booking>> hotelBookings = allBookings.stream()
+        Map<String, List<Booking>> hotelBookings = allBookings.stream()
                 .filter(b -> b.getHotelId() != null)
                 .collect(Collectors.groupingBy(Booking::getHotelId));
 
         List<SettlementPartnerDto> results = new ArrayList<>();
 
         for (Hotel hotel : hotels) {
-            List<Booking> bookings = hotelBookings.getOrDefault(hotel.getId(), Collections.emptyList());
+            String hotelIdStr = String.valueOf(hotel.getId());
+            List<Booking> bookings = hotelBookings.getOrDefault(hotelIdStr, Collections.emptyList());
 
             int orderCount = bookings.size();
             BigDecimal totalGmv = bookings.stream()
@@ -65,17 +65,19 @@ public class AdminFinanceService {
                     ? hotel.getName().substring(0, 2).toUpperCase()
                     : "HT";
 
+            String hotelLoc = hotel.getAddress() != null ? hotel.getAddress() : "Toàn quốc";
+
             SettlementPartnerDto dto = SettlementPartnerDto.builder()
                     .id(partnerKey)
                     .code(code)
                     .name(hotel.getName() != null ? hotel.getName() : "Khách sạn #" + hotel.getId())
                     .hotelCode("#HTL-" + String.format("%04d", hotel.getId()))
-                    .location(hotel.getCity() != null ? hotel.getCity() : "Toàn quốc")
+                    .location(hotelLoc)
                     .orderCount(orderCount)
-                    .totalGmv(totalGmv)
+                    .totalGmv(totalGmv.doubleValue())
                     .commissionRate(commissionRate)
-                    .commissionAmount(commissionAmount)
-                    .netPayout(netPayout)
+                    .commissionAmount(commissionAmount.doubleValue())
+                    .netPayout(netPayout.doubleValue())
                     .status(currentStatus)
                     .statusLabel(statusLabel)
                     .build();
@@ -87,7 +89,7 @@ public class AdminFinanceService {
                     || dto.getLocation().toLowerCase().contains(search.toLowerCase());
 
             boolean matchLocation = location == null || location.equalsIgnoreCase("all")
-                    || dto.getLocation().equalsIgnoreCase(location);
+                    || dto.getLocation().toLowerCase().contains(location.toLowerCase());
 
             if (matchSearch && matchLocation) {
                 results.add(dto);
@@ -101,12 +103,13 @@ public class AdminFinanceService {
     public SettlementPartnerDto approvePayout(String partnerId, PayoutApprovalRequest request, String adminEmail) {
         payoutStatusMap.put(partnerId, "paid");
 
+        String note = request != null && request.getNote() != null ? request.getNote() : "";
         auditLogService.logAction(
                 adminEmail != null ? adminEmail : "admin@mego.vn",
                 "Phê duyệt Payout",
                 "PAYOUT",
                 partnerId,
-                "Đã duyệt lệnh chuyển khoản hoa hồng đối tác " + partnerId + " (Ghi chú: " + request.getNote() + ")"
+                "Đã duyệt lệnh chuyển khoản hoa hồng đối tác " + partnerId + (note.isEmpty() ? "" : " (Ghi chú: " + note + ")")
         );
 
         // Trả về dữ liệu cập nhật
@@ -117,18 +120,20 @@ public class AdminFinanceService {
 
         Hotel hotel = hotelRepository.findById(hotelId).orElse(null);
         String name = hotel != null ? hotel.getName() : "Đối tác " + partnerId;
+        String loc = hotel != null && hotel.getAddress() != null ? hotel.getAddress() : "Toàn quốc";
+        double amount = request != null && request.getAmount() != null ? request.getAmount().doubleValue() : 0.0;
 
         return SettlementPartnerDto.builder()
                 .id(partnerId)
                 .code("PD")
                 .name(name)
                 .hotelCode("#HTL-" + hotelId)
-                .location(hotel != null && hotel.getCity() != null ? hotel.getCity() : "Toàn quốc")
+                .location(loc)
                 .orderCount(0)
-                .totalGmv(request.getAmount() != null ? request.getAmount() : BigDecimal.ZERO)
+                .totalGmv(amount)
                 .commissionRate(15.0)
-                .commissionAmount(BigDecimal.ZERO)
-                .netPayout(request.getAmount() != null ? request.getAmount() : BigDecimal.ZERO)
+                .commissionAmount(0.0)
+                .netPayout(amount)
                 .status("paid")
                 .statusLabel("Đã chi trả Payout")
                 .build();

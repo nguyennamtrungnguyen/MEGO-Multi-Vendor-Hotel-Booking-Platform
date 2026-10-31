@@ -32,6 +32,16 @@ public class AdminHotelService {
     private final AdminAuditLogService auditLogService;
 
     @Transactional(readOnly = true)
+    public List<AdminHotelDto> getAllHotels(String status, String city, String search) {
+        return listHotels(search, status);
+    }
+
+    @Transactional
+    public AdminHotelDto updateHotelStatus(Long id, AdminHotelStatusRequest req, String adminEmail) {
+        return updateStatus(id, req);
+    }
+
+    @Transactional(readOnly = true)
     public List<AdminHotelDto> listHotels(String search, String status) {
         List<Hotel> all = hotelRepository.findAll();
 
