@@ -106,6 +106,25 @@ export const HotelsService = {
   /**
    * Lấy danh sách khách sạn ưu đãi/nổi bật: GET /api/hotels/featured
    */
+  /**
+   * Tìm kiếm khách sạn bằng Vector Database (Semantic Vector Search)
+   * GET /api/hotels/vector-search?q=...&limit=...
+   */
+  async searchByVector(query: string, limit: number = 10): Promise<HotelItem[]> {
+    try {
+      const res = await apiClient.get<HotelItem[]>("/hotels/vector-search", {
+        params: { q: query, limit },
+      });
+      if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+        return res.data;
+      }
+      return [];
+    } catch (err) {
+      console.warn("[HotelsService] Vector search error:", err);
+      return [];
+    }
+  },
+
   async fetchFeaturedHotels(city?: string): Promise<HotelItem[]> {
     try {
       const res = await apiClient.get<HotelItem[]>("/hotels/featured", {

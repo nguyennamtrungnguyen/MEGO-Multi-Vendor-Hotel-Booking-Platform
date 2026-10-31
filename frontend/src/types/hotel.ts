@@ -79,6 +79,8 @@ export interface HotelItem {
     checkOutTime: string;
   };
   rooms?: HotelRoom[];
+  matchScore?: number;
+  matchReason?: string;
   location?: {
     lat: number;
     lng: number;

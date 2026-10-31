@@ -276,6 +276,15 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
             <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h10M4 18h6" /></svg>
             Gợi ý nhanh:
           </span>
+          {/* AI Vector Search Pill */}
+          <button
+            type="button"
+            onClick={() => navigate('/hotels?aiQuery=' + encodeURIComponent('Resort view biển lãng mạn'))}
+            className="rounded-full border border-indigo-200 bg-gradient-to-r from-indigo-50 to-purple-50 px-2.5 py-1 font-semibold text-indigo-700 hover:from-indigo-100 hover:to-purple-100 flex items-center gap-1 shadow-xs transition-all cursor-pointer mr-1"
+          >
+            <span className="text-amber-500">✨</span>
+            <span>Tìm kiếm AI (Vector)</span>
+          </button>
           {SEARCH_SUGGESTION_TAGS.map((tag) => {
             const isSelected = activeTag === tag.query;
             return (

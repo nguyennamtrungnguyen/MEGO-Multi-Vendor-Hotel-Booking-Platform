@@ -1,12 +1,13 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { X } from "../../../components/common/Icons";
+import { X, Sparkles } from "../../../components/common/Icons";
 import {
   HotelFilters,
   HotelFiltersDrawer,
   HotelSortBar,
   HotelList,
   HotelPagination,
+  HotelAiVectorSearchBar,
 } from "../components/listhotel";
 import { HotelsService } from "../../../services/hotels.service";
 import type {
@@ -20,6 +21,12 @@ export const HotelsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  // AI Vector Search states
+  const initialAiQuery = searchParams.get("aiQuery") || "";
+  const [aiQuery, setAiQuery] = useState(initialAiQuery);
+  const [isAiLoading, setIsAiLoading] = useState(false);
+  const [isAiSearchActive, setIsAiSearchActive] = useState(Boolean(initialAiQuery));
 
   useEffect(() => {
     document.title = "Danh sách khách sạn & khu nghỉ dưỡng | MeGo";
@@ -101,7 +108,7 @@ export const HotelsPage = () => {
       rooms,
       sort,
       page,
-      limit: 4,
+      limit: 6,
       view: viewMode,
     }),
     [destination, keyword, checkIn, checkOut, guests, rooms, sort, page, viewMode]
@@ -111,35 +118,91 @@ export const HotelsPage = () => {
     HotelsService.getHotels(searchParamsObject, filters)
   );
 
-  useEffect(() => {
-    let isMounted = true;
-    setIsLoading(true);
-    HotelsService.fetchHotels(searchParamsObject, filters)
-      .then((res) => {
-        if (isMounted) {
-          setSearchResult(res);
-          setIsLoading(false);
-        }
-      })
-      .catch((err) => {
-        console.error(err);
-        if (isMounted) {
-          setSearchResult(HotelsService.getHotels(searchParamsObject, filters));
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [searchParamsObject, filters]);
-
   // Helper
   const updateUrlParams = (updater: (p: URLSearchParams) => void) => {
     const next = new URLSearchParams(searchParams);
     updater(next);
     setSearchParams(next, { replace: true });
   };
+
+  // Trigger AI Vector Search
+  const handleAiSearch = async (queryText: string) => {
+    setIsAiLoading(true);
+    setIsAiSearchActive(true);
+    setAiQuery(queryText);
+    updateUrlParams((p) => {
+      p.set("aiQuery", queryText);
+      p.set("page", "1");
+    });
+
+    try {
+      const vectorResults = await HotelsService.searchByVector(queryText, 15);
+      if (vectorResults && vectorResults.length > 0) {
+        setSearchResult({
+          items: vectorResults,
+          total: vectorResults.length,
+          page: 1,
+          limit: 15,
+          totalPages: 1,
+        });
+      } else {
+        // Nếu không có kết quả vector, vẫn giữ danh sách trống có thông báo
+        setSearchResult({
+          items: [],
+          total: 0,
+          page: 1,
+          limit: 15,
+          totalPages: 1,
+        });
+      }
+    } catch (err) {
+      console.error("[HotelsPage] AI Search error:", err);
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
+  const handleClearAiSearch = () => {
+    setIsAiSearchActive(false);
+    setAiQuery("");
+    updateUrlParams((p) => p.delete("aiQuery"));
+    setIsLoading(true);
+    HotelsService.fetchHotels(searchParamsObject, filters)
+      .then((res) => setSearchResult(res))
+      .finally(() => setIsLoading(false));
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+
+    // Nếu đang trong chế độ tìm kiếm AI bằng URL param ban đầu
+    if (initialAiQuery && isAiSearchActive) {
+      handleAiSearch(initialAiQuery);
+      return;
+    }
+
+    if (!isAiSearchActive) {
+      setIsLoading(true);
+      HotelsService.fetchHotels(searchParamsObject, filters)
+        .then((res) => {
+          if (isMounted) {
+            setSearchResult(res);
+            setIsLoading(false);
+          }
+        })
+        .catch((err) => {
+          console.error(err);
+          if (isMounted) {
+            setSearchResult(HotelsService.getHotels(searchParamsObject, filters));
+            setIsLoading(false);
+          }
+        });
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [searchParamsObject, filters, isAiSearchActive]);
 
   const handleFiltersChange = (next: HotelFilterState) => {
     setIsLoading(true);
@@ -187,16 +250,12 @@ export const HotelsPage = () => {
   const handleResetFilters = () => {
     setIsLoading(true);
     updateUrlParams((p) => {
-      [
-        "priceRange",
-        "minPrice",
-        "maxPrice",
-        "stars",
-        "rating",
-        "types",
-        "amenities",
-        "policies",
-      ].forEach((k) => p.delete(k));
+      p.delete("priceRange");
+      p.delete("stars");
+      p.delete("rating");
+      p.delete("types");
+      p.delete("amenities");
+      p.delete("policies");
       p.set("page", "1");
     });
     setTimeout(() => setIsLoading(false), 200);
@@ -223,7 +282,7 @@ export const HotelsPage = () => {
       className="min-h-screen font-sans pb-16 transition-colors duration-200"
       style={{ backgroundColor: "var(--bg-page)", color: "var(--text-primary)" }}
     >
-      {/* ── Main Two-Column Container (Max 1440px, centered, matching sample image) ── */}
+      {/* ── Main Two-Column Container (Max 1440px, centered) ── */}
       <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         <div className="flex flex-col lg:flex-row items-start gap-6">
           {/* ── 1. LEFT SIDEBAR: Filters (~270px) ─────────────────────────── */}
@@ -240,10 +299,39 @@ export const HotelsPage = () => {
 
           {/* ── 2. RIGHT CONTENT: Sort Toolbar + Active Tags + Hotel Cards + Pagination ── */}
           <section className="flex-1 min-w-0 w-full space-y-3.5">
-            {/* Top Toolbar matching sample: Title, Subtitle, Sort, View Toggle */}
+            {/* AI Vector Search Bar */}
+            <HotelAiVectorSearchBar
+              onSearch={handleAiSearch}
+              onClear={handleClearAiSearch}
+              isLoading={isAiLoading}
+              activeQuery={aiQuery}
+            />
+
+            {/* AI Search Active Banner */}
+            {isAiSearchActive && (
+              <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-100/90 shadow-xs">
+                <div className="flex items-center gap-2 text-xs sm:text-sm text-indigo-950 font-medium">
+                  <Sparkles className="w-4 h-4 text-indigo-600 shrink-0 animate-pulse" />
+                  <span>
+                    Kết quả tìm kiếm AI cho:{" "}
+                    <strong className="text-indigo-700">"{aiQuery}"</strong> — Tìm thấy{" "}
+                    <strong>{searchResult.total}</strong> khách sạn phù hợp ngữ nghĩa
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleClearAiSearch}
+                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline shrink-0 cursor-pointer"
+                >
+                  Quay lại tìm kiếm thường
+                </button>
+              </div>
+            )}
+
+            {/* Top Toolbar: Title, Subtitle, Sort, View Toggle */}
             <HotelSortBar
               total={searchResult.total}
-              destination={destination}
+              destination={isAiSearchActive ? `AI: ${aiQuery}` : destination}
               currentSort={sort}
               onSortChange={handleSortChange}
               viewMode={viewMode}
@@ -253,7 +341,7 @@ export const HotelsPage = () => {
             />
 
             {/* Active Filters Summary Chips */}
-            {activeFilterCount > 0 && (
+            {activeFilterCount > 0 && !isAiSearchActive && (
               <div className="flex flex-wrap items-center gap-2 bg-white p-3 rounded-2xl border border-slate-200/90 shadow-xs">
                 <span className="text-xs text-slate-500 font-semibold mr-1">
                   Đang lọc theo:
@@ -357,7 +445,7 @@ export const HotelsPage = () => {
             {/* List / Map of Hotels */}
             <HotelList
               hotels={searchResult.items}
-              isLoading={isLoading}
+              isLoading={isLoading || isAiLoading}
               onResetFilters={handleResetFilters}
               viewMode={viewMode}
             />

@@ -299,7 +299,7 @@ public class HotelGuestService {
                         .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khách sạn.")));
     }
 
-    private HotelSummaryDto mapToSummaryDto(Hotel h) {
+    public HotelSummaryDto mapToSummaryDto(Hotel h) {
         String city = (h.getDestination() != null) ? h.getDestination().getName() : "Đà Nẵng";
         String district = "Trung tâm";
         if (h.getAddress() != null) {

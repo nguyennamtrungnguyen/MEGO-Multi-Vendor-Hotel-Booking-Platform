@@ -159,21 +159,38 @@ export const HotelCard = ({ hotel }: HotelCardProps) => {
       <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
         <div>
           {/* Top Row: Stars + Category */}
-          <div className="flex items-center gap-1.5 mb-1 text-amber-400">
-            <div className="flex items-center gap-0.5">
-              {Array.from({ length: hotel.stars }).map((_, i) => (
-                <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
-              ))}
+          <div className="flex items-center justify-between gap-1.5 mb-1">
+            <div className="flex items-center gap-1.5 text-amber-400">
+              <div className="flex items-center gap-0.5">
+                {Array.from({ length: hotel.stars }).map((_, i) => (
+                  <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
+                ))}
+              </div>
+              <span className="text-xs text-slate-600 font-medium ml-1">
+                {hotel.stars} sao {hotel.stars === 5 ? "cao cấp" : ""}
+              </span>
             </div>
-            <span className="text-xs text-slate-600 font-medium ml-1">
-              {hotel.stars} sao {hotel.stars === 5 ? "cao cấp" : ""}
-            </span>
+
+            {hotel.matchScore && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-[11px] font-bold shadow-xs">
+                <Sparkles className="w-3 h-3 text-amber-300 animate-pulse" />
+                AI Phù hợp: {hotel.matchScore}%
+              </span>
+            )}
           </div>
 
           {/* Hotel Name */}
           <h3 className="text-base sm:text-lg font-bold text-slate-900 group-hover:text-[#1677FF] transition-colors line-clamp-1 mb-1.5">
             <Link to={detailLink}>{hotel.name}</Link>
           </h3>
+
+          {/* AI Semantic Match Reason */}
+          {hotel.matchReason && (
+            <div className="flex items-center gap-1.5 text-xs text-indigo-700 bg-indigo-50/90 px-2.5 py-1 rounded-lg border border-indigo-100 mb-2">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+              <span className="font-medium truncate">{hotel.matchReason}</span>
+            </div>
+          )}
 
           {/* Location & Beach / Center distance */}
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500 mb-3">

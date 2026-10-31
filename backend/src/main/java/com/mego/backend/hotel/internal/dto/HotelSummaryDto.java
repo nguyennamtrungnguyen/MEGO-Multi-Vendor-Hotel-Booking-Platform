@@ -40,6 +40,12 @@ public class HotelSummaryDto {
     private LocationDto location;
     private List<HotelRoomDto> rooms;
 
+    /** Điểm tương đồng từ Vector Search (0.0 - 1.0, ví dụ 0.95 = 95% phù hợp ngữ nghĩa) */
+    private Double matchScore;
+
+    /** Tóm tắt lý do gợi ý / điểm phù hợp theo câu hỏi của người dùng */
+    private String matchReason;
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -49,4 +55,3 @@ public class HotelSummaryDto {
         private BigDecimal lng;
     }
 }
-

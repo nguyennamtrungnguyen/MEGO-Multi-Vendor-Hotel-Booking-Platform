@@ -51,4 +51,15 @@ public interface HotelRepository extends JpaRepository<Hotel, Long>,
      * Dùng khi đối tác tạo voucher/payout.
      */
     Page<Hotel> findByPartnerProfileIdAndActiveTrue(Long partnerProfileId, Pageable pageable);
+
+    /**
+     * Lấy danh sách khách sạn kèm destination và amenities để đánh chỉ mục vector.
+     */
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"destination", "amenities"})
+    @org.springframework.data.jpa.repository.Query("SELECT h FROM Hotel h WHERE h.active = true AND h.approvalStatus = :status")
+    java.util.List<Hotel> findAllActiveByStatusWithDetails(@org.springframework.data.repository.query.Param("status") ApprovalStatus status);
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"destination", "amenities"})
+    @org.springframework.data.jpa.repository.Query("SELECT h FROM Hotel h WHERE h.id IN :ids")
+    java.util.List<Hotel> findAllByIdWithDetails(@org.springframework.data.repository.query.Param("ids") java.util.Collection<Long> ids);
 }

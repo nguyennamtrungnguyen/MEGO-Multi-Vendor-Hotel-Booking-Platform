@@ -6,3 +6,4 @@ export * from "./HotelCard";
 export * from "./HotelCardSkeleton";
 export * from "./HotelPagination";
 export * from "./HotelList";
+export * from "./HotelAiVectorSearchBar";
