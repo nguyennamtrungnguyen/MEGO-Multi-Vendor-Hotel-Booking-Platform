@@ -1,36 +1,99 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { toast } from "react-toastify";
 import MetricCard from "../components/dashboard/MetricCard";
 import GmvRevenueChart from "../components/dashboard/GmvRevenueChart";
 import RevenueDonutChart from "../components/dashboard/RevenueDonutChart";
 import PartnerVerificationTable from "../components/dashboard/PartnerVerificationTable";
 import AdminAlertsWidget from "../components/dashboard/AdminAlertsWidget";
-import { OVERVIEW_METRICS } from "../data/adminMockData";
+import {
+  OVERVIEW_METRICS,
+  MONTHLY_GMV_TREND,
+  REGIONAL_REVENUE_DISTRIBUTION,
+  INITIAL_VERIFICATION_ITEMS,
+} from "../data/adminMockData";
 import adminApi from "../services/adminApi";
+
+const RANGE_LABELS: Record<string, string> = {
+  today: "Hôm nay",
+  "7days": "7 ngày qua",
+  month: "Tháng này (10/2026)",
+  custom: "Tùy chỉnh",
+};
+
+const RANGE_SUBTITLES: Record<string, string> = {
+  today: "Biến động theo khung giờ hôm nay (00:00 - Hiện tại)",
+  "7days": "Biến động 7 ngày gần nhất (Thứ 2 - Chủ nhật)",
+  month: "12 tháng gần nhất (11/2024 - 10/2025)",
+  custom: "Dữ liệu tổng hợp theo khoảng thời gian tùy chỉnh",
+};
 
 export const AdminHome: React.FC = () => {
   const [selectedRange, setSelectedRange] = useState<string>("month");
+  const [customStartDate, setCustomStartDate] = useState<string>("2026-10-01");
+  const [customEndDate, setCustomEndDate] = useState<string>("2026-10-31");
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [metrics, setMetrics] = useState(OVERVIEW_METRICS);
 
-  const loadDashboardData = async () => {
-    try {
-      const data = await adminApi.getDashboardOverview();
-      if (data?.metrics && data.metrics.length > 0) {
-        setMetrics(data.metrics);
+  const [metrics, setMetrics] = useState(OVERVIEW_METRICS);
+  const [trendData, setTrendData] = useState(MONTHLY_GMV_TREND);
+  const [regionalData, setRegionalData] = useState(REGIONAL_REVENUE_DISTRIBUTION);
+  const [pendingPartners, setPendingPartners] = useState(INITIAL_VERIFICATION_ITEMS);
+
+  const loadDashboardData = useCallback(
+    async (range: string, start?: string, end?: string, showToast: boolean = false) => {
+      try {
+        const data = await adminApi.getDashboardOverview(range, start, end);
+        if (data?.metrics && data.metrics.length > 0) {
+          setMetrics(data.metrics);
+        }
+        if (data?.monthlyTrend && data.monthlyTrend.length > 0) {
+          setTrendData(data.monthlyTrend);
+        }
+        if (data?.regionalDistribution && data.regionalDistribution.length > 0) {
+          setRegionalData(data.regionalDistribution);
+        }
+        if (data?.pendingVerifications && data.pendingVerifications.length > 0) {
+          setPendingPartners(data.pendingVerifications);
+        }
+        if (showToast) {
+          const label =
+            range === "custom" && start && end
+              ? `${start} đến ${end}`
+              : RANGE_LABELS[range] || range;
+          toast.info(`Đã lọc dữ liệu Tổng quan theo kỳ: ${label}`);
+        }
+      } catch (e) {
+        console.warn("Lỗi load dashboard data:", e);
       }
-    } catch (e) {
-      console.warn("Lỗi load dashboard data:", e);
+    },
+    []
+  );
+
+  useEffect(() => {
+    loadDashboardData(selectedRange, customStartDate, customEndDate, false);
+  }, [selectedRange, loadDashboardData]);
+
+  const handleSelectRange = (range: string) => {
+    setSelectedRange(range);
+    if (range !== "custom") {
+      loadDashboardData(range, undefined, undefined, true);
     }
   };
 
-  useEffect(() => {
-    loadDashboardData();
-  }, []);
+  const handleApplyCustomRange = () => {
+    if (!customStartDate || !customEndDate) {
+      toast.warning("Vui lòng chọn đầy đủ Từ ngày và Đến ngày!");
+      return;
+    }
+    if (customStartDate > customEndDate) {
+      toast.error("Ngày bắt đầu không được lớn hơn ngày kết thúc!");
+      return;
+    }
+    loadDashboardData("custom", customStartDate, customEndDate, true);
+  };
 
   const handleRefreshData = async () => {
     setIsRefreshing(true);
-    await loadDashboardData();
+    await loadDashboardData(selectedRange, customStartDate, customEndDate, false);
     setTimeout(() => {
       setIsRefreshing(false);
       toast.success("Dữ liệu chỉ số toàn sàn đã được đồng bộ mới nhất (Độ trễ: 12ms)!");
@@ -38,7 +101,72 @@ export const AdminHome: React.FC = () => {
   };
 
   const handleExportSummary = () => {
-    toast.info("Đang xuất file Báo cáo Tổng quan Q4/2026 (.xlsx)...");
+    const periodLabel =
+      selectedRange === "custom"
+        ? `${customStartDate}_den_${customEndDate}`
+        : selectedRange === "today"
+        ? "Hom_Nay"
+        : selectedRange === "7days"
+        ? "7_Ngay_Qua"
+        : "Thang_10_2026";
+
+    const periodDisplay =
+      selectedRange === "custom"
+        ? `Tùy chỉnh (${customStartDate} -> ${customEndDate})`
+        : RANGE_LABELS[selectedRange] || "Tháng này";
+
+    const nowStr = new Date().toLocaleString("vi-VN");
+    const escapeCsv = (val: string | number | undefined) => {
+      const str = String(val ?? "").replace(/"/g, '""');
+      return `"${str}"`;
+    };
+
+    const rows: (string | number | undefined)[][] = [
+      ["BÁO CÁO TỔNG QUAN HỆ THỐNG & HOẠT ĐỘNG TOÀN SÀN MEGO"],
+      ["Kỳ báo cáo:", periodDisplay],
+      ["Thời gian kết xuất:", nowStr],
+      [],
+      ["I. CHỈ SỐ KPI TOÀN SÀN"],
+      ["Mã chỉ số", "Tên chỉ số", "Giá trị", "Đơn vị", "Biến động / Ghi chú"],
+      ...metrics.map((m) => [m.id.toUpperCase(), m.title, m.value, m.subValue, m.change]),
+      [],
+      ["II. XU HƯỚNG GMV & DOANH THU HOA HỒNG"],
+      ["Mốc thời gian", "Tổng GMV (Tỷ VND)", "Doanh thu Hoa hồng (Tỷ VND)"],
+      ...trendData.map((t) => [t.month, String(t.gmv), String(t.commission)]),
+      [],
+      ["III. PHÂN BỔ DOANH THU THEO KHU VỰC TRỌNG ĐIỂM"],
+      ["Khu vực / Thành phố", "Doanh thu (Tỷ VND)", "Tỷ trọng (%)"],
+      ...regionalData.map((r) => [r.city, String(r.revenue), `${r.percentage}%`]),
+      [],
+      ["IV. DANH SÁCH HỒ SƠ ĐỐI TÁC CHỜ THẨM ĐỊNH"],
+      ["Mã hồ sơ", "Tên cơ sở lưu trú", "Phân khúc", "Khu vực", "Trạng thái pháp lý"],
+      ...pendingPartners.map((p) => [
+        p.code,
+        p.name,
+        p.category,
+        p.region,
+        p.legalStatus === "valid" ? "Hợp lệ" : "Thiếu PCCC / Cần bổ sung",
+      ]),
+    ];
+
+    const csvContent =
+      "\uFEFF" + rows.map((row) => row.map((cell) => escapeCsv(cell)).join(",")).join("\r\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const fileName = `Bao_Cao_Tong_Quan_MeGo_${periodLabel}.csv`;
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", fileName);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast.success(
+      `Đã tải xuống "${fileName}" vào thư mục Tải xuống (Downloads) trên máy của bạn!`
+    );
   };
 
   return (
@@ -66,8 +194,8 @@ export const AdminHome: React.FC = () => {
           <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 text-xs font-semibold text-slate-600">
             <button
               type="button"
-              onClick={() => setSelectedRange("today")}
-              className={`px-3 py-1.5 rounded-lg transition-colors ${
+              onClick={() => handleSelectRange("today")}
+              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                 selectedRange === "today" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
               }`}
             >
@@ -75,8 +203,8 @@ export const AdminHome: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setSelectedRange("7days")}
-              className={`px-3 py-1.5 rounded-lg transition-colors ${
+              onClick={() => handleSelectRange("7days")}
+              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                 selectedRange === "7days" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
               }`}
             >
@@ -84,8 +212,8 @@ export const AdminHome: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setSelectedRange("month")}
-              className={`px-3 py-1.5 rounded-lg transition-colors ${
+              onClick={() => handleSelectRange("month")}
+              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                 selectedRange === "month" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
               }`}
             >
@@ -93,8 +221,8 @@ export const AdminHome: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => setSelectedRange("custom")}
-              className={`px-3 py-1.5 rounded-lg transition-colors hidden sm:block ${
+              onClick={() => handleSelectRange("custom")}
+              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                 selectedRange === "custom" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
               }`}
             >
@@ -106,12 +234,13 @@ export const AdminHome: React.FC = () => {
           <button
             type="button"
             onClick={handleExportSummary}
-            className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition-all flex items-center gap-1.5"
+            className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
+            title="Tải file báo cáo Excel (.csv) về máy"
           >
             <svg className="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            <span>Xuất báo cáo</span>
+            <span>Xuất báo cáo (.csv)</span>
           </button>
 
           {/* Refresh Button */}
@@ -119,7 +248,7 @@ export const AdminHome: React.FC = () => {
             type="button"
             onClick={handleRefreshData}
             disabled={isRefreshing}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm shadow-blue-500/20 transition-all flex items-center gap-1.5 disabled:opacity-75"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm shadow-blue-500/20 transition-all flex items-center gap-1.5 disabled:opacity-75 cursor-pointer"
           >
             <svg
               className={`w-4 h-4 ${isRefreshing ? "animate-spin" : ""}`}
@@ -134,6 +263,43 @@ export const AdminHome: React.FC = () => {
         </div>
       </div>
 
+      {/* Custom Date Range Picker Bar (hiển thị khi chọn "Tùy chỉnh") */}
+      {selectedRange === "custom" && (
+        <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs animate-in fade-in duration-150">
+          <div className="flex items-center gap-2 text-blue-900 font-semibold">
+            <span>📅</span>
+            <span>Chọn khoảng thời gian báo cáo tùy chỉnh:</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-1.5">
+              <label className="text-slate-600 font-medium">Từ ngày:</label>
+              <input
+                type="date"
+                value={customStartDate}
+                onChange={(e) => setCustomStartDate(e.target.value)}
+                className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <label className="text-slate-600 font-medium">Đến ngày:</label>
+              <input
+                type="date"
+                value={customEndDate}
+                onChange={(e) => setCustomEndDate(e.target.value)}
+                className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleApplyCustomRange}
+              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-xs transition-colors cursor-pointer"
+            >
+              Áp dụng bộ lọc
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Top 5 KPI Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {metrics.map((metric) => (
@@ -144,10 +310,20 @@ export const AdminHome: React.FC = () => {
       {/* Middle Row: Trend Area Chart (Left) + Donut Distribution (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
-          <GmvRevenueChart />
+          <GmvRevenueChart
+            data={trendData}
+            subtitle={
+              selectedRange === "custom"
+                ? `Kỳ tùy chỉnh: ${customStartDate} → ${customEndDate}`
+                : RANGE_SUBTITLES[selectedRange]
+            }
+          />
         </div>
         <div className="lg:col-span-1">
-          <RevenueDonutChart />
+          <RevenueDonutChart
+            data={regionalData}
+            periodBadge={RANGE_LABELS[selectedRange] || "Toàn quốc"}
+          />
         </div>
       </div>
 

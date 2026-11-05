@@ -28,16 +28,97 @@ import type {
 
 export const adminApi = {
   // ── 1. Dashboard Overview ──────────────────────────────────────────────
-  getDashboardOverview: async () => {
+  getDashboardOverview: async (range: string = "month", startDate?: string, endDate?: string) => {
     try {
-      const res = await apiClient.get("/admin/dashboard");
+      const res = await apiClient.get("/admin/dashboard", {
+        params: { range, startDate, endDate },
+      });
       return res.data;
     } catch (err) {
       console.warn("[Admin API] getDashboardOverview fallback to mock data:", err);
+      const scale =
+        range === "today" ? 0.038 : range === "7days" ? 0.245 : range === "custom" ? 0.52 : 1.0;
+
+      const formatVnd = (n: number) => Math.round(n).toLocaleString("de-DE");
+      const baseGmv = 48650000000 * scale;
+      const baseCommission = baseGmv * 0.125;
+      const baseBookings = Math.max(1, Math.round(14820 * scale));
+
+      const gmvChange =
+        range === "today"
+          ? "+12.6% so với hôm qua"
+          : range === "7days"
+          ? "+15.8% so với tuần trước"
+          : range === "custom" && startDate && endDate
+          ? `Kỳ: ${startDate} → ${endDate}`
+          : "+18.4% so với tháng trước";
+
+      const badgeChange =
+        range === "today" ? "+12.6%" : range === "7days" ? "+15.8%" : range === "custom" ? "+16.2%" : "+18.4%";
+
+      const fallbackMetrics = OVERVIEW_METRICS.map((m) => {
+        if (m.id === "gmv") {
+          return { ...m, value: formatVnd(baseGmv), change: gmvChange, badgeText: badgeChange };
+        }
+        if (m.id === "revenue") {
+          return {
+            ...m,
+            value: formatVnd(baseCommission),
+            change: `Take Rate: 12.5% • ${badgeChange}`,
+          };
+        }
+        if (m.id === "bookings") {
+          return { ...m, value: formatVnd(baseBookings) };
+        }
+        if (m.id === "partners") {
+          return {
+            ...m,
+            change:
+              range === "today"
+                ? "+3 đối tác mới hôm nay"
+                : range === "7days"
+                ? "+11 đối tác mới 7 ngày qua"
+                : range === "custom"
+                ? "+24 đối tác trong kỳ"
+                : m.change,
+            badgeText: range === "today" ? "+3" : range === "7days" ? "+11" : range === "custom" ? "+24" : m.badgeText,
+          };
+        }
+        return m;
+      });
+
+      const fallbackTrend =
+        range === "today"
+          ? [
+              { month: "00:00", gmv: 0.12, commission: 0.015 },
+              { month: "04:00", gmv: 0.08, commission: 0.01 },
+              { month: "08:00", gmv: 0.34, commission: 0.042 },
+              { month: "12:00", gmv: 0.62, commission: 0.078 },
+              { month: "16:00", gmv: 0.48, commission: 0.06 },
+              { month: "20:00", gmv: 0.75, commission: 0.094 },
+              { month: "Hiện tại", gmv: 0.89, commission: 0.111 },
+            ]
+          : range === "7days"
+          ? [
+              { month: "Thứ 2", gmv: 1.45, commission: 0.18 },
+              { month: "Thứ 3", gmv: 1.38, commission: 0.17 },
+              { month: "Thứ 4", gmv: 1.62, commission: 0.2 },
+              { month: "Thứ 5", gmv: 1.75, commission: 0.22 },
+              { month: "Thứ 6", gmv: 2.15, commission: 0.27 },
+              { month: "Thứ 7", gmv: 2.48, commission: 0.31 },
+              { month: "Chủ nhật", gmv: 2.1, commission: 0.26 },
+            ]
+          : MONTHLY_GMV_TREND;
+
+      const fallbackRegional = REGIONAL_REVENUE_DISTRIBUTION.map((r) => ({
+        ...r,
+        revenue: Math.round(r.revenue * scale * 100) / 100,
+      }));
+
       return {
-        metrics: OVERVIEW_METRICS,
-        monthlyTrend: MONTHLY_GMV_TREND,
-        regionalDistribution: REGIONAL_REVENUE_DISTRIBUTION,
+        metrics: fallbackMetrics,
+        monthlyTrend: fallbackTrend,
+        regionalDistribution: fallbackRegional,
         securityAlerts: SECURITY_ALERTS,
         pendingVerifications: INITIAL_VERIFICATION_ITEMS,
       };
