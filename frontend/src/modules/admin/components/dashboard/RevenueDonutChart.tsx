@@ -1,7 +1,23 @@
 import React, { useState } from "react";
 import { REGIONAL_REVENUE_DISTRIBUTION } from "../../data/adminMockData";
 
-export const RevenueDonutChart: React.FC = () => {
+interface RegionalItem {
+  city: string;
+  revenue: number;
+  percentage: number;
+  color: string;
+}
+
+interface RevenueDonutChartProps {
+  data?: RegionalItem[];
+  periodBadge?: string;
+}
+
+export const RevenueDonutChart: React.FC<RevenueDonutChartProps> = ({
+  data = REGIONAL_REVENUE_DISTRIBUTION,
+  periodBadge = "Toàn quốc",
+}) => {
+  const chartData = data && data.length > 0 ? data : REGIONAL_REVENUE_DISTRIBUTION;
   const [activeCity, setActiveCity] = useState<string>("Đà Nẵng & Hội An");
 
   // Donut SVG parameters
@@ -13,8 +29,8 @@ export const RevenueDonutChart: React.FC = () => {
   let accumulatedPercent = 0;
 
   const currentSelection =
-    REGIONAL_REVENUE_DISTRIBUTION.find((c) => c.city === activeCity) ||
-    REGIONAL_REVENUE_DISTRIBUTION[0];
+    chartData.find((c) => c.city === activeCity) ||
+    chartData[0];
 
   return (
     <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
@@ -29,7 +45,7 @@ export const RevenueDonutChart: React.FC = () => {
           </p>
         </div>
         <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
-          Toàn quốc
+          {periodBadge}
         </span>
       </div>
 
@@ -38,7 +54,7 @@ export const RevenueDonutChart: React.FC = () => {
         {/* SVG Donut */}
         <div className="relative shrink-0 flex items-center justify-center">
           <svg width={size} height={size} className="transform -rotate-90 select-none">
-            {REGIONAL_REVENUE_DISTRIBUTION.map((item) => {
+            {chartData.map((item) => {
               const strokeDasharray = `${(item.percentage / 100) * circumference} ${circumference}`;
               const strokeDashoffset = -((accumulatedPercent / 100) * circumference);
               accumulatedPercent += item.percentage;
@@ -79,7 +95,7 @@ export const RevenueDonutChart: React.FC = () => {
 
         {/* Breakdown Legend List */}
         <div className="flex-1 w-full space-y-2 text-xs">
-          {REGIONAL_REVENUE_DISTRIBUTION.map((item) => {
+          {chartData.map((item) => {
             const isHovered = item.city === activeCity;
             return (
               <div

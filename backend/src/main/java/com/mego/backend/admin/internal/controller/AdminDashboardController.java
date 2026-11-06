@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -16,8 +17,13 @@ public class AdminDashboardController {
     private final AdminDashboardService dashboardService;
 
     @GetMapping
-    public ResponseEntity<AdminDashboardDto> getDashboardOverview() {
-        return ResponseEntity.ok(dashboardService.getDashboardOverview());
+    public ResponseEntity<AdminDashboardDto> getDashboardOverview(
+            @RequestParam(required = false, defaultValue = "month") String range,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate
+    ) {
+        return ResponseEntity.ok(dashboardService.getDashboardOverview(range, startDate, endDate));
     }
 }
+
 

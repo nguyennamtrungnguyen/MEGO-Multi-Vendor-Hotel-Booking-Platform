@@ -1,9 +1,28 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { MONTHLY_GMV_TREND } from "../../data/adminMockData";
 
-export const GmvRevenueChart: React.FC = () => {
-  const [activeIdx, setActiveIdx] = useState<number>(MONTHLY_GMV_TREND.length - 1);
+interface GmvTrendPoint {
+  month: string;
+  gmv: number;
+  commission: number;
+}
+
+interface GmvRevenueChartProps {
+  data?: GmvTrendPoint[];
+  subtitle?: string;
+}
+
+export const GmvRevenueChart: React.FC<GmvRevenueChartProps> = ({
+  data = MONTHLY_GMV_TREND,
+  subtitle = "12 tháng gần nhất (11/2024 - 10/2025)",
+}) => {
+  const chartData = data && data.length > 0 ? data : MONTHLY_GMV_TREND;
+  const [activeIdx, setActiveIdx] = useState<number>(chartData.length - 1);
+
+  useEffect(() => {
+    setActiveIdx(chartData.length - 1);
+  }, [chartData]);
 
   // Chart coordinates calculation
   const width = 640;
@@ -15,19 +34,30 @@ export const GmvRevenueChart: React.FC = () => {
   const innerWidth = width - paddingX * 2;
   const innerHeight = height - paddingTop - paddingBottom;
 
-  const maxGmv = 55; // Tỷ VND
-  const minGmv = 25;
+  const gmvValues = chartData.map((d) => d.gmv);
+  const rawMax = Math.max(...gmvValues, 1);
+  const rawMin = Math.min(...gmvValues, 0);
+  const maxGmv = rawMax * 1.15;
+  const minGmv = Math.max(0, rawMin * 0.7);
+  const rangeSpan = Math.max(maxGmv - minGmv, 0.1);
 
-  const pointsGmv = MONTHLY_GMV_TREND.map((item, idx) => {
-    const x = paddingX + (idx / (MONTHLY_GMV_TREND.length - 1)) * innerWidth;
-    const y = paddingTop + innerHeight - ((item.gmv - minGmv) / (maxGmv - minGmv)) * innerHeight;
+  const pointsGmv = chartData.map((item, idx) => {
+    const x =
+      chartData.length > 1
+        ? paddingX + (idx / (chartData.length - 1)) * innerWidth
+        : paddingX + innerWidth / 2;
+    const y = paddingTop + innerHeight - ((item.gmv - minGmv) / rangeSpan) * innerHeight;
     return { x, y, ...item };
   });
 
-  const pointsCommission = MONTHLY_GMV_TREND.map((item, idx) => {
-    const x = paddingX + (idx / (MONTHLY_GMV_TREND.length - 1)) * innerWidth;
-    // scale commission proportionally
-    const y = paddingTop + innerHeight - ((item.commission * 8 - minGmv) / (maxGmv - minGmv)) * innerHeight;
+  const pointsCommission = chartData.map((item, idx) => {
+    const x =
+      chartData.length > 1
+        ? paddingX + (idx / (chartData.length - 1)) * innerWidth
+        : paddingX + innerWidth / 2;
+    // scale commission proportionally for visual comparison
+    const scaledComm = Math.min(maxGmv, Math.max(minGmv, item.commission * 6.5));
+    const y = paddingTop + innerHeight - ((scaledComm - minGmv) / rangeSpan) * innerHeight;
     return { x, y, ...item };
   });
 
@@ -58,7 +88,7 @@ export const GmvRevenueChart: React.FC = () => {
             Xu hướng GMV & Hoa hồng
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            12 tháng gần nhất (11/2024 - 10/2025)
+            {subtitle}
           </p>
         </div>
 
@@ -86,7 +116,7 @@ export const GmvRevenueChart: React.FC = () => {
             }}
           >
             <div className="bg-slate-900/95 backdrop-blur-md text-white text-[11px] py-1.5 px-3 rounded-xl shadow-xl border border-slate-700 space-y-0.5 whitespace-nowrap">
-              <div className="font-bold text-blue-300">Tháng {activeItem.month}</div>
+              <div className="font-bold text-blue-300">Kỳ: {activeItem.month}</div>
               <div>GMV: <span className="font-extrabold text-white">{activeItem.gmv} Tỷ VND</span></div>
               <div>Hoa hồng: <span className="font-semibold text-teal-300">{activeItem.commission} Tỷ VND</span></div>
             </div>
