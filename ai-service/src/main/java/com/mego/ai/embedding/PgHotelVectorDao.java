@@ -1,5 +1,6 @@
 package com.mego.ai.embedding;
 
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,6 +21,34 @@ public class PgHotelVectorDao {
 
     private final JdbcTemplate jdbcTemplate;
     private final GeminiEmbeddingClient embeddingClient;
+
+    @PostConstruct
+    public void ensurePgVectorSchema() {
+        try {
+            jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector");
+            jdbcTemplate.execute("""
+                    CREATE TABLE IF NOT EXISTS hotel_vector_chunks (
+                        id BIGSERIAL PRIMARY KEY,
+                        hotel_id BIGINT NOT NULL,
+                        chunk_type VARCHAR(64) NOT NULL,
+                        content_hash VARCHAR(64) NOT NULL,
+                        content_text TEXT NOT NULL,
+                        embedding vector(768) NOT NULL,
+                        hotel_name VARCHAR(255),
+                        hotel_slug VARCHAR(255),
+                        city VARCHAR(120),
+                        star_rating INT DEFAULT 5,
+                        min_price NUMERIC(15, 2),
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        CONSTRAINT uq_hotel_chunk_type UNIQUE (hotel_id, chunk_type)
+                    )
+                    """);
+            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_hotel_vector_chunks_hotel_id ON hotel_vector_chunks(hotel_id)");
+            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_hotel_vector_chunks_embedding_hnsw ON hotel_vector_chunks USING hnsw (embedding vector_cosine_ops)");
+        } catch (Exception ex) {
+            log.debug("[PgHotelVectorDao] Bỏ qua khởi tạo DDL pgvector (môi trường H2 test hoặc đã khởi tạo): {}", ex.getMessage());
+        }
+    }
 
     public record VectorChunkSearchResult(
             Long hotelId,
