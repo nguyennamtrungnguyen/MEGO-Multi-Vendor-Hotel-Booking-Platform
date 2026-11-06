@@ -38,3 +38,10 @@ Thumbs.db
 **/*.log
 logs/
 **/logs/
+
+# IDE / Editor folders
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
