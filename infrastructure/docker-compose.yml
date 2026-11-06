@@ -74,6 +74,7 @@ services:
     image: mongo:7.0
     container_name: mego_mongodb
     restart: unless-stopped
+    command: ["mongod", "--quiet", "--bind_ip_all"]
     volumes:
       - mongodb_data:/data/db
     networks:
@@ -140,6 +141,7 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:mariadb://mariadb:3306/${DB_NAME:-mego_hotel_system}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
       - SPRING_DATASOURCE_USERNAME=${DB_USERNAME:-root}
       - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-mego_root_pass_2026}
+      - SPRING_JPA_SHOW_SQL=${JPA_SHOW_SQL:-false}
       - JWT_SECRET=${JWT_SECRET:-mego-platform-jwt-secret-key-at-least-32-bytes-long-2026}
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-mego-internal-service-secret-token-2026}
       - RABBITMQ_HOST=rabbitmq
@@ -307,7 +309,7 @@ services:
     networks:
       - mego_internal_net
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:80/ || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:80/ || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 3
