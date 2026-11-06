@@ -4,7 +4,9 @@ import com.mego.tracking.analytics.PopularHotelStatDto;
 import com.mego.tracking.analytics.TrackingAnalyticsController;
 import com.mego.tracking.analytics.TrackingAnalyticsService;
 import com.mego.tracking.analytics.TrackingOverviewDto;
+import com.mego.tracking.bookingtracking.BookingEventConsumer;
 import com.mego.tracking.bookingtracking.BookingTrackingService;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import com.mego.tracking.hoteltracking.HotelTrackingService;
 import com.mego.tracking.pagetracking.PageTrackingService;
 import com.mego.tracking.searchtracking.SearchTrackingService;
@@ -230,6 +232,39 @@ class TrackingServiceTests {
         assertThat(overviewResp.getBody()).isNotNull();
         assertThat(overviewResp.getBody().getTotalEvents()).isEqualTo(4L);
         assertThat(overviewResp.getBody().getUniqueLoggedInUsers()).isEqualTo(1L);
+    }
+
+    @Test
+    void shouldConsumeRabbitMqBookingEventsIdempotentlyAndRouteInvalidMessagesToDlq() {
+        BookingEventConsumer consumer = new BookingEventConsumer(
+                eventRepository, new BookingTrackingService());
+
+        String confirmedJson = """
+                {
+                  "eventId": "outbox-evt-001",
+                  "eventType": "BOOKING_CONFIRMED",
+                  "bookingCode": "MEGO-2026-RMQ01",
+                  "userId": 42,
+                  "hotelId": 10,
+                  "totalAmount": 3500000,
+                  "timestamp": "2026-11-06T07:00:00Z"
+                }
+                """;
+
+        // Lần 1: lưu thành công
+        consumer.consumeBookingEvent(confirmedJson, "outbox-evt-001");
+        assertThat(inMemoryStore).hasSize(1);
+        assertThat(inMemoryStore.getFirst().getEventType()).isEqualTo(EventType.BOOKING_CONFIRMED);
+        assertThat(inMemoryStore.getFirst().getSource()).isEqualTo("RABBITMQ_OUTBOX");
+        assertThat(inMemoryStore.getFirst().getHotelId()).isEqualTo(10L);
+
+        // Lần 2 (trùng eventId): Idempotent -> không lưu thêm bản ghi thứ 2
+        consumer.consumeBookingEvent(confirmedJson, "outbox-evt-001");
+        assertThat(inMemoryStore).hasSize(1);
+
+        // Message lỗi định dạng -> ném AmqpRejectAndDontRequeueException để chuyển vào DLQ
+        assertThatThrownBy(() -> consumer.consumeBookingEvent("{invalid-json", null))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
     }
 }
 
