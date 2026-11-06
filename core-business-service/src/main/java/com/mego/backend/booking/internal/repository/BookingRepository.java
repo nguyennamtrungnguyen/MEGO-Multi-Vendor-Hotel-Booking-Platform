@@ -1,0 +1,23 @@
+package com.mego.backend.booking.internal.repository;
+
+import com.mego.backend.booking.internal.entity.Booking;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface BookingRepository extends JpaRepository<Booking, Long> {
+
+    List<Booking> findByUserIdOrderByCreatedAtDesc(Long userId);
+
+    Optional<Booking> findByBookingCode(String bookingCode);
+
+    Optional<Booking> findByIdAndUserId(Long id, Long userId);
+
+    Optional<Booking> findByBookingCodeAndUserId(String bookingCode, Long userId);
+
+    List<Booking> findByHotelIdOrderByCreatedAtDesc(String hotelId);
+}
+
