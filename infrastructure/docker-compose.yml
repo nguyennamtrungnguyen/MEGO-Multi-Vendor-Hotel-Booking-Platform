@@ -1,0 +1,128 @@
+services:
+  # ── 1. Database: MariaDB 11.7 (Dành riêng cho core-business-service) ─────
+  mariadb:
+    image: mariadb:11.7
+    container_name: mego_mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD}
+      MARIADB_DATABASE: ${DB_NAME:-mego_hotel_system}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── 2. Core Business Service (Spring Boot 4.1.1 + Spring Modulith) ───────
+  # Lưu ý bảo mật: KHÔNG publish port của core-business-service ra host.
+  # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8081.
+  core-business-service:
+    build:
+      context: ../core-business-service
+      dockerfile: Dockerfile
+    container_name: mego_core_business_service
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      - SERVER_PORT=8081
+      - SPRING_DATASOURCE_URL=jdbc:mariadb://mariadb:3306/${DB_NAME:-mego_hotel_system}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=${DB_USERNAME:-root}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN}
+      - APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:80,http://localhost:3000,http://localhost:5173,http://localhost:8080}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - SPRING_MAIL_HOST=${MAIL_HOST:-mailpit}
+      - SPRING_MAIL_PORT=${MAIL_PORT:-1025}
+      - SPRING_MAIL_USERNAME=${MAIL_USERNAME:-}
+      - SPRING_MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      - MAIL_USERNAME=${MAIL_USERNAME:-}
+      - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+    expose:
+      - "8081"
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8081/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── 3. API Gateway (Spring Cloud Gateway - Điểm vào duy nhất cho FE) ─────
+  api-gateway:
+    build:
+      context: ../api-gateway
+      dockerfile: Dockerfile
+    container_name: mego_api_gateway
+    restart: unless-stopped
+    depends_on:
+      core-business-service:
+        condition: service_healthy
+    environment:
+      - SERVER_PORT=8080
+      - JWT_SECRET=${JWT_SECRET}
+      - CORE_SERVICE_URI=http://core-business-service:8081
+      - AI_SERVICE_URI=http://ai-service:8082
+      - TRACKING_SERVICE_URI=http://tracking-service:8083
+      - APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:80,http://localhost:3000,http://localhost:5173}
+    ports:
+      - "8080:8080"
+    networks:
+      mego_internal_net:
+        aliases:
+          - api-gateway
+          - backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # ── 4. Frontend (React 19 + TypeScript + Vite + Nginx) ───────────────────
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        - VITE_API_BASE_URL=/api
+    container_name: mego_frontend
+    restart: unless-stopped
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:80/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  # ── 5. Mailpit (Mock SMTP Server cho môi trường Development) ─────────────
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mego_mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    networks:
+      - mego_internal_net
+
+networks:
+  mego_internal_net:
+    driver: bridge
+
+volumes:
+  mariadb_data:
+    driver: local
