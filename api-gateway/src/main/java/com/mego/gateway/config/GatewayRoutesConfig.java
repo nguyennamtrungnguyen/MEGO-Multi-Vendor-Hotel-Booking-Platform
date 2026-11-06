@@ -72,9 +72,9 @@ public class GatewayRoutesConfig {
         corsConfig.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         corsConfig.setAllowedHeaders(List.of(
                 "Authorization", "Content-Type", "Accept",
-                "X-Requested-With", "Cache-Control", "X-Anonymous-Id", "X-Session-Id"
+                "X-Requested-With", "Cache-Control", "X-Anonymous-Id", "X-Session-Id", "X-Request-Id"
         ));
-        corsConfig.setExposedHeaders(List.of("Authorization"));
+        corsConfig.setExposedHeaders(List.of("Authorization", "X-Request-Id"));
         corsConfig.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

@@ -1,4 +1,4 @@
-package com.mego.backend.chat.internal.service;
+package com.mego.backend.shared.internalapi;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,13 +11,14 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 
 /**
- * Đồng bộ dữ liệu khách sạn, hạng phòng và tài khoản mẫu của sàn MeGo vào CSDL MariaDB
- * để Trợ lý AI truy vấn trực tiếp từ CSDL và phục vụ kiểm thử đăng nhập các phân hệ.
+ * Đồng bộ dữ liệu mẫu (Tài khoản CUSTOMER/PARTNER/ADMIN, Điểm đến, Khách sạn, Hạng phòng, Tồn kho)
+ * và dọn dẹp bảng vector cũ `hotel_embeddings` khỏi MariaDB của `core-business-service`
+ * (bởi Vector Embeddings đã được chuyển hoàn toàn sang PostgreSQL pgvector trên `ai-service`).
  */
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class ChatDataSeeder implements ApplicationRunner {
+public class CoreDataSeeder implements ApplicationRunner {
 
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
@@ -25,17 +26,27 @@ public class ChatDataSeeder implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         try {
+            dropLegacyHotelEmbeddingsTable();
             seedMemberTiersIfEmpty();
             seedTestUsersAndPartners();
             seedAmenitiesIfEmpty();
             syncWebHotelsAndRooms();
         } catch (Exception ex) {
-            log.warn("[ChatDataSeeder] Bỏ qua đồng bộ dữ liệu mẫu: {}", ex.getMessage());
+            log.warn("[CoreDataSeeder] Bỏ qua đồng bộ dữ liệu mẫu: {}", ex.getMessage());
+        }
+    }
+
+    private void dropLegacyHotelEmbeddingsTable() {
+        try {
+            jdbcTemplate.execute("DROP TABLE IF EXISTS hotel_embeddings");
+            jdbcTemplate.execute("DROP TABLE IF EXISTS hotel_vectors");
+            log.info("[CoreDataSeeder] Đã dọn dẹp bảng vector cũ `hotel_embeddings` khỏi MariaDB của core-business-service.");
+        } catch (Exception ex) {
+            log.debug("[CoreDataSeeder] Không thể xoá bảng cũ hotel_embeddings: {}", ex.getMessage());
         }
     }
 
     private void seedTestUsersAndPartners() {
-        // 1. Tài khoản CUSTOMER (Khách hàng đặt phòng)
         upsertUser(
                 "customer@mego.vn",
                 "Customer@123",
@@ -57,7 +68,6 @@ public class ChatDataSeeder implements ApplicationRunner {
                 350
         );
 
-        // 2. Tài khoản PARTNER (Đối tác khách sạn: APPROVED, PENDING, REJECTED)
         Long partnerApprovedId = upsertUser(
                 "partner@mego.vn",
                 "Partner@123",
@@ -116,7 +126,7 @@ public class ChatDataSeeder implements ApplicationRunner {
         );
         upsertPartnerProfile(
                 partnerPendingId,
-                "Khu nghỉ dưỡng Лаvender Đà Lạt",
+                "Khu nghỉ dưỡng Lavender Đà Lạt",
                 "5801234567",
                 "Hồ Tuyền Lâm, Phường 4, Đà Lạt",
                 "0938111222",
@@ -150,7 +160,6 @@ public class ChatDataSeeder implements ApplicationRunner {
                 "Chưa bổ sung đầy đủ giấy chứng nhận đủ điều kiện PCCC và giấy phép kinh doanh lưu trú."
         );
 
-        // 3. Tài khoản ADMIN (Quản trị viên sàn MeGo)
         upsertUser(
                 "admin@mego.vn",
                 "Admin@123",
@@ -161,8 +170,6 @@ public class ChatDataSeeder implements ApplicationRunner {
                 true,
                 0
         );
-
-        log.info("[ChatDataSeeder] Đã đồng bộ các tài khoản mẫu (CUSTOMER, PARTNER, ADMIN) để test.");
     }
 
     private Long upsertUser(
@@ -256,7 +263,6 @@ public class ChatDataSeeder implements ApplicationRunner {
                 ('Gold', 1000, 10.00, 'Giảm 10% giá phòng, miễn phí bữa sáng cho 2 khách, nhận phòng sớm từ 12:00 (tùy tình trạng phòng).', NOW(), NOW()),
                 ('Platinum', 5000, 15.00, 'Giảm 15% mọi đặt phòng, nâng hạng phòng miễn phí, trả phòng muộn tới 15:00 và quyền vào phòng chờ VIP.', NOW(), NOW())
                 """);
-        log.info("[ChatDataSeeder] Đã khởi tạo 3 hạng thành viên MeGo Club (Silver, Gold, Platinum).");
     }
 
     private void seedAmenitiesIfEmpty() {
@@ -278,27 +284,15 @@ public class ChatDataSeeder implements ApplicationRunner {
                 ('Bồn tắm nằm hướng biển', 'bath', 'ROOM', 'Tiện nghi phòng', NOW(), NOW()),
                 ('Smart TV 65 inch 4K', 'tv', 'ROOM', 'Giải trí trong phòng', NOW(), NOW())
                 """);
-        log.info("[ChatDataSeeder] Đã khởi tạo danh mục tiện nghi khách sạn & phòng.");
     }
 
     private void syncWebHotelsAndRooms() {
-        Integer legacyCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM hotel_hotels WHERE slug = 'mego-grand-danang-resort-spa'", Integer.class);
-        if (legacyCount != null && legacyCount > 0) {
-            // Dọn bản ghi cũ để đồng bộ 100% với danh sách khách sạn/phòng trên giao diện web
-            jdbcTemplate.update("DELETE FROM inventory_room_inventories");
-            jdbcTemplate.update("DELETE FROM inventory_room_types");
-            jdbcTemplate.update("DELETE FROM hotel_policies");
-            jdbcTemplate.update("DELETE FROM hotel_hotels");
-        }
-
         Integer hotelCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM hotel_hotels", Integer.class);
         if (hotelCount != null && hotelCount > 0) {
             return;
         }
 
-        // 1. Đảm bảo các Điểm đến (hotel_destinations) tồn tại
         upsertDestination("Đà Nẵng", "da-nang", "Đà Nẵng", "Thành phố biển đáng sống với bãi biển Mỹ Khê, bán đảo Sơn Trà và cầu Rồng.", 16.0544070, 108.2021670);
         upsertDestination("Phú Quốc", "phu-quoc", "Kiên Giang", "Đảo Ngọc thiên đường nghỉ dưỡng nhiệt đới với bãi Khem và hoàng hôn tuyệt đẹp.", 10.2898790, 103.9840200);
         upsertDestination("Nha Trang", "nha-trang", "Khánh Hòa", "Vịnh biển xanh trong nằm trong top vịnh đẹp nhất thế giới.", 12.2387910, 109.1967490);
@@ -313,7 +307,6 @@ public class ChatDataSeeder implements ApplicationRunner {
         Long vungTauId = getDestId("vung-tau");
         Long hcmId = getDestId("ho-chi-minh");
 
-        // 2. Seed Khách sạn khớp 100% slug trên web (hotel_hotels)
         jdbcTemplate.update("""
                 INSERT INTO hotel_hotels
                 (partner_profile_id, destination_id, name, slug, address, star_rating, description, check_in_time, check_out_time, distance_to_center_km, approval_status, active, avg_rating, review_count, created_at, updated_at)
@@ -338,7 +331,6 @@ public class ChatDataSeeder implements ApplicationRunner {
         Long imperialId = getHotelId("the-imperial-hotel-vung-tau");
         Long saigonId = getHotelId("saigon-luxury-hotel-center");
 
-        // 3. Seed Chính sách khách sạn (hotel_policies)
         jdbcTemplate.update("""
                 INSERT INTO hotel_policies
                 (hotel_id, check_in_from, check_in_until, check_out_until, free_cancel_before_hours, cancellation_fee_percent, refundable, allow_pay_at_hotel, require_manual_cancel_approval, child_policy, pet_policy, other_rules, created_at, updated_at)
@@ -354,8 +346,6 @@ public class ChatDataSeeder implements ApplicationRunner {
                 """,
                 sunriseId, furamaId, interconId, jwId, vinpearlId, edenseeId, imperialId, saigonId);
 
-        // 4. Seed Hạng phòng khớp 100% tên & giá trên giao diện web (inventory_room_types)
-        // Lưu mã roomId của frontend trong cột description theo định dạng [roomId|imageUrl] để map 1-1
         jdbcTemplate.update("""
                 INSERT INTO inventory_room_types
                 (hotel_id, name, description, area_m2, max_adults, max_children, bed_type, base_price, total_rooms, active, created_at, updated_at)
@@ -380,7 +370,6 @@ public class ChatDataSeeder implements ApplicationRunner {
                 sunriseId, sunriseId, furamaId, furamaId, interconId, interconId, jwId, jwId,
                 vinpearlId, vinpearlId, edenseeId, edenseeId, imperialId, imperialId, saigonId, saigonId);
 
-        // 5. Seed Tồn kho phòng cho ngày hôm nay và ngày mai (inventory_room_inventories)
         LocalDate today = LocalDate.now();
         LocalDate tomorrow = today.plusDays(1);
         jdbcTemplate.update("""
@@ -395,20 +384,6 @@ public class ChatDataSeeder implements ApplicationRunner {
                 SELECT id, ?, total_rooms, GREATEST(total_rooms - 2, 2), 0, base_price, false, 0, NOW(), NOW()
                 FROM inventory_room_types
                 """, tomorrow);
-
-        // 6. Cập nhật property_type cho từng khách sạn
-        try {
-            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'hotel' WHERE slug = 'grand-sunrise-boutique-hotel-da-nang'");
-            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'resort' WHERE slug = 'furama-resort-da-nang'");
-            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'resort' WHERE slug = 'intercontinental-danang-sun-peninsula'");
-            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'resort' WHERE slug = 'jw-marriott-phu-quoc'");
-            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'resort' WHERE slug = 'vinpearl-resort-spa-nha-trang'");
-            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'resort' WHERE slug = 'dalat-edensee-lake-resort'");
-            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'hotel' WHERE slug = 'the-imperial-hotel-vung-tau'");
-            jdbcTemplate.update("UPDATE hotel_hotels SET property_type = 'hotel' WHERE slug = 'saigon-luxury-hotel-center'");
-        } catch (Exception ignored) {}
-
-        log.info("[ChatDataSeeder] Đã đồng bộ 8 khách sạn và 16 hạng phòng chuẩn của sàn MeGo vào CSDL MariaDB.");
     }
 
     private void upsertDestination(String name, String slug, String province, String desc, double lat, double lng) {
@@ -432,3 +407,4 @@ public class ChatDataSeeder implements ApplicationRunner {
                 "SELECT id FROM hotel_hotels WHERE slug = ? LIMIT 1", Long.class, slug);
     }
 }
+

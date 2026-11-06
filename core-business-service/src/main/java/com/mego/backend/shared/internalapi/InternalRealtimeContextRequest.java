@@ -1,4 +1,4 @@
-package com.mego.backend.chat.internal.dto;
+package com.mego.backend.shared.internalapi;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -12,6 +12,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class InternalRealtimeContextRequest {
+
     private List<Long> hotelIds;
     private String checkIn;
     private String checkOut;

@@ -82,6 +82,23 @@
             <artifactId>spring-ai-model</artifactId>
         </dependency>
 
+        <!-- Resilience4j (CircuitBreaker, Retry, TimeLimiter for service-to-service REST calls) -->
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-circuitbreaker</artifactId>
+            <version>2.3.0</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-retry</artifactId>
+            <version>2.3.0</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.resilience4j</groupId>
+            <artifactId>resilience4j-timelimiter</artifactId>
+            <version>2.3.0</version>
+        </dependency>
+
         <!-- PostgreSQL & Flyway -->
         <dependency>
             <groupId>org.postgresql</groupId>

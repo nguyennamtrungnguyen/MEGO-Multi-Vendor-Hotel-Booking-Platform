@@ -32,3 +32,8 @@ management:
     health:
       show-details: always
 
+logging:
+  pattern:
+    level: "%5p [req:%X{requestId:-none}]"
+
+

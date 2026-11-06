@@ -5,7 +5,7 @@ services:
     container_name: mego_mariadb
     restart: unless-stopped
     environment:
-      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-mego_root_pass_2026}
       MARIADB_DATABASE: ${DB_NAME:-mego_hotel_system}
     volumes:
       - mariadb_data:/var/lib/mysql
@@ -104,9 +104,9 @@ services:
       - SERVER_PORT=8081
       - SPRING_DATASOURCE_URL=jdbc:mariadb://mariadb:3306/${DB_NAME:-mego_hotel_system}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
       - SPRING_DATASOURCE_USERNAME=${DB_USERNAME:-root}
-      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
-      - JWT_SECRET=${JWT_SECRET}
-      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-mego_root_pass_2026}
+      - JWT_SECRET=${JWT_SECRET:-mego-platform-jwt-secret-key-at-least-32-bytes-long-2026}
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-mego-internal-service-secret-token-2026}
       - RABBITMQ_HOST=rabbitmq
       - RABBITMQ_PORT=5672
       - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-guest}
@@ -160,7 +160,7 @@ services:
       - RABBITMQ_USER=${RABBITMQ_USERNAME:-guest}
       - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
       - CORE_SERVICE_URI=http://core-business-service:8081
-      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN}
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-mego-internal-service-secret-token-2026}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - AI_BACKFILL_THROTTLE_MS=${AI_BACKFILL_THROTTLE_MS:-250}
     expose:
@@ -168,7 +168,7 @@ services:
     networks:
       - mego_internal_net
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8082/actuator/health || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8082/actuator/health || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -222,7 +222,7 @@ services:
         condition: service_healthy
     environment:
       - SERVER_PORT=8080
-      - JWT_SECRET=${JWT_SECRET}
+      - JWT_SECRET=${JWT_SECRET:-mego-platform-jwt-secret-key-at-least-32-bytes-long-2026}
       - CORE_SERVICE_URI=http://core-business-service:8081
       - AI_SERVICE_URI=http://ai-service:8082
       - TRACKING_SERVICE_URI=http://tracking-service:8083

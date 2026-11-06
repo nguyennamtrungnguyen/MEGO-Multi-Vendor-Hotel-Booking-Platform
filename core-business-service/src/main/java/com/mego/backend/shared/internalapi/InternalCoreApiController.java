@@ -1,22 +1,10 @@
-package com.mego.backend.chat.internal.controller;
+package com.mego.backend.shared.internalapi;
 
-import com.mego.backend.chat.internal.dto.ChatBookingRequestDto;
-import com.mego.backend.chat.internal.dto.ChatBookingResponseDto;
-import com.mego.backend.chat.internal.dto.InternalHotelDetailDto;
-import com.mego.backend.chat.internal.dto.InternalRealtimeContextRequest;
-import com.mego.backend.chat.internal.dto.InternalRealtimeContextResponse;
-import com.mego.backend.chat.internal.service.ChatService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -34,16 +22,16 @@ import java.util.List;
 @RequiredArgsConstructor
 public class InternalCoreApiController {
 
-    private final ChatService chatService;
+    private final InternalCoreService internalCoreService;
 
     @GetMapping("/hotels")
     public ResponseEntity<List<InternalHotelDetailDto>> listHotels() {
-        return ResponseEntity.ok(chatService.getInternalHotels());
+        return ResponseEntity.ok(internalCoreService.getInternalHotels());
     }
 
     @GetMapping("/hotels/{id}")
     public ResponseEntity<InternalHotelDetailDto> getHotelById(@PathVariable Long id) {
-        return chatService.getInternalHotelById(id)
+        return internalCoreService.getInternalHotelById(id)
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Không tìm thấy khách sạn id=" + id));
@@ -52,7 +40,7 @@ public class InternalCoreApiController {
     @PostMapping("/hotels/realtime-context")
     public ResponseEntity<InternalRealtimeContextResponse> getRealtimeContext(
             @RequestBody(required = false) InternalRealtimeContextRequest request) {
-        return ResponseEntity.ok(chatService.buildRealtimeContext(request));
+        return ResponseEntity.ok(internalCoreService.buildRealtimeContext(request));
     }
 
     @PostMapping("/bookings/chat-book")
@@ -63,7 +51,7 @@ public class InternalCoreApiController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                     "Bắt buộc phải có header X-User-Id được chuyển tiếp từ API Gateway");
         }
-        return ResponseEntity.ok(chatService.createBookingFromChat(request, headerUserId));
+        return ResponseEntity.ok(internalCoreService.createBookingFromChat(request, headerUserId));
     }
 }
 

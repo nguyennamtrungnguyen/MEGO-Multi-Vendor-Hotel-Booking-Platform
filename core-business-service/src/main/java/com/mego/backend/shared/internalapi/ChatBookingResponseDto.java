@@ -1,4 +1,4 @@
-package com.mego.backend.chat.internal.dto;
+package com.mego.backend.shared.internalapi;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -7,9 +7,6 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 
-/**
- * Kết quả trả về sau khi người dùng hoàn tất đặt phòng từng bước trên Chatbox.
- */
 @Data
 @Builder
 @NoArgsConstructor
@@ -31,3 +28,4 @@ public class ChatBookingResponseDto {
     private BigDecimal totalAmount;
     private int remainingAvailableRooms;
 }
+

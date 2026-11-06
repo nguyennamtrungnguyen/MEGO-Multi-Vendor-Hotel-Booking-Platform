@@ -1,6 +1,5 @@
-package com.mego.backend.chat.internal.dto;
+package com.mego.backend.shared.internalapi;
 
-import com.mego.backend.chat.internal.service.ChatService;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,6 +13,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class InternalHotelDetailDto {
+
     private Long id;
     private String name;
     private String slug;
@@ -34,6 +34,6 @@ public class InternalHotelDetailDto {
     private String childPolicy;
     private String petPolicy;
     private List<String> amenities;
-    private List<ChatService.RoomRow> rooms;
+    private List<InternalCoreService.RoomRow> rooms;
 }
 

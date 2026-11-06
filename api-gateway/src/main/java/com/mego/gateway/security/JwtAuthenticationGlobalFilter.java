@@ -40,6 +40,7 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
     public static final String HEADER_USER_ROLE = "X-User-Role";
     public static final String HEADER_USER_EMAIL = "X-User-Email";
     public static final String HEADER_INTERNAL_TOKEN = "X-Internal-Token";
+    public static final String HEADER_REQUEST_ID = "X-Request-Id";
 
     @Value("${jwt.secret}")
     private String secretKey;
@@ -49,6 +50,13 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getURI().getPath();
         HttpMethod method = request.getMethod();
+
+        // 0. Gắn Correlation ID (X-Request-Id) xuyên suốt từ Gateway -> Service -> Response
+        String existingReqId = request.getHeaders().getFirst(HEADER_REQUEST_ID);
+        final String requestId = (existingReqId != null && !existingReqId.isBlank())
+                ? existingReqId.trim()
+                : java.util.UUID.randomUUID().toString();
+        exchange.getResponse().getHeaders().set(HEADER_REQUEST_ID, requestId);
 
         // 1. Cho phép preflight OPTIONS đi qua để CorsWebFilter xử lý
         if (HttpMethod.OPTIONS.equals(method)) {
@@ -61,13 +69,14 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
                     "Forbidden", "API nội bộ (/internal/**) không được phép truy cập qua Gateway");
         }
 
-        // 3. Luôn loại bỏ các header định danh nội bộ từ phía client để chống spoofing
+        // 3. Luôn loại bỏ các header định danh nội bộ từ phía client để chống spoofing, giữ/gắn X-Request-Id
         ServerHttpRequest sanitizedRequest = request.mutate()
                 .headers(headers -> {
                     headers.remove(HEADER_USER_ID);
                     headers.remove(HEADER_USER_ROLE);
                     headers.remove(HEADER_USER_EMAIL);
                     headers.remove(HEADER_INTERNAL_TOKEN);
+                    headers.set(HEADER_REQUEST_ID, requestId);
                 })
                 .build();
 
