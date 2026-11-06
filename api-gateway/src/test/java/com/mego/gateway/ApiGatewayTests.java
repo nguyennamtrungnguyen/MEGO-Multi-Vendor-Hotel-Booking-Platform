@@ -29,9 +29,20 @@ class ApiGatewayTests {
     @Autowired
     private JwtAuthenticationGlobalFilter jwtFilter;
 
+    @Autowired
+    private org.springframework.cloud.gateway.route.RouteLocator routeLocator;
+
     @Test
     void contextLoads() {
         assertThat(jwtFilter).isNotNull();
+    }
+
+    @Test
+    void shouldRegisterAiServiceRoutesBeforeCoreRoute() {
+        var routes = routeLocator.getRoutes().collectList().block();
+        assertThat(routes).isNotNull();
+        var routeIds = routes.stream().map(org.springframework.cloud.gateway.route.Route::getId).toList();
+        assertThat(routeIds).containsSequence("ai-service-chat", "ai-service-vector-search", "tracking-service-api", "core-business-api");
     }
 
     @Test
