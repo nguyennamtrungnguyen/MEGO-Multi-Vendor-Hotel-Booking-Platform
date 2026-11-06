@@ -22,12 +22,21 @@ public class GatewayRoutesConfig {
     @Value("${services.core.uri:http://localhost:8081}")
     private String coreServiceUri;
 
+    @Value("${services.tracking.uri:http://localhost:8083}")
+    private String trackingServiceUri;
+
     @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173,http://localhost:4200,http://localhost:80}")
     private String[] allowedOrigins;
 
     @Bean
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
         return builder.routes()
+                .route("tracking-service-api", r -> r
+                        .path("/api/tracking/**")
+                        .filters(f -> f.dedupeResponseHeader(
+                                "Access-Control-Allow-Origin Access-Control-Allow-Credentials",
+                                "RETAIN_FIRST"))
+                        .uri(trackingServiceUri))
                 .route("core-business-api", r -> r
                         .path("/api/**")
                         .filters(f -> f.dedupeResponseHeader(
@@ -58,4 +67,3 @@ public class GatewayRoutesConfig {
         return new CorsWebFilter(source);
     }
 }
-
