@@ -22,12 +22,36 @@ public class GatewayRoutesConfig {
     @Value("${services.core.uri:http://localhost:8081}")
     private String coreServiceUri;
 
+    @Value("${services.ai.uri:http://localhost:8082}")
+    private String aiServiceUri;
+
+    @Value("${services.tracking.uri:http://localhost:8083}")
+    private String trackingServiceUri;
+
     @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173,http://localhost:4200,http://localhost:80}")
     private String[] allowedOrigins;
 
     @Bean
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
         return builder.routes()
+                .route("ai-service-chat", r -> r
+                        .path("/api/chat", "/api/chat/**")
+                        .filters(f -> f.dedupeResponseHeader(
+                                "Access-Control-Allow-Origin Access-Control-Allow-Credentials",
+                                "RETAIN_FIRST"))
+                        .uri(aiServiceUri))
+                .route("ai-service-vector-search", r -> r
+                        .path("/api/hotels/vector-search", "/api/hotels/vector-search/**")
+                        .filters(f -> f.dedupeResponseHeader(
+                                "Access-Control-Allow-Origin Access-Control-Allow-Credentials",
+                                "RETAIN_FIRST"))
+                        .uri(aiServiceUri))
+                .route("tracking-service-api", r -> r
+                        .path("/api/tracking/**")
+                        .filters(f -> f.dedupeResponseHeader(
+                                "Access-Control-Allow-Origin Access-Control-Allow-Credentials",
+                                "RETAIN_FIRST"))
+                        .uri(trackingServiceUri))
                 .route("core-business-api", r -> r
                         .path("/api/**")
                         .filters(f -> f.dedupeResponseHeader(
@@ -48,9 +72,9 @@ public class GatewayRoutesConfig {
         corsConfig.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         corsConfig.setAllowedHeaders(List.of(
                 "Authorization", "Content-Type", "Accept",
-                "X-Requested-With", "Cache-Control", "X-Anonymous-Id", "X-Session-Id"
+                "X-Requested-With", "Cache-Control", "X-Anonymous-Id", "X-Session-Id", "X-Request-Id"
         ));
-        corsConfig.setExposedHeaders(List.of("Authorization"));
+        corsConfig.setExposedHeaders(List.of("Authorization", "X-Request-Id"));
         corsConfig.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
@@ -58,4 +82,3 @@ public class GatewayRoutesConfig {
         return new CorsWebFilter(source);
     }
 }
-

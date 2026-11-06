@@ -1,5 +1,6 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.hotel.HotelChangedEvent;
 import com.mego.backend.inventory.internal.domain.RoomStatus;
 import com.mego.backend.inventory.internal.entity.Room;
 import com.mego.backend.inventory.internal.entity.RoomType;
@@ -12,6 +13,7 @@ import com.mego.backend.shared.exception.BadRequestException;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +30,7 @@ public class PartnerRoomService {
     private final RoomTypeRepository roomTypeRepository;
     private final RoomTypeImageRepository roomTypeImageRepository;
     private final RoomRepository roomRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public List<RoomTypeDto> listRoomTypes(Long hotelId) {
@@ -65,6 +68,7 @@ public class PartnerRoomService {
             }
         }
 
+        eventPublisher.publishEvent(new HotelChangedEvent(hotelId, HotelChangedEvent.ChangeType.UPDATED));
         return toRoomTypeDto(saved);
     }
 
@@ -103,6 +107,7 @@ public class PartnerRoomService {
         }
 
         roomTypeRepository.save(rt);
+        eventPublisher.publishEvent(new HotelChangedEvent(rt.getHotelId(), HotelChangedEvent.ChangeType.UPDATED));
         return toRoomTypeDto(rt);
     }
 
@@ -112,6 +117,7 @@ public class PartnerRoomService {
                 .orElseThrow(() -> new ResourceNotFoundException("RoomType", "id", roomTypeId));
         rt.setActive(active);
         roomTypeRepository.save(rt);
+        eventPublisher.publishEvent(new HotelChangedEvent(rt.getHotelId(), HotelChangedEvent.ChangeType.UPDATED));
         return toRoomTypeDto(rt);
     }
 
@@ -119,9 +125,11 @@ public class PartnerRoomService {
     public void deleteRoomType(Long roomTypeId) {
         RoomType rt = roomTypeRepository.findById(roomTypeId)
                 .orElseThrow(() -> new ResourceNotFoundException("RoomType", "id", roomTypeId));
+        Long hotelId = rt.getHotelId();
         List<Room> rooms = roomRepository.findByRoomTypeId(roomTypeId);
         roomRepository.deleteAll(rooms);
         roomTypeRepository.delete(rt);
+        eventPublisher.publishEvent(new HotelChangedEvent(hotelId, HotelChangedEvent.ChangeType.UPDATED));
     }
 
     @Transactional(readOnly = true)

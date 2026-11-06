@@ -5,7 +5,7 @@ services:
     container_name: mego_mariadb
     restart: unless-stopped
     environment:
-      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-mego_root_pass_2026}
       MARIADB_DATABASE: ${DB_NAME:-mego_hotel_system}
     volumes:
       - mariadb_data:/var/lib/mysql
@@ -17,7 +17,76 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── 2. Core Business Service (Spring Boot 4.1.1 + Spring Modulith) ───────
+  # ── 2. Database: PostgreSQL 16 + pgvector (Dành riêng cho ai-service) ────
+  postgres-ai:
+    image: pgvector/pgvector:pg16
+    container_name: mego_postgres_ai
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${AI_DB_NAME:-mego_ai_db}
+      POSTGRES_USER: ${AI_DB_USER:-mego_ai}
+      POSTGRES_PASSWORD: ${AI_DB_PASSWORD:-mego_ai_pass_2026}
+    volumes:
+      - postgres_ai_data:/var/lib/postgresql/data
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AI_DB_USER:-mego_ai} -d ${AI_DB_NAME:-mego_ai_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── 3. Cache & Memory: Redis 7 (Dành cho ai-service) ─────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: mego_redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── 4. Database: MongoDB 7.0 (Dành riêng cho tracking-service) ───────────
+  mongodb:
+    image: mongo:7.0
+    container_name: mego_mongodb
+    restart: unless-stopped
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── 3. Message Broker: RabbitMQ 3.13 Management (Outbox + Event Bus) ─────
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: mego_rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    ports:
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── 4. Core Business Service (Spring Boot 4.1.1 + Spring Modulith) ───────
   # Lưu ý bảo mật: KHÔNG publish port của core-business-service ra host.
   # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8081.
   core-business-service:
@@ -29,13 +98,19 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       - SERVER_PORT=8081
       - SPRING_DATASOURCE_URL=jdbc:mariadb://mariadb:3306/${DB_NAME:-mego_hotel_system}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
       - SPRING_DATASOURCE_USERNAME=${DB_USERNAME:-root}
-      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
-      - JWT_SECRET=${JWT_SECRET}
-      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-mego_root_pass_2026}
+      - JWT_SECRET=${JWT_SECRET:-mego-platform-jwt-secret-key-at-least-32-bytes-long-2026}
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-mego-internal-service-secret-token-2026}
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
       - APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:80,http://localhost:3000,http://localhost:5173,http://localhost:8080}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - SPRING_MAIL_HOST=${MAIL_HOST:-mailpit}
@@ -55,7 +130,83 @@ services:
       retries: 10
       start_period: 30s
 
-  # ── 3. API Gateway (Spring Cloud Gateway - Điểm vào duy nhất cho FE) ─────
+  # ── 6. AI Service (Spring Boot 4.0.9 + Spring AI 2.0.2 + pgvector + Redis) ─
+  # Lưu ý bảo mật: KHÔNG publish port của ai-service ra host.
+  # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8082.
+  ai-service:
+    build:
+      context: ../ai-service
+      dockerfile: Dockerfile
+    container_name: mego_ai_service
+    restart: unless-stopped
+    depends_on:
+      postgres-ai:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      core-business-service:
+        condition: service_healthy
+    environment:
+      - SERVER_PORT=8082
+      - AI_DB_URL=jdbc:postgresql://postgres-ai:5432/${AI_DB_NAME:-mego_ai_db}
+      - AI_DB_USER=${AI_DB_USER:-mego_ai}
+      - AI_DB_PASSWORD=${AI_DB_PASSWORD:-mego_ai_pass_2026}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=${RABBITMQ_USERNAME:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+      - CORE_SERVICE_URI=http://core-business-service:8081
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-mego-internal-service-secret-token-2026}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - AI_BACKFILL_THROTTLE_MS=${AI_BACKFILL_THROTTLE_MS:-250}
+    expose:
+      - "8082"
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8082/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+  # ── 7. Tracking Service (Spring Boot 4.0.9 + MongoDB + RabbitMQ Consumer) ─
+  # Lưu ý bảo mật: KHÔNG publish port của tracking-service ra host.
+  # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8083.
+  tracking-service:
+    build:
+      context: ../tracking-service
+      dockerfile: Dockerfile
+    container_name: mego_tracking_service
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - SERVER_PORT=8083
+      - MONGODB_URI=${MONGODB_URI:-mongodb://mongodb:27017/mego_tracking}
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+    expose:
+      - "8083"
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8083/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # ── 8. API Gateway (Spring Cloud Gateway - Điểm vào duy nhất cho FE) ─────
   api-gateway:
     build:
       context: ../api-gateway
@@ -65,9 +216,13 @@ services:
     depends_on:
       core-business-service:
         condition: service_healthy
+      ai-service:
+        condition: service_healthy
+      tracking-service:
+        condition: service_healthy
     environment:
       - SERVER_PORT=8080
-      - JWT_SECRET=${JWT_SECRET}
+      - JWT_SECRET=${JWT_SECRET:-mego-platform-jwt-secret-key-at-least-32-bytes-long-2026}
       - CORE_SERVICE_URI=http://core-business-service:8081
       - AI_SERVICE_URI=http://ai-service:8082
       - TRACKING_SERVICE_URI=http://tracking-service:8083
@@ -86,7 +241,7 @@ services:
       retries: 5
       start_period: 20s
 
-  # ── 4. Frontend (React 19 + TypeScript + Vite + Nginx) ───────────────────
+  # ── 7. Frontend (React 19 + TypeScript + Vite + Nginx) ───────────────────
   frontend:
     build:
       context: ../frontend
@@ -108,7 +263,7 @@ services:
       timeout: 5s
       retries: 3
 
-  # ── 5. Mailpit (Mock SMTP Server cho môi trường Development) ─────────────
+  # ── 8. Mailpit (Mock SMTP Server cho môi trường Development) ─────────────
   mailpit:
     image: axllent/mailpit:latest
     container_name: mego_mailpit
@@ -125,4 +280,12 @@ networks:
 
 volumes:
   mariadb_data:
+    driver: local
+  postgres_ai_data:
+    driver: local
+  redis_data:
+    driver: local
+  mongodb_data:
+    driver: local
+  rabbitmq_data:
     driver: local

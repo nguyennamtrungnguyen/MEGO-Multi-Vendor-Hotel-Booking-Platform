@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: ai-service-test
+  datasource:
+    url: jdbc:h2:mem:mego_ai_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+
+ai:
+  gemini:
+    api-key: ""
+    chat-model: gemini-2.5-flash
+    embedding-model: gemini-embedding-001
+    embedding-dimensions: 768
+  embedding:
+    backfill-throttle-ms: 5
+    backfill-on-startup: false
+  memory:
+    max-recent-messages: 6
+  core:
+    base-url: http://localhost:18081
+    internal-token: test-internal-token-2026
+    connect-timeout-ms: 500
+    read-timeout-ms: 500
+

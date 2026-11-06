@@ -16,6 +16,7 @@ import {
   HotelLocation,
 } from "../components/detailhotel";
 import { HotelsService } from "../../../services/hotels.service";
+import { trackViewHotel } from "../../../services/trackingService";
 import type { HotelRoom } from "../../../types/hotel";
 import { customerApiMethods } from "../../customer/services/customerApi";
 import type { WishlistHotel } from "../../customer/types/customer.types";
@@ -82,6 +83,7 @@ export const HotelDetailPage = () => {
     if (hotel) {
       document.title = `${hotel.name} - Đặt phòng giá tốt | MeGo`;
       window.scrollTo(0, 0);
+      trackViewHotel(hotel.id, hotel.name, hotel.city);
     }
   }, [hotel]);
 

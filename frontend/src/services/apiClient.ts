@@ -23,7 +23,10 @@ const apiClient = axios.create({
 });
 
 const isAuthEndpoint = (url?: string) =>
-  !!url && (url.includes("/auth/") || (url.includes("/chat") && !url.includes("/chat/book")));
+  !!url &&
+  (url.includes("/auth/") ||
+    url.includes("/tracking/") ||
+    (url.includes("/chat") && !url.includes("/chat/book")));
 
 // ── Request: gắn JWT ─────────────────────────────────────────────────────────
 apiClient.interceptors.request.use((config) => {

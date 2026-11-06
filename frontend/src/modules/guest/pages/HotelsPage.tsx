@@ -10,6 +10,7 @@ import {
   HotelAiVectorSearchBar,
 } from "../components/listhotel";
 import { HotelsService } from "../../../services/hotels.service";
+import { trackSearchHotel } from "../../../services/trackingService";
 import type {
   HotelFilterState,
   HotelSearchParams,
@@ -31,6 +32,16 @@ export const HotelsPage = () => {
   useEffect(() => {
     document.title = "Danh sách khách sạn & khu nghỉ dưỡng | MeGo";
   }, []);
+
+  useEffect(() => {
+    const q = searchParams.get("destination") || searchParams.get("keyword") || searchParams.get("aiQuery") || "";
+    trackSearchHotel({
+      keyword: q,
+      checkIn: searchParams.get("checkIn") || "",
+      checkOut: searchParams.get("checkOut") || "",
+      guests: searchParams.get("guests") || "2",
+    });
+  }, [searchParams]);
 
   // 1. Extract Search Parameters from URL
   const destination = searchParams.get("destination") || searchParams.get("keyword") || "";

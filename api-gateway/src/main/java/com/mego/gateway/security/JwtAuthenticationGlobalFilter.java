@@ -30,6 +30,7 @@ import java.nio.charset.StandardCharsets;
  *   <li>Chặn tuyệt đối mọi truy cập từ bên ngoài vào {@code /internal/**}.</li>
  *   <li>Loại bỏ (strip) các header nội bộ do client cố tình giả mạo ({@code X-User-Id}, {@code X-User-Role}, {@code X-User-Email}, {@code X-Internal-Token}).</li>
  *   <li>Verify JWT bằng {@code JWT_SECRET} dùng chung, trích xuất {@code userId}, {@code role}, {@code email} và gắn vào header gửi xuống service nội bộ.</li>
+ *   <li>Kiểm tra phân quyền cho {@code /api/tracking/stats/**} (chỉ ADMIN) và {@code /api/tracking/users/{userId}/**} (chính chủ hoặc ADMIN).</li>
  * </ul>
  */
 @Component
@@ -39,6 +40,7 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
     public static final String HEADER_USER_ROLE = "X-User-Role";
     public static final String HEADER_USER_EMAIL = "X-User-Email";
     public static final String HEADER_INTERNAL_TOKEN = "X-Internal-Token";
+    public static final String HEADER_REQUEST_ID = "X-Request-Id";
 
     @Value("${jwt.secret}")
     private String secretKey;
@@ -48,6 +50,13 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getURI().getPath();
         HttpMethod method = request.getMethod();
+
+        // 0. Gắn Correlation ID (X-Request-Id) xuyên suốt từ Gateway -> Service -> Response
+        String existingReqId = request.getHeaders().getFirst(HEADER_REQUEST_ID);
+        final String requestId = (existingReqId != null && !existingReqId.isBlank())
+                ? existingReqId.trim()
+                : java.util.UUID.randomUUID().toString();
+        exchange.getResponse().getHeaders().set(HEADER_REQUEST_ID, requestId);
 
         // 1. Cho phép preflight OPTIONS đi qua để CorsWebFilter xử lý
         if (HttpMethod.OPTIONS.equals(method)) {
@@ -60,13 +69,14 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
                     "Forbidden", "API nội bộ (/internal/**) không được phép truy cập qua Gateway");
         }
 
-        // 3. Luôn loại bỏ các header định danh nội bộ từ phía client để chống spoofing
+        // 3. Luôn loại bỏ các header định danh nội bộ từ phía client để chống spoofing, giữ/gắn X-Request-Id
         ServerHttpRequest sanitizedRequest = request.mutate()
                 .headers(headers -> {
                     headers.remove(HEADER_USER_ID);
                     headers.remove(HEADER_USER_ROLE);
                     headers.remove(HEADER_USER_EMAIL);
                     headers.remove(HEADER_INTERNAL_TOKEN);
+                    headers.set(HEADER_REQUEST_ID, requestId);
                 })
                 .build();
 
@@ -91,6 +101,20 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
 
                 String email = claims.get("email") != null ? String.valueOf(claims.get("email")) : "";
                 String role = extractRole(claims);
+
+                // Kiểm tra RBAC cho các API thống kê và lịch sử xem của tracking-service
+                if (path != null && path.startsWith("/api/tracking/stats")) {
+                    if (!"ADMIN".equalsIgnoreCase(role)) {
+                        return writeJsonError(exchange.getResponse(), HttpStatus.FORBIDDEN,
+                                "Forbidden", "Chỉ ADMIN mới có quyền truy cập thống kê hành vi người dùng");
+                    }
+                } else if (path != null && path.startsWith("/api/tracking/users/")) {
+                    Long targetUserId = extractTargetUserIdFromTrackingPath(path);
+                    if (targetUserId != null && !"ADMIN".equalsIgnoreCase(role) && !targetUserId.equals(userId)) {
+                        return writeJsonError(exchange.getResponse(), HttpStatus.FORBIDDEN,
+                                "Forbidden", "Chỉ chính chủ hoặc ADMIN mới được xem lịch sử hoạt động này");
+                    }
+                }
 
                 ServerHttpRequest authenticatedRequest = sanitizedRequest.mutate()
                         .header(HEADER_USER_ID, String.valueOf(userId))
@@ -125,8 +149,11 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         if (path == null) {
             return false;
         }
-        // Đặt phòng qua chatbox bắt buộc phải có JWT
-        if (path.equals("/api/chat/book") || path.startsWith("/api/chat/book/")) {
+        // Đặt phòng qua chatbox, xem thống kê tracking và lịch sử xem của user bắt buộc phải có JWT
+        if (path.equals("/api/chat/book")
+                || path.startsWith("/api/chat/book/")
+                || path.startsWith("/api/tracking/stats")
+                || path.startsWith("/api/tracking/users/")) {
             return false;
         }
         if (path.startsWith("/actuator/")
@@ -136,8 +163,8 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
                 || path.equals("/api/chat")
                 || path.startsWith("/api/chat/")
                 || path.startsWith("/api/hotels/vector-search")
-                || path.startsWith("/api/tracking/")
-                || path.equals("/api/tracking")
+                || path.equals("/api/tracking/events")
+                || path.startsWith("/api/tracking/events/")
                 || path.startsWith("/api/customer/")
                 || path.startsWith("/api/partner/")
                 || path.startsWith("/api/admin/")) {
@@ -155,6 +182,22 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
                     || path.startsWith("/api/room-types/");
         }
         return false;
+    }
+
+    private Long extractTargetUserIdFromTrackingPath(String path) {
+        // /api/tracking/users/{userId}/recent-views
+        String prefix = "/api/tracking/users/";
+        if (!path.startsWith(prefix)) {
+            return null;
+        }
+        String rest = path.substring(prefix.length());
+        int slashIdx = rest.indexOf('/');
+        String idSegment = slashIdx >= 0 ? rest.substring(0, slashIdx) : rest;
+        try {
+            return Long.parseLong(idSegment.trim());
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     private Long extractUserId(Object rawUserId) {
@@ -203,4 +246,3 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         return -100;
     }
 }
-
