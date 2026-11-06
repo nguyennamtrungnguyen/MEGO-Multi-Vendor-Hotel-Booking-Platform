@@ -14,14 +14,15 @@ RUN mvn clean package -DskipTests -B
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# Tạo non-root user vì an toàn bảo mật
-RUN addgroup -S mego && adduser -S mego -G mego
+# Tạo non-root user và cấp quyền thư mục /app/uploads cho FileStorageService
+RUN addgroup -S mego && adduser -S mego -G mego \
+    && mkdir -p /app/uploads \
+    && chown -R mego:mego /app
 USER mego:mego
 
 # Copy JAR từ stage build
-COPY --from=builder /app/target/*.jar app.jar
+COPY --chown=mego:mego --from=builder /app/target/*.jar app.jar
 
 EXPOSE 8081
 
 ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
-

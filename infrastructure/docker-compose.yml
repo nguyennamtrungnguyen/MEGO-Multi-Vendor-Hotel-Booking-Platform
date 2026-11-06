@@ -1,5 +1,23 @@
+# ==============================================================================
+# MEGO – Multi-Vendor Hotel Booking Platform (Unified Microservices Compose)
+# ------------------------------------------------------------------------------
+# Chạy TOÀN BỘ 11 containers (6 Hạ tầng + 4 Microservices + 1 Frontend) chỉ với
+# 1 lệnh duy nhất từ thư mục gốc của dự án:
+#
+#   docker compose -f infrastructure/docker-compose.yml up -d --build
+#
+# Hoặc nếu đang đứng trong thư mục infrastructure/:
+#
+#   docker compose up -d --build
+#
+# Tự động nạp biến môi trường từ ../.env hoặc .env (nếu có) và có sẵn giá trị
+# mặc định an toàn để chạy ngay lần đầu tiên mà không cần cấu hình thủ công.
+# ==============================================================================
+
+name: mego-microservices
+
 services:
-  # ── 1. Database: MariaDB 11.7 (Dành riêng cho core-business-service) ─────
+  # ── [1/11] Database: MariaDB 11.7 (Dành riêng cho core-business-service) ────
   mariadb:
     image: mariadb:11.7
     container_name: mego_mariadb
@@ -17,7 +35,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── 2. Database: PostgreSQL 16 + pgvector (Dành riêng cho ai-service) ────
+  # ── [2/11] Database: PostgreSQL 16 + pgvector (Dành riêng cho ai-service) ───
   postgres-ai:
     image: pgvector/pgvector:pg16
     container_name: mego_postgres_ai
@@ -36,7 +54,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── 3. Cache & Memory: Redis 7 (Dành cho ai-service) ─────────────────────
+  # ── [3/11] Cache & Memory: Redis 7 (Dành cho ai-service) ────────────────────
   redis:
     image: redis:7-alpine
     container_name: mego_redis
@@ -51,7 +69,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── 4. Database: MongoDB 7.0 (Dành riêng cho tracking-service) ───────────
+  # ── [4/11] Database: MongoDB 7.0 (Dành riêng cho tracking-service) ──────────
   mongodb:
     image: mongo:7.0
     container_name: mego_mongodb
@@ -66,7 +84,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── 3. Message Broker: RabbitMQ 3.13 Management (Outbox + Event Bus) ─────
+  # ── [5/11] Message Broker: RabbitMQ 3.13 Management (Outbox + Event Bus) ────
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     container_name: mego_rabbitmq
@@ -86,15 +104,30 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── 4. Core Business Service (Spring Boot 4.1.1 + Spring Modulith) ───────
-  # Lưu ý bảo mật: KHÔNG publish port của core-business-service ra host.
-  # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8081.
+  # ── [6/11] Mailpit (Mock SMTP Server bắt email OTP & Booking) ───────────────
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mego_mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    networks:
+      - mego_internal_net
+
+  # ── [7/11] Core Business Service (Spring Boot 4.1.1 + Spring Modulith) ──────
+  # Bảo mật: KHÔNG publish port ra host. Chỉ giao tiếp nội bộ qua cổng 8081.
   core-business-service:
     build:
       context: ../core-business-service
       dockerfile: Dockerfile
     container_name: mego_core_business_service
     restart: unless-stopped
+    env_file:
+      - path: ../.env
+        required: false
+      - path: .env
+        required: false
     depends_on:
       mariadb:
         condition: service_healthy
@@ -102,6 +135,8 @@ services:
         condition: service_healthy
     environment:
       - SERVER_PORT=8081
+      - DB_USERNAME=${DB_USERNAME:-root}
+      - DB_PASSWORD=${DB_PASSWORD:-mego_root_pass_2026}
       - SPRING_DATASOURCE_URL=jdbc:mariadb://mariadb:3306/${DB_NAME:-mego_hotel_system}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
       - SPRING_DATASOURCE_USERNAME=${DB_USERNAME:-root}
       - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-mego_root_pass_2026}
@@ -112,13 +147,14 @@ services:
       - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-guest}
       - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
       - APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:80,http://localhost:3000,http://localhost:5173,http://localhost:8080}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - SPRING_MAIL_HOST=${MAIL_HOST:-mailpit}
       - SPRING_MAIL_PORT=${MAIL_PORT:-1025}
       - SPRING_MAIL_USERNAME=${MAIL_USERNAME:-}
       - SPRING_MAIL_PASSWORD=${MAIL_PASSWORD:-}
       - MAIL_USERNAME=${MAIL_USERNAME:-}
       - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+    volumes:
+      - uploads_data:/app/uploads
     expose:
       - "8081"
     networks:
@@ -130,59 +166,19 @@ services:
       retries: 10
       start_period: 30s
 
-  # ── 6. AI Service (Spring Boot 4.0.9 + Spring AI 2.0.2 + pgvector + Redis) ─
-  # Lưu ý bảo mật: KHÔNG publish port của ai-service ra host.
-  # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8082.
-  ai-service:
-    build:
-      context: ../ai-service
-      dockerfile: Dockerfile
-    container_name: mego_ai_service
-    restart: unless-stopped
-    depends_on:
-      postgres-ai:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      core-business-service:
-        condition: service_healthy
-    environment:
-      - SERVER_PORT=8082
-      - AI_DB_URL=jdbc:postgresql://postgres-ai:5432/${AI_DB_NAME:-mego_ai_db}
-      - AI_DB_USER=${AI_DB_USER:-mego_ai}
-      - AI_DB_PASSWORD=${AI_DB_PASSWORD:-mego_ai_pass_2026}
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - RABBITMQ_HOST=rabbitmq
-      - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=${RABBITMQ_USERNAME:-guest}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
-      - CORE_SERVICE_URI=http://core-business-service:8081
-      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-mego-internal-service-secret-token-2026}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - AI_BACKFILL_THROTTLE_MS=${AI_BACKFILL_THROTTLE_MS:-250}
-    expose:
-      - "8082"
-    networks:
-      - mego_internal_net
-    healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8082/actuator/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 25s
-
-  # ── 7. Tracking Service (Spring Boot 4.0.9 + MongoDB + RabbitMQ Consumer) ─
-  # Lưu ý bảo mật: KHÔNG publish port của tracking-service ra host.
-  # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8083.
+  # ── [8/11] Tracking Service (Spring Boot 4.0.9 + MongoDB + RabbitMQ) ────────
+  # Bảo mật: KHÔNG publish port ra host. Chỉ giao tiếp nội bộ qua cổng 8083.
   tracking-service:
     build:
       context: ../tracking-service
       dockerfile: Dockerfile
     container_name: mego_tracking_service
     restart: unless-stopped
+    env_file:
+      - path: ../.env
+        required: false
+      - path: .env
+        required: false
     depends_on:
       mongodb:
         condition: service_healthy
@@ -206,13 +202,66 @@ services:
       retries: 10
       start_period: 20s
 
-  # ── 8. API Gateway (Spring Cloud Gateway - Điểm vào duy nhất cho FE) ─────
+  # ── [9/11] AI Service (Spring Boot 4.0.9 + Spring AI 2.0.2 + pgvector) ──────
+  # Bảo mật: KHÔNG publish port ra host. Chỉ giao tiếp nội bộ qua cổng 8082.
+  # Tự động chạy Flyway migration và backfill 4-chunk embeddings từ Core khi khởi động.
+  ai-service:
+    build:
+      context: ../ai-service
+      dockerfile: Dockerfile
+    container_name: mego_ai_service
+    restart: unless-stopped
+    env_file:
+      - path: ../.env
+        required: false
+      - path: .env
+        required: false
+    depends_on:
+      postgres-ai:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      core-business-service:
+        condition: service_healthy
+    environment:
+      - SERVER_PORT=8082
+      - AI_DB_URL=jdbc:postgresql://postgres-ai:5432/${AI_DB_NAME:-mego_ai_db}
+      - AI_DB_USER=${AI_DB_USER:-mego_ai}
+      - AI_DB_PASSWORD=${AI_DB_PASSWORD:-mego_ai_pass_2026}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=${RABBITMQ_USERNAME:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+      - CORE_SERVICE_URI=http://core-business-service:8081
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-mego-internal-service-secret-token-2026}
+      - AI_BACKFILL_THROTTLE_MS=${AI_BACKFILL_THROTTLE_MS:-250}
+    expose:
+      - "8082"
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8082/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+  # ── [10/11] API Gateway (Spring Cloud Gateway - Điểm vào Backend duy nhất) ──
   api-gateway:
     build:
       context: ../api-gateway
       dockerfile: Dockerfile
     container_name: mego_api_gateway
     restart: unless-stopped
+    env_file:
+      - path: ../.env
+        required: false
+      - path: .env
+        required: false
     depends_on:
       core-business-service:
         condition: service_healthy
@@ -241,7 +290,7 @@ services:
       retries: 5
       start_period: 20s
 
-  # ── 7. Frontend (React 19 + TypeScript + Vite + Nginx) ───────────────────
+  # ── [11/11] Frontend (React 19 + TypeScript + Vite + Nginx Reverse Proxy) ───
   frontend:
     build:
       context: ../frontend
@@ -263,17 +312,6 @@ services:
       timeout: 5s
       retries: 3
 
-  # ── 8. Mailpit (Mock SMTP Server cho môi trường Development) ─────────────
-  mailpit:
-    image: axllent/mailpit:latest
-    container_name: mego_mailpit
-    restart: unless-stopped
-    ports:
-      - "8025:8025"
-      - "1025:1025"
-    networks:
-      - mego_internal_net
-
 networks:
   mego_internal_net:
     driver: bridge
@@ -288,4 +326,6 @@ volumes:
   mongodb_data:
     driver: local
   rabbitmq_data:
+    driver: local
+  uploads_data:
     driver: local
