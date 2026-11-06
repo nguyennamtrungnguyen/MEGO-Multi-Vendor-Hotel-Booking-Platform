@@ -38,7 +38,7 @@ public class ChatController {
     public ResponseEntity<ChatBookingResponseDto> bookFromChat(
             @org.springframework.web.bind.annotation.RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
             @Valid @RequestBody ChatBookingRequestDto request) {
-        ChatBookingResponseDto response = chatService.createBookingFromChat(request);
+        ChatBookingResponseDto response = chatService.createBookingFromChat(request, headerUserId);
         return ResponseEntity.ok(response);
     }
 }

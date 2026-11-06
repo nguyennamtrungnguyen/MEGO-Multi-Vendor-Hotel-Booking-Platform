@@ -56,6 +56,7 @@ public class CustomerService {
     private final PartnerNotificationRepository partnerNotificationRepository;
     private final HotelRepository hotelRepository;
     private final ReviewRepository reviewRepository;
+    private final com.mego.backend.shared.outbox.OutboxEventService outboxEventService;
 
     public User getCurrentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -248,6 +249,13 @@ public class CustomerService {
             booking.setPaymentStatus("REFUNDED");
         }
         bookingRepository.save(booking);
+        outboxEventService.recordBookingCancelled(
+                booking.getId(),
+                booking.getBookingCode(),
+                user.getId(),
+                parseHotelId(booking.getHotelId()),
+                "Customer cancelled booking"
+        );
         notifyOnBookingCancelled(booking, user);
         return mapToBookingDto(booking);
     }
@@ -271,6 +279,16 @@ public class CustomerService {
         booking.setStatus(isPayAtHotel || "PAID".equals(booking.getPaymentStatus()) ? BookingStatus.CONFIRMED : BookingStatus.PENDING_PAYMENT);
 
         bookingRepository.save(booking);
+        if (booking.getStatus() == BookingStatus.CONFIRMED) {
+            outboxEventService.recordBookingConfirmed(
+                    booking.getId(),
+                    booking.getBookingCode(),
+                    user.getId(),
+                    parseHotelId(booking.getHotelId()),
+                    parseHotelId(booking.getRoomTypeId()),
+                    booking.getTotal()
+            );
+        }
         notifyOnPaymentConfirmed(booking, user);
         return mapToBookingDto(booking);
     }

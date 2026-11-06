@@ -21,6 +21,7 @@ public class AdminBookingService {
 
     private final BookingRepository bookingRepository;
     private final AdminAuditLogService auditLogService;
+    private final com.mego.backend.shared.outbox.OutboxEventService outboxEventService;
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy");
 
     @Transactional(readOnly = true)
@@ -85,6 +86,17 @@ public class AdminBookingService {
         b.setCancellationStatus("APPROVED");
         b.setCancellationReason(reason);
         bookingRepository.save(b);
+        Long parsedHotelId = null;
+        if (b.getHotelId() != null && b.getHotelId().matches("\\d+")) {
+            parsedHotelId = Long.parseLong(b.getHotelId());
+        }
+        outboxEventService.recordBookingCancelled(
+                b.getId(),
+                b.getBookingCode(),
+                b.getUserId(),
+                parsedHotelId,
+                reason
+        );
 
         auditLogService.record("Super Admin", "Hủy đơn đặt phòng cưỡng chế", "Financial", b.getBookingCode(), "Hủy đơn do khiếu nại: " + reason, "192.168.1.100", "warning");
 

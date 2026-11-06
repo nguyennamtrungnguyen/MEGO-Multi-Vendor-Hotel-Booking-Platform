@@ -37,6 +37,7 @@ public class PartnerBookingService {
     private final BookingEventRepository eventRepository;
     private final RoomRepository roomRepository;
     private final RoomTypeRepository roomTypeRepository;
+    private final com.mego.backend.shared.outbox.OutboxEventService outboxEventService;
 
     @Transactional(readOnly = true)
     public PageDto<BookingSummaryDto> listBookings(
@@ -289,6 +290,17 @@ public class PartnerBookingService {
         b.setCancellationNote(note);
 
         bookingRepository.save(b);
+        Long parsedHotelId = null;
+        if (b.getHotelId() != null && b.getHotelId().matches("\\d+")) {
+            parsedHotelId = Long.parseLong(b.getHotelId());
+        }
+        outboxEventService.recordBookingCancelled(
+                b.getId(),
+                b.getBookingCode(),
+                b.getUserId(),
+                parsedHotelId,
+                note != null ? note : "Partner approved cancellation"
+        );
         recordEvent(b.getId(), "Khách sạn", "Duyệt yêu cầu hủy phòng. Phí phạt: " + penaltyAmount + " ₫");
         return toBookingDto(b);
     }

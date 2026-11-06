@@ -32,7 +32,27 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── 3. Core Business Service (Spring Boot 4.1.1 + Spring Modulith) ───────
+  # ── 3. Message Broker: RabbitMQ 3.13 Management (Outbox + Event Bus) ─────
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: mego_rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    ports:
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── 4. Core Business Service (Spring Boot 4.1.1 + Spring Modulith) ───────
   # Lưu ý bảo mật: KHÔNG publish port của core-business-service ra host.
   # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8081.
   core-business-service:
@@ -44,6 +64,8 @@ services:
     depends_on:
       mariadb:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       - SERVER_PORT=8081
       - SPRING_DATASOURCE_URL=jdbc:mariadb://mariadb:3306/${DB_NAME:-mego_hotel_system}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
@@ -51,6 +73,10 @@ services:
       - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
       - JWT_SECRET=${JWT_SECRET}
       - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN}
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
       - APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:80,http://localhost:3000,http://localhost:5173,http://localhost:8080}
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - SPRING_MAIL_HOST=${MAIL_HOST:-mailpit}
@@ -70,7 +96,7 @@ services:
       retries: 10
       start_period: 30s
 
-  # ── 4. Tracking Service (Spring Boot 4.0.9 + Spring Data MongoDB) ────────
+  # ── 5. Tracking Service (Spring Boot 4.0.9 + MongoDB + RabbitMQ Consumer) ─
   # Lưu ý bảo mật: KHÔNG publish port của tracking-service ra host.
   # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8083.
   tracking-service:
@@ -82,9 +108,15 @@ services:
     depends_on:
       mongodb:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       - SERVER_PORT=8083
       - MONGODB_URI=${MONGODB_URI:-mongodb://mongodb:27017/mego_tracking}
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
     expose:
       - "8083"
     networks:
@@ -96,7 +128,7 @@ services:
       retries: 10
       start_period: 20s
 
-  # ── 5. API Gateway (Spring Cloud Gateway - Điểm vào duy nhất cho FE) ─────
+  # ── 6. API Gateway (Spring Cloud Gateway - Điểm vào duy nhất cho FE) ─────
   api-gateway:
     build:
       context: ../api-gateway
@@ -129,7 +161,7 @@ services:
       retries: 5
       start_period: 20s
 
-  # ── 6. Frontend (React 19 + TypeScript + Vite + Nginx) ───────────────────
+  # ── 7. Frontend (React 19 + TypeScript + Vite + Nginx) ───────────────────
   frontend:
     build:
       context: ../frontend
@@ -151,7 +183,7 @@ services:
       timeout: 5s
       retries: 3
 
-  # ── 7. Mailpit (Mock SMTP Server cho môi trường Development) ─────────────
+  # ── 8. Mailpit (Mock SMTP Server cho môi trường Development) ─────────────
   mailpit:
     image: axllent/mailpit:latest
     container_name: mego_mailpit
@@ -170,4 +202,6 @@ volumes:
   mariadb_data:
     driver: local
   mongodb_data:
+    driver: local
+  rabbitmq_data:
     driver: local

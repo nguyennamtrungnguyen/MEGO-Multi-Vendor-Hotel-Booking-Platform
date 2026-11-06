@@ -39,6 +39,7 @@ public class ChatService {
     private final JdbcTemplate jdbcTemplate;
     private final RestTemplate restTemplate;
     private final HotelVectorSearchApi vectorSearchApi;
+    private final com.mego.backend.shared.outbox.OutboxEventService outboxEventService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Value("${gemini.api.key:}")
@@ -178,6 +179,11 @@ public class ChatService {
 
     @Transactional
     public ChatBookingResponseDto createBookingFromChat(ChatBookingRequestDto request) {
+        return createBookingFromChat(request, null);
+    }
+
+    @Transactional
+    public ChatBookingResponseDto createBookingFromChat(ChatBookingRequestDto request, Long headerUserId) {
         LocalDate checkInDate;
         LocalDate checkOutDate;
         try {
@@ -244,6 +250,24 @@ public class ChatService {
         String bookingCode = "MEGO-" + LocalDate.now().getYear() + "-"
                 + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
 
+        Long resolvedUserId = headerUserId;
+        if (resolvedUserId == null) {
+            var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null && auth.getDetails() instanceof Long uid) {
+                resolvedUserId = uid;
+            }
+        }
+        if (outboxEventService != null) {
+            outboxEventService.recordBookingConfirmed(
+                    null,
+                    bookingCode,
+                    resolvedUserId,
+                    matchedHotel.id(),
+                    matchedRoom.id(),
+                    totalAmount
+            );
+        }
+
         return ChatBookingResponseDto.builder()
                 .success(true)
                 .bookingCode(bookingCode)
@@ -259,6 +283,76 @@ public class ChatService {
                 .pricePerNight(matchedRoom.basePrice())
                 .totalAmount(totalAmount)
                 .remainingAvailableRooms(remainingRooms)
+                .build();
+    }
+
+    // ─── Internal API Methods phục vụ ai-service (/internal/api/**) ───────────
+
+    public List<com.mego.backend.chat.internal.dto.InternalHotelDetailDto> getInternalHotels() {
+        List<HotelRow> hotels = queryHotelsFromDb(List.of());
+        Map<Long, List<RoomRow>> roomsByHotel = queryRoomsByHotelFromDb();
+        List<String> amenities = queryAmenitiesFromDb();
+        return hotels.stream()
+                .map(h -> toInternalHotelDto(h, roomsByHotel.getOrDefault(h.id(), List.of()), amenities))
+                .toList();
+    }
+
+    public java.util.Optional<com.mego.backend.chat.internal.dto.InternalHotelDetailDto> getInternalHotelById(Long id) {
+        List<HotelRow> hotels = queryHotelsFromDb(List.of(id));
+        Map<Long, List<RoomRow>> roomsByHotel = queryRoomsByHotelFromDb();
+        List<String> amenities = queryAmenitiesFromDb();
+        return hotels.stream()
+                .filter(h -> h.id().equals(id))
+                .findFirst()
+                .map(h -> toInternalHotelDto(h, roomsByHotel.getOrDefault(h.id(), List.of()), amenities));
+    }
+
+    public com.mego.backend.chat.internal.dto.InternalRealtimeContextResponse buildRealtimeContext(
+            com.mego.backend.chat.internal.dto.InternalRealtimeContextRequest req) {
+        List<Long> hotelIds = (req != null && req.getHotelIds() != null) ? req.getHotelIds() : List.of();
+        String role = (req != null && req.getRole() != null && !req.getRole().isBlank()) ? req.getRole() : "CUSTOMER";
+
+        List<HotelRow> hotels = queryHotelsFromDb(hotelIds);
+        Map<Long, List<RoomRow>> roomsByHotel = queryRoomsByHotelFromDb();
+        List<MemberTierRow> memberTiers = queryMemberTiersFromDb();
+        List<String> amenities = queryAmenitiesFromDb();
+        SystemStats stats = querySystemStatsFromDb();
+
+        String verifiedContext = buildDatabaseContextSnapshot(hotels, roomsByHotel, memberTiers, amenities, stats, role);
+        List<com.mego.backend.chat.internal.dto.InternalHotelDetailDto> hotelDtos = hotels.stream()
+                .map(h -> toInternalHotelDto(h, roomsByHotel.getOrDefault(h.id(), List.of()), amenities))
+                .toList();
+
+        return com.mego.backend.chat.internal.dto.InternalRealtimeContextResponse.builder()
+                .verifiedContext(verifiedContext)
+                .hotels(hotelDtos)
+                .build();
+    }
+
+    private com.mego.backend.chat.internal.dto.InternalHotelDetailDto toInternalHotelDto(
+            HotelRow h, List<RoomRow> rooms, List<String> amenities) {
+        return com.mego.backend.chat.internal.dto.InternalHotelDetailDto.builder()
+                .id(h.id())
+                .name(h.name())
+                .slug(h.slug())
+                .destinationName(h.destinationName())
+                .province(h.province())
+                .address(h.address())
+                .starRating(h.starRating())
+                .avgRating(h.avgRating())
+                .reviewCount(h.reviewCount())
+                .checkInTime(h.checkInTime())
+                .checkOutTime(h.checkOutTime())
+                .distanceToCenterKm(h.distanceToCenterKm())
+                .description(h.description())
+                .freeCancelHours(h.freeCancelHours())
+                .cancelFeePercent(h.cancelFeePercent())
+                .refundable(h.refundable())
+                .allowPayAtHotel(h.allowPayAtHotel())
+                .childPolicy(h.childPolicy())
+                .petPolicy(h.petPolicy())
+                .amenities(amenities)
+                .rooms(rooms)
                 .build();
     }
 
