@@ -37,19 +37,34 @@ public class PartnerBookingService {
     private final BookingEventRepository eventRepository;
     private final RoomRepository roomRepository;
     private final RoomTypeRepository roomTypeRepository;
+    private final PartnerAuthHelper authHelper;
+
+    /** Đơn của khách sạn (đã kiểm quyền sở hữu), đọc cả đơn cũ lưu slug. */
+    private List<Booking> hotelBookings(Long hotelId) {
+        return bookingRepository.findByHotelIdInOrderByCreatedAtDesc(
+                PartnerAuthHelper.bookingHotelKeys(authHelper.requireOwnedHotel(hotelId)));
+    }
+
+    /** Đơn thuộc khách sạn của đối tác đang đăng nhập, ngược lại 404. */
+    private Booking ownedBooking(Long id) {
+        Booking b = bookingRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        authHelper.assertOwnsHotelKey(b.getHotelId());
+        return b;
+    }
 
     @Transactional(readOnly = true)
     public PageDto<BookingSummaryDto> listBookings(
             Long hotelId, String status, String quick, String q, Long roomTypeId,
             String channel, String from, String to, int page, int size
     ) {
-        List<Booking> all = bookingRepository.findByHotelIdOrderByCreatedAtDesc(hotelId.toString());
+        List<Booking> all = hotelBookings(hotelId);
         String today = LocalDate.now().toString();
 
         List<Booking> filtered = all.stream().filter(b -> {
             if (status != null && !status.isEmpty() && !b.getStatus().name().equalsIgnoreCase(status)) return false;
             if (channel != null && !channel.isEmpty() && b.getChannel() != null && !b.getChannel().equalsIgnoreCase(channel)) return false;
-            if (roomTypeId != null && b.getRoomTypeId() != null && !b.getRoomTypeId().equals(roomTypeId.toString())) return false;
+            if (roomTypeId != null && !roomTypeId.equals(PartnerAuthHelper.parseNumericId(b.getRoomTypeId()))) return false;
 
             if (q != null && !q.trim().isEmpty()) {
                 String keyword = q.trim().toLowerCase();
@@ -97,7 +112,7 @@ public class PartnerBookingService {
 
     @Transactional(readOnly = true)
     public BookingStatsDto getBookingStats(Long hotelId) {
-        List<Booking> all = bookingRepository.findByHotelIdOrderByCreatedAtDesc(hotelId.toString());
+        List<Booking> all = hotelBookings(hotelId);
         String today = LocalDate.now().toString();
 
         Map<String, Integer> byStatus = new HashMap<>();
@@ -150,7 +165,7 @@ public class PartnerBookingService {
 
     @Transactional(readOnly = true)
     public BookingActionQueueDto getActionQueue(Long hotelId) {
-        List<Booking> all = bookingRepository.findByHotelIdOrderByCreatedAtDesc(hotelId.toString());
+        List<Booking> all = hotelBookings(hotelId);
         String today = LocalDate.now().toString();
 
         List<BookingDto> pending = new ArrayList<>();
@@ -179,15 +194,13 @@ public class PartnerBookingService {
 
     @Transactional(readOnly = true)
     public BookingDto getBooking(Long id) {
-        Booking b = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        Booking b = ownedBooking(id);
         return toBookingDto(b);
     }
 
     @Transactional
     public BookingDto checkIn(Long id, Long roomId) {
-        Booking b = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        Booking b = ownedBooking(id);
 
         if (b.getStatus() != BookingStatus.CONFIRMED) {
             throw new BadRequestException("Chỉ có thể check-in đơn ở trạng thái CONFIRMED.");
@@ -195,6 +208,12 @@ public class PartnerBookingService {
 
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Room", "id", roomId));
+        // Buồng phải thuộc khách sạn của đối tác và đúng hạng phòng của đơn
+        authHelper.assertOwnsHotel(room.getRoomType() != null ? room.getRoomType().getHotelId() : null);
+        Long bookingRoomTypeId = PartnerAuthHelper.parseNumericId(b.getRoomTypeId());
+        if (bookingRoomTypeId != null && room.getRoomType() != null && !bookingRoomTypeId.equals(room.getRoomType().getId())) {
+            throw new BadRequestException("Buồng " + room.getRoomNumber() + " không thuộc hạng phòng của đơn.");
+        }
 
         b.setStatus(BookingStatus.CHECKED_IN);
         b.setRoomId(room.getId());
@@ -211,8 +230,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto checkOut(Long id, BigDecimal collectedAmount) {
-        Booking b = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        Booking b = ownedBooking(id);
 
         if (b.getStatus() != BookingStatus.CHECKED_IN) {
             throw new BadRequestException("Chỉ có thể check-out đơn ở trạng thái CHECKED_IN.");
@@ -239,8 +257,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto addSurcharge(Long id, SurchargeDto req) {
-        Booking b = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        Booking b = ownedBooking(id);
 
         BookingSurcharge s = BookingSurcharge.builder()
                 .bookingId(b.getId())
@@ -256,8 +273,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto deleteSurcharge(Long id, Long surchargeId) {
-        Booking b = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        Booking b = ownedBooking(id);
 
         surchargeRepository.deleteById(surchargeId);
         recordEvent(b.getId(), "Khách sạn", "Xóa phụ phí");
@@ -266,8 +282,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto replySpecialRequest(Long id, String reply) {
-        Booking b = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        Booking b = ownedBooking(id);
 
         b.setRequestReply(reply);
         bookingRepository.save(b);
@@ -277,8 +292,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto approveCancellation(Long id, BigDecimal penaltyAmount, String note) {
-        Booking b = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        Booking b = ownedBooking(id);
 
         b.setStatus(BookingStatus.CANCELLED);
         b.setCancellationStatus("APPROVED");
@@ -295,8 +309,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto rejectCancellation(Long id, String note) {
-        Booking b = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        Booking b = ownedBooking(id);
 
         b.setCancellationStatus("REJECTED");
         b.setCancellationDecidedAt(LocalDateTime.now());
@@ -309,8 +322,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto noShow(Long id, String note) {
-        Booking b = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        Booking b = ownedBooking(id);
 
         b.setStatus(BookingStatus.NO_SHOW);
         b.setNoShowAt(LocalDateTime.now());
@@ -323,8 +335,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto lateArrival(Long id, String expectedArrival) {
-        Booking b = bookingRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        Booking b = ownedBooking(id);
 
         b.setExpectedArrival(expectedArrival);
         bookingRepository.save(b);
@@ -343,10 +354,9 @@ public class PartnerBookingService {
     }
 
     private BookingSummaryDto toSummaryDto(Booking b) {
-        Long rtid = null;
-        try { rtid = b.getRoomTypeId() != null ? Long.parseLong(b.getRoomTypeId()) : null; } catch (Exception ignored) {}
-        Long hid = null;
-        try { hid = b.getHotelId() != null ? Long.parseLong(b.getHotelId()) : null; } catch (Exception ignored) {}
+        // Đơn cũ lưu slug / "room-5": quy về id số để frontend so khớp
+        Long rtid = PartnerAuthHelper.parseNumericId(b.getRoomTypeId());
+        Long hid = authHelper.resolveHotelId(b.getHotelId());
 
         String inDate = b.getCheckInDate() != null ? b.getCheckInDate().toString() : "";
         String outDate = b.getCheckOutDate() != null ? b.getCheckOutDate().toString() : "";

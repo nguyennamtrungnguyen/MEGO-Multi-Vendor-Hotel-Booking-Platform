@@ -24,15 +24,26 @@ import java.util.stream.Collectors;
 public class PartnerPromotionService {
 
     private final PromotionVoucherRepository promotionVoucherRepository;
+    private final PartnerAuthHelper authHelper;
+
+    /** Mã khuyến mãi thuộc khách sạn của đối tác; mã của sàn (PLATFORM) không sửa được ở đây → 404. */
+    private PromotionVoucher ownedVoucher(Long id) {
+        PromotionVoucher v = promotionVoucherRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("PromotionVoucher", "id", id));
+        authHelper.assertOwnsHotel(v.getHotelId());
+        return v;
+    }
 
     @Transactional(readOnly = true)
     public List<PromotionDto> listPromotions(Long hotelId) {
+        authHelper.assertOwnsHotel(hotelId);
         List<PromotionVoucher> list = promotionVoucherRepository.findByHotelIdOrderByCreatedAtDesc(hotelId);
         return list.stream().map(this::toDto).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public PromotionStatsDto getPromotionStats(Long hotelId) {
+        authHelper.assertOwnsHotel(hotelId);
         List<PromotionVoucher> list = promotionVoucherRepository.findByHotelIdOrderByCreatedAtDesc(hotelId);
         int total = list.size();
         int running = (int) list.stream().filter(v -> "RUNNING".equals(calculateStatus(v))).count();
@@ -50,6 +61,7 @@ public class PartnerPromotionService {
 
     @Transactional
     public PromotionDto createPromotion(Long hotelId, PromotionRequest req) {
+        authHelper.assertOwnsHotel(hotelId);
         if (promotionVoucherRepository.existsByHotelIdAndCode(hotelId, req.getCode())) {
             throw new BadRequestException("Mã khuyến mãi " + req.getCode() + " đã tồn tại ở khách sạn này.");
         }
@@ -79,8 +91,7 @@ public class PartnerPromotionService {
 
     @Transactional
     public PromotionDto updatePromotion(Long id, PromotionRequest req) {
-        PromotionVoucher v = promotionVoucherRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PromotionVoucher", "id", id));
+        PromotionVoucher v = ownedVoucher(id);
 
         v.setName(req.getName());
         v.setCode(req.getCode().toUpperCase());
@@ -101,8 +112,7 @@ public class PartnerPromotionService {
 
     @Transactional
     public PromotionDto setPromotionActive(Long id, boolean active) {
-        PromotionVoucher v = promotionVoucherRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PromotionVoucher", "id", id));
+        PromotionVoucher v = ownedVoucher(id);
         v.setActive(active);
         promotionVoucherRepository.save(v);
         return toDto(v);
@@ -110,8 +120,7 @@ public class PartnerPromotionService {
 
     @Transactional
     public void deletePromotion(Long id) {
-        PromotionVoucher v = promotionVoucherRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PromotionVoucher", "id", id));
+        PromotionVoucher v = ownedVoucher(id);
         if (v.getUsedCount() > 0) {
             throw new BadRequestException("Mã khuyến mãi đã có lượt sử dụng, không thể xóa.");
         }

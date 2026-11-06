@@ -57,6 +57,7 @@ public class PartnerHotelService {
 
     @Transactional(readOnly = true)
     public HotelDto getHotel(Long hotelId) {
+        authHelper.assertOwnsHotel(hotelId);
         Hotel h = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel", "id", hotelId));
 
@@ -65,6 +66,7 @@ public class PartnerHotelService {
 
     @Transactional
     public HotelDto updateHotel(Long hotelId, HotelUpdateRequest req) {
+        authHelper.assertOwnsHotel(hotelId);
         Hotel h = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel", "id", hotelId));
 
@@ -90,6 +92,7 @@ public class PartnerHotelService {
 
     @Transactional
     public HotelDto updateAmenities(Long hotelId, List<Long> amenityIds) {
+        authHelper.assertOwnsHotel(hotelId);
         Hotel h = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel", "id", hotelId));
 
@@ -102,6 +105,7 @@ public class PartnerHotelService {
 
     @Transactional
     public HotelDto updateImages(Long hotelId, List<HotelImageRequest> imageRequests) {
+        authHelper.assertOwnsHotel(hotelId);
         Hotel h = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel", "id", hotelId));
 
@@ -128,6 +132,7 @@ public class PartnerHotelService {
 
     @Transactional(readOnly = true)
     public HotelPolicyDto getPolicy(Long hotelId) {
+        authHelper.assertOwnsHotel(hotelId);
         return hotelPolicyRepository.findByHotelId(hotelId)
                 .map(this::toPolicyDto)
                 .orElseGet(() -> HotelPolicyDto.builder()
@@ -144,6 +149,7 @@ public class PartnerHotelService {
 
     @Transactional
     public HotelPolicyDto updatePolicy(Long hotelId, HotelPolicyDto req) {
+        authHelper.assertOwnsHotel(hotelId);
         Hotel h = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel", "id", hotelId));
 

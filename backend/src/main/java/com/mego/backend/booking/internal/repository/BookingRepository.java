@@ -19,5 +19,11 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     Optional<Booking> findByBookingCodeAndUserId(String bookingCode, Long userId);
 
     List<Booking> findByHotelIdOrderByCreatedAtDesc(String hotelId);
+
+    /**
+     * Đơn của một khách sạn theo mọi khóa có thể có trong cột {@code hotel_id} (chuỗi):
+     * id số (chuẩn từ nay) và slug (đơn tạo trước khi chuẩn hóa).
+     */
+    List<Booking> findByHotelIdInOrderByCreatedAtDesc(java.util.Collection<String> hotelIds);
 }
 

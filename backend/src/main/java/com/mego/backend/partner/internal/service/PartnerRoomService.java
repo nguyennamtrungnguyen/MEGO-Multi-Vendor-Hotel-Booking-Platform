@@ -28,15 +28,33 @@ public class PartnerRoomService {
     private final RoomTypeRepository roomTypeRepository;
     private final RoomTypeImageRepository roomTypeImageRepository;
     private final RoomRepository roomRepository;
+    private final PartnerAuthHelper authHelper;
+
+    /** Hạng phòng thuộc khách sạn của đối tác đang đăng nhập, ngược lại 404. */
+    private RoomType ownedRoomType(Long roomTypeId) {
+        RoomType rt = roomTypeRepository.findById(roomTypeId)
+                .orElseThrow(() -> new ResourceNotFoundException("RoomType", "id", roomTypeId));
+        authHelper.assertOwnsHotel(rt.getHotelId());
+        return rt;
+    }
+
+    private Room ownedRoom(Long roomId) {
+        Room r = roomRepository.findById(roomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Room", "id", roomId));
+        authHelper.assertOwnsHotel(r.getRoomType() != null ? r.getRoomType().getHotelId() : null);
+        return r;
+    }
 
     @Transactional(readOnly = true)
     public List<RoomTypeDto> listRoomTypes(Long hotelId) {
+        authHelper.assertOwnsHotel(hotelId);
         List<RoomType> list = roomTypeRepository.findByHotelId(hotelId);
         return list.stream().map(this::toRoomTypeDto).collect(Collectors.toList());
     }
 
     @Transactional
     public RoomTypeDto createRoomType(Long hotelId, RoomTypeRequest req) {
+        authHelper.assertOwnsHotel(hotelId);
         RoomType rt = RoomType.builder()
                 .hotelId(hotelId)
                 .name(req.getName())
@@ -70,8 +88,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomTypeDto updateRoomType(Long roomTypeId, RoomTypeRequest req) {
-        RoomType rt = roomTypeRepository.findById(roomTypeId)
-                .orElseThrow(() -> new ResourceNotFoundException("RoomType", "id", roomTypeId));
+        RoomType rt = ownedRoomType(roomTypeId);
 
         rt.setName(req.getName());
         rt.setDescription(req.getDescription());
@@ -108,8 +125,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomTypeDto setRoomTypeActive(Long roomTypeId, boolean active) {
-        RoomType rt = roomTypeRepository.findById(roomTypeId)
-                .orElseThrow(() -> new ResourceNotFoundException("RoomType", "id", roomTypeId));
+        RoomType rt = ownedRoomType(roomTypeId);
         rt.setActive(active);
         roomTypeRepository.save(rt);
         return toRoomTypeDto(rt);
@@ -117,8 +133,7 @@ public class PartnerRoomService {
 
     @Transactional
     public void deleteRoomType(Long roomTypeId) {
-        RoomType rt = roomTypeRepository.findById(roomTypeId)
-                .orElseThrow(() -> new ResourceNotFoundException("RoomType", "id", roomTypeId));
+        RoomType rt = ownedRoomType(roomTypeId);
         List<Room> rooms = roomRepository.findByRoomTypeId(roomTypeId);
         roomRepository.deleteAll(rooms);
         roomTypeRepository.delete(rt);
@@ -126,6 +141,7 @@ public class PartnerRoomService {
 
     @Transactional(readOnly = true)
     public List<RoomDto> listHotelRooms(Long hotelId) {
+        authHelper.assertOwnsHotel(hotelId);
         List<RoomType> roomTypes = roomTypeRepository.findByHotelId(hotelId);
         List<Long> typeIds = roomTypes.stream().map(RoomType::getId).collect(Collectors.toList());
         if (typeIds.isEmpty()) return List.of();
@@ -135,13 +151,13 @@ public class PartnerRoomService {
 
     @Transactional(readOnly = true)
     public List<RoomDto> listRooms(Long roomTypeId) {
+        ownedRoomType(roomTypeId);
         return roomRepository.findByRoomTypeId(roomTypeId).stream().map(this::toRoomDto).collect(Collectors.toList());
     }
 
     @Transactional
     public RoomDto createRoom(Long roomTypeId, RoomRequest req) {
-        RoomType rt = roomTypeRepository.findById(roomTypeId)
-                .orElseThrow(() -> new ResourceNotFoundException("RoomType", "id", roomTypeId));
+        RoomType rt = ownedRoomType(roomTypeId);
 
         if (roomRepository.existsByRoomTypeIdAndRoomNumber(roomTypeId, req.getRoomNumber())) {
             throw new BadRequestException("Số phòng \"" + req.getRoomNumber() + "\" đã tồn tại trong hạng phòng này.");
@@ -158,8 +174,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomDto updateRoom(Long roomId, RoomRequest req) {
-        Room r = roomRepository.findById(roomId)
-                .orElseThrow(() -> new ResourceNotFoundException("Room", "id", roomId));
+        Room r = ownedRoom(roomId);
 
         Long currentRtId = r.getRoomType() != null ? r.getRoomType().getId() : null;
         if (!r.getRoomNumber().equalsIgnoreCase(req.getRoomNumber()) &&
@@ -177,7 +192,7 @@ public class PartnerRoomService {
 
     @Transactional
     public void deleteRoom(Long roomId) {
-        roomRepository.deleteById(roomId);
+        roomRepository.delete(ownedRoom(roomId));
     }
 
     private RoomTypeDto toRoomTypeDto(RoomType rt) {

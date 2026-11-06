@@ -8,18 +8,29 @@ import com.mego.backend.partner.internal.entity.PartnerProfile;
 import com.mego.backend.partner.internal.entity.PartnerStaff;
 import com.mego.backend.partner.internal.repository.PartnerProfileRepository;
 import com.mego.backend.partner.internal.repository.PartnerStaffRepository;
+import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Xác định đối tác đang đăng nhập (từ JWT) và kiểm tra quyền sở hữu dữ liệu.
+ *
+ * <ul>
+ *   <li>Không có xác thực → 401; tài khoản không gắn hồ sơ đối tác → 403.</li>
+ *   <li>Dữ liệu không thuộc đối tác (khách sạn, đơn, phòng, ...) → 404, để không lộ sự tồn tại của dữ liệu người khác.</li>
+ *   <li>Nhân viên (PARTNER_STAFF) dùng hồ sơ của chủ; nếu được gán {@code hotelId} thì chỉ thấy khách sạn đó.</li>
+ * </ul>
+ */
 @Component
 @RequiredArgsConstructor
-@Slf4j
 public class PartnerAuthHelper {
 
     private final UserRepository userRepository;
@@ -29,57 +40,102 @@ public class PartnerAuthHelper {
 
     public User getCurrentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        String email = (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName()))
-                ? auth.getName()
-                : "partner@sunrise-danang.vn";
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            throw new AuthenticationCredentialsNotFoundException("Vui lòng đăng nhập để tiếp tục.");
+        }
+        return userRepository.findByEmail(auth.getName())
+                .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Tài khoản không tồn tại."));
+    }
 
-        return userRepository.findByEmail(email)
-                .or(() -> userRepository.findByEmail("partner@mego.vn"))
-                .or(() -> userRepository.findAll().stream().findFirst())
-                .orElse(null);
+    /** Nhân viên của đối tác (nếu người đăng nhập là PARTNER_STAFF). */
+    private Optional<PartnerStaff> currentStaff(User user) {
+        return partnerStaffRepository.findByUserId(user.getId());
     }
 
     public PartnerProfile getCurrentPartnerProfile() {
         User user = getCurrentUser();
-        if (user != null) {
-            Optional<PartnerProfile> profileOpt = partnerProfileRepository.findByUserId(user.getId());
-            if (profileOpt.isPresent()) {
-                return profileOpt.get();
-            }
-
-            // Check if user is partner staff
-            Optional<PartnerStaff> staffOpt = partnerStaffRepository.findByUserId(user.getId());
-            if (staffOpt.isPresent()) {
-                return staffOpt.get().getPartnerProfile();
-            }
-        }
-
-        // Fallback for dev / first profile
-        return partnerProfileRepository.findAll().stream().findFirst()
-                .orElseGet(() -> partnerProfileRepository.save(
-                        PartnerProfile.builder()
-                                .userId(user != null ? user.getId() : 1L)
-                                .businessName("Grand Sunrise Boutique Hotel Da Nang")
-                                .commissionRate(new java.math.BigDecimal("15.00"))
-                                .build()
-                ));
+        return partnerProfileRepository.findByUserId(user.getId())
+                .or(() -> currentStaff(user).map(PartnerStaff::getPartnerProfile))
+                .orElseThrow(() -> new AccessDeniedException("Tài khoản chưa gắn với hồ sơ đối tác nào."));
     }
 
     public List<Hotel> getPartnerHotels() {
-        PartnerProfile profile = getCurrentPartnerProfile();
-        if (profile == null) return List.of();
-        List<Hotel> hotels = hotelRepository.findByPartnerProfileId(profile.getId());
-        if (hotels.isEmpty()) {
-            // In dev seeder, hotels 1, 2, 3 might be assigned to partnerProfileId 1 or 2
-            hotels = hotelRepository.findAll();
+        User user = getCurrentUser();
+        Optional<PartnerProfile> owner = partnerProfileRepository.findByUserId(user.getId());
+        if (owner.isPresent()) {
+            return hotelRepository.findByPartnerProfileId(owner.get().getId());
         }
-        return hotels;
+        PartnerStaff staff = currentStaff(user)
+                .orElseThrow(() -> new AccessDeniedException("Tài khoản chưa gắn với hồ sơ đối tác nào."));
+        List<Hotel> hotels = hotelRepository.findByPartnerProfileId(staff.getPartnerProfile().getId());
+        if (staff.getHotelId() == null) return hotels;
+        return hotels.stream().filter(h -> h.getId().equals(staff.getHotelId())).toList();
     }
 
     public boolean ownsHotel(Long hotelId) {
         if (hotelId == null) return false;
-        List<Hotel> hotels = getPartnerHotels();
-        return hotels.stream().anyMatch(h -> h.getId().equals(hotelId));
+        return getPartnerHotels().stream().anyMatch(h -> h.getId().equals(hotelId));
+    }
+
+    /** Khách sạn thuộc đối tác đang đăng nhập, ngược lại 404. */
+    public Hotel requireOwnedHotel(Long hotelId) {
+        if (hotelId == null) throw new ResourceNotFoundException("Không tìm thấy khách sạn.");
+        return getPartnerHotels().stream()
+                .filter(h -> h.getId().equals(hotelId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách sạn hoặc bạn không có quyền quản lý."));
+    }
+
+    public void assertOwnsHotel(Long hotelId) {
+        requireOwnedHotel(hotelId);
+    }
+
+    /**
+     * Kiểm tra theo khóa khách sạn lưu trong đơn đặt phòng ({@code booking_bookings.hotel_id} là chuỗi):
+     * chấp nhận id số và slug (đơn cũ lưu slug).
+     */
+    public void assertOwnsHotelKey(String hotelKey) {
+        if (hotelKey == null || hotelKey.isBlank()) throw new ResourceNotFoundException("Không tìm thấy dữ liệu.");
+        String key = hotelKey.trim();
+        boolean owned = getPartnerHotels().stream()
+                .anyMatch(h -> key.equals(String.valueOf(h.getId())) || key.equalsIgnoreCase(h.getSlug()));
+        if (!owned) throw new ResourceNotFoundException("Không tìm thấy dữ liệu hoặc bạn không có quyền truy cập.");
+    }
+
+    /** Dữ liệu gắn trực tiếp với hồ sơ đối tác (ticket, lệnh rút, nhân viên). */
+    public void assertSameProfile(Long partnerProfileId) {
+        if (partnerProfileId == null || !partnerProfileId.equals(getCurrentPartnerProfile().getId())) {
+            throw new ResourceNotFoundException("Không tìm thấy dữ liệu hoặc bạn không có quyền truy cập.");
+        }
+    }
+
+    /**
+     * Các giá trị có thể có của {@code booking_bookings.hotel_id} cho một khách sạn:
+     * id số (chuẩn) và slug (đơn tạo trước khi chuẩn hóa).
+     */
+    public static List<String> bookingHotelKeys(Hotel hotel) {
+        List<String> keys = new ArrayList<>();
+        keys.add(String.valueOf(hotel.getId()));
+        if (hotel.getSlug() != null && !hotel.getSlug().isBlank()) keys.add(hotel.getSlug());
+        return keys;
+    }
+
+    /** Khóa khách sạn trong đơn (id số hoặc slug cũ) → id số; không xác định được → null. */
+    public Long resolveHotelId(String hotelKey) {
+        Long numeric = parseNumericId(hotelKey);
+        if (numeric != null) return numeric;
+        if (hotelKey == null || hotelKey.isBlank()) return null;
+        return hotelRepository.findBySlug(hotelKey.trim()).map(Hotel::getId).orElse(null);
+    }
+
+    /** "room-5" / "5" → 5; không đọc được → null (định dạng id hạng phòng cũ phía khách). */
+    public static Long parseNumericId(String value) {
+        if (value == null || value.isBlank()) return null;
+        String digits = value.trim().startsWith("room-") ? value.trim().substring(5) : value.trim();
+        try {
+            return Long.parseLong(digits);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }
-

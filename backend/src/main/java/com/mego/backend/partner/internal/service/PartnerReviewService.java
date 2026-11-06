@@ -25,9 +25,11 @@ public class PartnerReviewService {
 
     private final ReviewRepository reviewRepository;
     private final HotelRepository hotelRepository;
+    private final PartnerAuthHelper authHelper;
 
     @Transactional(readOnly = true)
     public ReviewPageDto listReviews(Long hotelId, String filter, Integer rating, Long roomTypeId, String q, String sort) {
+        authHelper.assertOwnsHotel(hotelId);
         Hotel hotel = hotelRepository.findById(hotelId).orElse(null);
         List<Review> all = reviewRepository.findByHotelIdOrderByCreatedAtDesc(hotelId);
 
@@ -136,6 +138,7 @@ public class PartnerReviewService {
     public ReviewDto replyReview(Long id, String replyContent) {
         Review r = reviewRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Review", "id", id));
+        authHelper.assertOwnsHotel(r.getHotelId());
 
         r.setReplyContent(replyContent);
         r.setRepliedAt(LocalDateTime.now());
@@ -148,6 +151,7 @@ public class PartnerReviewService {
     public ReviewDto reportReview(Long id, String reason, String note) {
         Review r = reviewRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Review", "id", id));
+        authHelper.assertOwnsHotel(r.getHotelId());
 
         if (r.getStatus() == ReviewStatus.REPORTED) {
             throw new BadRequestException("Đánh giá này đã được gửi báo cáo trước đó.");
