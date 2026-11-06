@@ -16,6 +16,7 @@ import reactor.core.publisher.Mono;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,17 +62,7 @@ class ApiGatewayTests {
 
     @Test
     void shouldVerifyJwtStripSpoofedHeadersAndForwardUserIdAndRole() {
-        SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
-        String validToken = Jwts.builder()
-                .setSubject("77")
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + 60000))
-                .claim("userId", 77L)
-                .claim("email", "customer77@mego.vn")
-                .claim("role", "CUSTOMER")
-                .claim("authorities", "ROLE_CUSTOMER")
-                .signWith(key)
-                .compact();
+        String validToken = buildToken(77L, "customer77@mego.vn", "CUSTOMER");
 
         MockServerHttpRequest request = MockServerHttpRequest
                 .post("/api/chat/book")
@@ -118,5 +109,53 @@ class ApiGatewayTests {
 
         assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
-}
 
+    @Test
+    void shouldAllowAnonymousTrackingEventAndEnforceAdminOnTrackingStats() {
+        // 1. Anonymous POST /api/tracking/events -> allowed
+        AtomicBoolean passedChain = new AtomicBoolean(false);
+        MockServerWebExchange anonExchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/tracking/events").build());
+        jwtFilter.filter(anonExchange, ex -> {
+            passedChain.set(true);
+            return Mono.empty();
+        }).block();
+        assertThat(passedChain.get()).isTrue();
+
+        // 2. CUSTOMER GET /api/tracking/stats/overview -> 403 Forbidden
+        String customerToken = buildToken(42L, "customer@mego.vn", "CUSTOMER");
+        MockServerWebExchange customerStatsEx = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/tracking/stats/overview")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken)
+                        .build());
+        jwtFilter.filter(customerStatsEx, ex -> Mono.empty()).block();
+        assertThat(customerStatsEx.getResponse().getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        // 3. ADMIN GET /api/tracking/stats/overview -> allowed
+        String adminToken = buildToken(1L, "admin@mego.vn", "ADMIN");
+        AtomicBoolean adminPassed = new AtomicBoolean(false);
+        MockServerWebExchange adminStatsEx = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/api/tracking/stats/overview")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .build());
+        jwtFilter.filter(adminStatsEx, ex -> {
+            adminPassed.set(true);
+            return Mono.empty();
+        }).block();
+        assertThat(adminPassed.get()).isTrue();
+    }
+
+    private String buildToken(Long userId, String email, String role) {
+        SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
+        return Jwts.builder()
+                .setSubject(String.valueOf(userId))
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("userId", userId)
+                .claim("email", email)
+                .claim("role", role)
+                .claim("authorities", "ROLE_" + role)
+                .signWith(key)
+                .compact();
+    }
+}
