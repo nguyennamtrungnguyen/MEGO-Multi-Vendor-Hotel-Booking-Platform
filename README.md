@@ -83,21 +83,19 @@ Nền tảng đặt phòng khách sạn trực tuyến theo mô hình **Direct B
 
 ---
 
-## 3. Kiến trúc hệ thống
+## 3. Kiến trúc hệ thống (Microservices)
 
-Hệ thống theo mô hình client–server, tách biệt giao diện và dịch vụ:
+Hệ thống đang được chuyển đổi theo lộ trình từng giai đoạn từ **Modular Monolith** sang kiến trúc **Microservices**:
 
-```
-┌──────────────┐   HTTPS / REST + JWT   ┌──────────────────┐   JPA/Hibernate   ┌────────────────┐
-│   Frontend   │ ─────────────────────▶ │     Backend      │ ────────────────▶ │ MySQL/MariaDB  │
-│ React + TS   │ ◀───────────────────── │   Spring Boot    │ ◀──────────────── │                │
-└──────────────┘                        └────────┬─────────┘                   └────────────────┘
-                                                 │
-                                                 ▼
-                                          ┌─────────────┐
-                                          │    VNPay    │
-                                          └─────────────┘
-```
+- **`api-gateway/`** (Spring Boot `4.0.9` + Spring Cloud Gateway `2025.1.4`): Điểm vào duy nhất cho `frontend/` tại cổng `8080`. Thực hiện xác thực JWT tập trung, loại bỏ các header giả mạo từ client, chặn truy cập từ bên ngoài vào `/internal/**`, và chuyển tiếp `X-User-Id`, `X-User-Role`, `X-User-Email` xuống các service nội bộ.
+- **`core-business-service/`** (Spring Boot `4.1.1` + Spring Modulith `2.1.1` + MariaDB `11.7`): Xử lý toàn bộ nghiệp vụ cốt lõi (`auth`, `hotel`, `inventory`, `booking`, `payment`, `review`, `partner`, `admin`, `customer`, `promotion`, `notification`, `shared`). Chạy trong mạng nội bộ (cổng `8081`, không publish ra ngoài host) và bảo vệ các endpoint nội bộ `/internal/**` bằng header `X-Internal-Token`.
+- **`tracking-service/`** (Giai đoạn 2 - Spring Boot `4.0.9` + MongoDB + RabbitMQ Consumer): Thu thập và thống kê hành vi người dùng (`VIEW_HOTEL`, `VIEW_ROOM`, `SEARCH_HOTEL`, `PAGE_VIEW`) hỗ trợ cả khách đã đăng nhập và khách vãng lai (`anonymousId`/`sessionId`), đồng thời lắng nghe sự kiện `BOOKING_CONFIRMED`, `CANCEL_BOOKING`.
+- **`ai-service/`** (Giai đoạn 4 - Spring Boot `4.0.9` + Spring AI `2.0.2` + PostgreSQL `pgvector` + Redis + Gemini + RabbitMQ Consumer): Đảm nhiệm AI Chatbox, RAG, Vector Search và gợi ý khách sạn; lấy tồn kho và giá phòng theo thời gian thực từ `core-business-service` qua REST nội bộ.
+- **`infrastructure/docker-compose.yml`**: Quản lý toàn bộ container và mạng nội bộ `mego_internal_net`.
+
+> **⚠️ Lưu ý quan trọng về JWT Token sau khi nâng cấp:**
+> Kể từ Giai đoạn 1, JWT phát hành khi đăng nhập/xác thực OTP tại `core-business-service` được bổ sung thêm claim `userId` và `role` để `api-gateway` trích xuất và truyền xuống các service nội bộ qua header `X-User-Id`, `X-User-Role`.
+> **Các token cũ (được cấp trước khi nâng cấp, không chứa `userId`) sẽ bị API Gateway từ chối (`401 Unauthorized`). Người dùng cần đăng nhập lại để nhận token mới.**
 
 ---
 
@@ -144,23 +142,33 @@ Không commit thông tin nhạy cảm. Tạo file cấu hình cục bộ (ví d�
 | `JWT_EXPIRATION` | Thời hạn token |
 | `VNPAY_TMN_CODE` / `VNPAY_HASH_SECRET` | Thông tin merchant VNPay (môi trường sandbox) |
 
-### Chạy Backend
+### Chạy toàn bộ hệ thống với Docker Compose (Microservices)
 
 ```bash
-cd backend
-# Maven
-./mvnw spring-boot:run
+# 1. Tạo file .env từ mẫu .env.example (điền JWT_SECRET, INTERNAL_API_TOKEN, DB_PASSWORD, GEMINI_API_KEY)
+cp .env.example .env
+cp .env.example infrastructure/.env
+
+# 2. Khởi chạy toàn bộ hạ tầng qua infrastructure/docker-compose.yml
+docker compose -f infrastructure/docker-compose.yml --env-file .env up --build -d
 ```
 
-### Chạy Frontend
+### Chạy từng Service ở môi trường Local Development
 
 ```bash
+# 1. Chạy Core Business Service (cổng 8081)
+cd core-business-service
+./mvnw spring-boot:run
+
+# 2. Chạy API Gateway (cổng 8080)
+cd api-gateway
+./mvnw spring-boot:run
+
+# 3. Chạy Frontend (cổng 5173)
 cd frontend
 npm install
 npm run dev
 ```
-
-> Lệnh và tên thư mục là mẫu, hãy chỉnh theo cấu trúc repo thực tế của nhóm.
 
 ---
 
