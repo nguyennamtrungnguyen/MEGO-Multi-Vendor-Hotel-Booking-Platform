@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: api-gateway-test
+
+jwt:
+  secret: test-only-jwt-secret-key-at-least-32-bytes-long-123456
+
+services:
+  core:
+    uri: http://localhost:8081
+

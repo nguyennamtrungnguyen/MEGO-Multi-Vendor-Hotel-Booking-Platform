@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: tracking-service
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/mego_tracking}
+    auto-index-creation: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 2000ms
+          multiplier: 2.0
+
+server:
+  port: ${SERVER_PORT:8083}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  pattern:
+    level: "%5p [req:%X{requestId:-none}]"
+
+

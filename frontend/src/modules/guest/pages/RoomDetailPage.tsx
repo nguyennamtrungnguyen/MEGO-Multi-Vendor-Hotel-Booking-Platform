@@ -13,6 +13,7 @@ import {
 } from "../components/roomdetail";
 import { BookingModal } from "../components/detailhotel/BookingModal";
 import { HotelsService } from "../../../services/hotels.service";
+import { trackViewRoom } from "../../../services/trackingService";
 import { ShieldAlert, ArrowLeft } from "../../../components/common/Icons";
 
 export const RoomDetailPage: React.FC = () => {
@@ -91,6 +92,12 @@ export const RoomDetailPage: React.FC = () => {
     if (data?.room && data?.hotel) {
       document.title = `${data.room.name} - ${data.hotel.name} | MeGo`;
       window.scrollTo(0, 0);
+      trackViewRoom(
+        data.hotel.id,
+        data.room.id,
+        data.room.name,
+        data.room.pricePerNight
+      );
     }
   }, [data]);
 

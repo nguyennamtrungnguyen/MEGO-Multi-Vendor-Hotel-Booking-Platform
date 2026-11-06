@@ -1,95 +1,51 @@
-# Hướng dẫn Chạy Dự án MeGo bằng Docker & Docker Compose
+# Hướng dẫn Vận hành Hệ thống Microservices MeGo bằng Docker Compose
 
-Dự án **MeGo Multi-Vendor Hotel Booking Platform** đã được cấu hình trọn bộ Docker gồm 3 dịch vụ chính:
-1. **Database (`mego_mariadb`)**: MariaDB 11.4 lưu trữ dữ liệu bền vững (Persistent Volume).
-2. **Backend (`mego_backend`)**: Spring Boot (Java 21) tự động khởi tạo kết nối MariaDB.
-3. **Frontend (`mego_frontend`)**: React 19 + Vite được đóng gói và phân phối bằng Nginx Reverse Proxy.
+Dự án **MeGo – Multi-Vendor Hotel Booking Platform** vận hành trên kiến trúc **Microservices** được điều phối tập trung tại [`infrastructure/docker-compose.yml`](infrastructure/docker-compose.yml).
 
 ---
 
-## 🚀 1. Yêu cầu Tiền đề (Prerequisites)
-- Đã cài đặt [Docker Desktop](https://www.docker.com/products/docker-desktop/) (trên Windows / macOS) hoặc [Docker Engine & Compose](https://docs.docker.com/engine/install/) (trên Linux).
-- Đảm bảo Docker Daemon đang chạy (`docker --version` và `docker compose version`).
+## 1. Danh sách Container trong Hệ thống
+
+| Container | Image / Build Context | Cổng nội bộ (`mego_internal_net`) | Cổng publish ra Host | Vai trò |
+| :--- | :--- | :---: | :---: | :--- |
+| `mego_api_gateway` | `../api-gateway` | `8080` | **`8080:8080`** | Điểm vào duy nhất cho REST API, xác thực JWT, gắn `X-User-Id`/`X-Request-Id`, chặn `/internal/**` |
+| `mego_core_business_service` | `../core-business-service` | `8081` | *Không publish* | Nghiệp vụ cốt lõi (12 module Spring Modulith), Transactional Outbox, Internal REST API |
+| `mego_ai_service` | `../ai-service` | `8082` | *Không publish* | AI Chatbox, Anti-Hallucination RAG, Vector Search (`pgvector`), RabbitMQ Consumer (`HOTEL_CHANGED`) |
+| `mego_tracking_service` | `../tracking-service` | `8083` | *Không publish* | Thu thập hành vi người dùng & thống kê, RabbitMQ Consumer (`BOOKING_CONFIRMED`, `CANCEL_BOOKING`) |
+| `mego_frontend` | `../frontend` | `80` | **`5173:80`** | Giao diện React 19 + TypeScript + Nginx Reverse Proxy |
+| `mego_mariadb` | `mariadb:11.7` | `3306` | *Không publish* | CSDL quan hệ dành riêng cho `core-business-service` |
+| `mego_postgres_ai` | `pgvector/pgvector:pg16` | `5432` | *Không publish* | CSDL PostgreSQL 16 + `pgvector` (768 chiều) dành riêng cho `ai-service` |
+| `mego_redis` | `redis:7-alpine` | `6379` | *Không publish* | Lưu N tin nhắn hội thoại gần nhất & cache query embedding cho `ai-service` |
+| `mego_mongodb` | `mongo:7.0` | `27017` | *Không publish* | CSDL NoSQL lưu sự kiện hành vi người dùng cho `tracking-service` |
+| `mego_rabbitmq` | `rabbitmq:3.13-management-alpine` | `5672` | `15672:15672` | Message Broker (`mego.events.exchange` + Dead-Letter Queues) |
+| `mego_mailpit` | `axllent/mailpit:latest` | `1025` | `8025:8025`, `1025:1025` | Mock SMTP Server để kiểm tra email OTP trong môi trường phát triển |
 
 ---
 
-## ⚡ 2. Khởi chạy Nhanh Toàn bộ Hệ thống
+## 2. Khởi chạy Toàn bộ Hệ thống bằng 1 Lệnh
 
-Từ thư mục gốc của dự án (`MEGO–Multi-Vendor-Hotel-Booking-Platform`):
+Từ thư mục gốc của dự án:
 
 ```bash
-# 1. Build image và khởi động các container ở chế độ background (detached mode)
-docker compose up -d --build
-```
+# (Tuỳ chọn) Tạo file .env từ mẫu .env.example nếu muốn tuỳ chỉnh GEMINI_API_KEY hoặc mật khẩu
+cp .env.example .env
+cp .env.example infrastructure/.env
 
-> **Ghi chú**: Lần đầu tiên chạy lệnh này sẽ mất khoảng 2-4 phút để tải base image, cài đặt npm packages và Maven dependencies.
-
----
-
-## 🌐 3. Địa chỉ Truy cập Dịch vụ
-
-| Phân hệ / Dịch vụ | URL truy cập | Ghi chú |
-| :--- | :--- | :--- |
-| **Frontend Web** (Guest / Customer / Partner / Admin) | [http://localhost:5173](http://localhost:5173) | Giao diện chính của nền tảng |
-| **Backend REST API** | [http://localhost:8080/api](http://localhost:8080/api) | Spring Boot REST endpoints |
-| **Mailpit (Hộp thư kiểm tra Email)** | [http://localhost:8025](http://localhost:8025) | Giao diện xem email OTP / thông báo tức thì |
-| **MariaDB Database** | `localhost:3306` | User: `root`, Password: `rootpassword` |
-
----
-
-## 🛠️ 4. Các Lệnh Quản trị Thông dụng
-
-### Xem trạng thái các container:
-```bash
-docker compose ps
-```
-
-### Theo dõi log thời gian thực:
-```bash
-# Xem log tất cả các dịch vụ
-docker compose logs -f
-
-# Xem log riêng Backend Spring Boot
-docker compose logs -f backend
-
-# Xem log riêng Database
-docker compose logs -f mariadb
-
-# Xem log riêng Frontend Nginx
-docker compose logs -f frontend
-```
-
-### Khởi động lại một dịch vụ cụ thể:
-```bash
-docker compose restart backend
-```
-
-### Dừng toàn bộ hệ thống:
-```bash
-# Dừng nhưng giữ nguyên dữ liệu trong database
-docker compose down
-
-# Dừng và xóa toàn bộ dữ liệu database (Reset sạch từ đầu)
-docker compose down -v
+# Khởi chạy toàn bộ hệ thống Microservices
+docker compose -f infrastructure/docker-compose.yml up -d --build
 ```
 
 ---
 
-## 📁 5. Cấu trúc Cấu hình Docker trong Dự án
+## 3. Kiểm tra Trạng thái & Truy vết Log (`X-Request-Id`)
 
-```text
-MEGO–Multi-Vendor-Hotel-Booking-Platform/
-├── docker-compose.yml           # File điều phối khởi chạy toàn bộ 3 container
-├── .env.example                 # Mẫu biến môi trường
-├── DOCKER_GUIDE.md              # File hướng dẫn này
-│
-├── backend/
-│   ├── Dockerfile               # Multi-stage build (Maven JDK 21 -> Eclipse Temurin JRE 21)
-│   └── .dockerignore            # Bỏ qua target/, .mvn, file rác
-│
-└── frontend/
-    ├── Dockerfile               # Multi-stage build (Node.js 20 Alpine -> Nginx Alpine)
-    ├── nginx.conf               # Cấu hình Single Page App routing & /api/ reverse proxy
-    └── .dockerignore            # Bỏ qua node_modules/, dist/
+```bash
+# Kiểm tra trạng thái healthcheck của toàn bộ container
+docker compose -f infrastructure/docker-compose.yml ps
+
+# Theo dõi log thời gian thực (có kèm [req:<X-Request-Id>])
+docker compose -f infrastructure/docker-compose.yml logs -f api-gateway core-business-service ai-service tracking-service
+
+# Dừng hệ thống
+docker compose -f infrastructure/docker-compose.yml down
 ```
-

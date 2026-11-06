@@ -1,18 +1,40 @@
-# Environment files (Security)
+# Environment files (Security - never commit secrets)
 .env
 .env.local
 .env.*.local
+**/.env
+**/.env.local
+**/.env.*.local
 
 # Build outputs
 target/
+**/target/
 dist/
+**/dist/
+build/
+**/build/
 node_modules/
+**/node_modules/
 
-# IDE files
+# Runtime uploads & database data
+uploads/
+**/uploads/
+data/
+**/data/
+mariadb_data/
+*.db
+*.sqlite
+
+# IDE & OS files
 .idea/
+**/.idea/
 *.iml
 .vscode/
+.DS_Store
+Thumbs.db
 
 # Logs
 *.log
-
+**/*.log
+logs/
+**/logs/
