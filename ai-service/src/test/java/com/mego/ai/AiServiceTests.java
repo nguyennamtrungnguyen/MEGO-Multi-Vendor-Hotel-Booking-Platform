@@ -262,6 +262,28 @@ class AiServiceTests {
         assertThat(capturedUserId.get()).isEqualTo(88L);
     }
 
+    @Test
+    void shouldOpenCircuitBreakerAndFallbackWhenCoreRepeatsFailuresAndPropagateRequestId() {
+        CoreBusinessClient realClient = new CoreBusinessClient();
+        realClient.setCoreBaseUrl("http://127.0.0.1:19999"); // unreachable port
+        realClient.setReadTimeoutMs(200);
+
+        org.slf4j.MDC.put("requestId", "req-trace-999");
+        try {
+            assertThat(realClient.buildInternalHeaders().getFirst("X-Request-Id")).isEqualTo("req-trace-999");
+
+            // Gọi liên tiếp khi Core sập -> Resilience4j Retry + CircuitBreaker chuyển sang OPEN và trả về Safe Fallback
+            for (int i = 0; i < 4; i++) {
+                CoreRealtimeContextResponse resp = realClient.fetchRealtimeContext(new CoreRealtimeContextRequest());
+                assertThat(resp.isFallback()).isTrue();
+            }
+            assertThat(realClient.getCircuitBreaker().getState())
+                    .isEqualTo(io.github.resilience4j.circuitbreaker.CircuitBreaker.State.OPEN);
+        } finally {
+            org.slf4j.MDC.remove("requestId");
+        }
+    }
+
     private CoreHotelDto sampleFuramaHotel() {
         return CoreHotelDto.builder()
                 .id(101L)

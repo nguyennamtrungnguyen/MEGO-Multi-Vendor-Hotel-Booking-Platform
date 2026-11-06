@@ -96,6 +96,9 @@ class ApiGatewayTests {
         assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_ROLE)).isEqualTo("CUSTOMER");
         assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_EMAIL)).isEqualTo("customer77@mego.vn");
         assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_INTERNAL_TOKEN)).isNull();
+        assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_REQUEST_ID)).isNotBlank();
+        assertThat(exchange.getResponse().getHeaders().getFirst(JwtAuthenticationGlobalFilter.HEADER_REQUEST_ID))
+                .isEqualTo(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_REQUEST_ID));
     }
 
     @Test

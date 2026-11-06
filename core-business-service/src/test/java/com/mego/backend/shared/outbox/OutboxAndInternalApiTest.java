@@ -1,12 +1,12 @@
 package com.mego.backend.shared.outbox;
 
-import com.mego.backend.chat.internal.controller.InternalCoreApiController;
-import com.mego.backend.chat.internal.dto.ChatBookingRequestDto;
-import com.mego.backend.chat.internal.dto.ChatBookingResponseDto;
-import com.mego.backend.chat.internal.dto.InternalHotelDetailDto;
-import com.mego.backend.chat.internal.dto.InternalRealtimeContextRequest;
-import com.mego.backend.chat.internal.dto.InternalRealtimeContextResponse;
-import com.mego.backend.chat.internal.service.ChatService;
+import com.mego.backend.shared.internalapi.InternalCoreApiController;
+import com.mego.backend.shared.internalapi.ChatBookingRequestDto;
+import com.mego.backend.shared.internalapi.ChatBookingResponseDto;
+import com.mego.backend.shared.internalapi.InternalHotelDetailDto;
+import com.mego.backend.shared.internalapi.InternalRealtimeContextRequest;
+import com.mego.backend.shared.internalapi.InternalRealtimeContextResponse;
+import com.mego.backend.shared.internalapi.InternalCoreService;
 import com.mego.backend.hotel.HotelChangedEvent;
 import com.mego.backend.hotel.internal.service.HotelOutboxEventListener;
 import org.junit.jupiter.api.BeforeEach;
@@ -119,24 +119,24 @@ class OutboxAndInternalApiTest {
 
     @Test
     void shouldServeInternalEndpointsAndRequireUserIdHeaderOnChatBook() {
-        ChatService chatService = mock(ChatService.class);
-        when(chatService.getInternalHotels()).thenReturn(List.of(
+        InternalCoreService internalCoreService = mock(InternalCoreService.class);
+        when(internalCoreService.getInternalHotels()).thenReturn(List.of(
                 InternalHotelDetailDto.builder().id(1L).name("Sunrise Resort").build()
         ));
-        when(chatService.getInternalHotelById(1L)).thenReturn(Optional.of(
+        when(internalCoreService.getInternalHotelById(1L)).thenReturn(Optional.of(
                 InternalHotelDetailDto.builder().id(1L).name("Sunrise Resort").build()
         ));
-        when(chatService.buildRealtimeContext(any())).thenReturn(
+        when(internalCoreService.buildRealtimeContext(any())).thenReturn(
                 InternalRealtimeContextResponse.builder()
                         .verifiedContext("VERIFIED_CONTEXT_BLOCK")
                         .hotels(List.of())
                         .build()
         );
-        when(chatService.createBookingFromChat(any(), eq(42L))).thenReturn(
+        when(internalCoreService.createBookingFromChat(any(), eq(42L))).thenReturn(
                 ChatBookingResponseDto.builder().success(true).bookingCode("MEGO-2026-AI42").build()
         );
 
-        InternalCoreApiController controller = new InternalCoreApiController(chatService);
+        InternalCoreApiController controller = new InternalCoreApiController(internalCoreService);
 
         assertThat(controller.listHotels().getBody()).hasSize(1);
         assertThat(controller.getHotelById(1L).getBody()).isNotNull();
