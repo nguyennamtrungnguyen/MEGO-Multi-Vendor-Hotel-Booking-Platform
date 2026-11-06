@@ -48,6 +48,7 @@ public class PartnerSupportService {
 
     @Transactional
     public SupportTicketDto createTicket(TicketRequest req) {
+        if (req.getHotelId() != null) authHelper.assertOwnsHotel(req.getHotelId());
         PartnerProfile profile = authHelper.getCurrentPartnerProfile();
         String code = "TK-" + System.currentTimeMillis() % 1000000;
 
@@ -82,6 +83,7 @@ public class PartnerSupportService {
     public SupportTicketDto addMessage(Long ticketId, String content, List<TicketAttachmentDto> attachments) {
         SupportTicket t = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new ResourceNotFoundException("SupportTicket", "id", ticketId));
+        authHelper.assertSameProfile(t.getPartnerProfileId());
 
         TicketMessage msg = TicketMessage.builder()
                 .ticketId(t.getId())
@@ -103,6 +105,7 @@ public class PartnerSupportService {
     public SupportTicketDto closeTicket(Long ticketId) {
         SupportTicket t = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new ResourceNotFoundException("SupportTicket", "id", ticketId));
+        authHelper.assertSameProfile(t.getPartnerProfileId());
 
         t.setStatus("CLOSED");
         t.setClosedAt(LocalDateTime.now());
@@ -114,6 +117,7 @@ public class PartnerSupportService {
     public SupportTicketDto reopenTicket(Long ticketId) {
         SupportTicket t = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new ResourceNotFoundException("SupportTicket", "id", ticketId));
+        authHelper.assertSameProfile(t.getPartnerProfileId());
 
         t.setStatus("IN_PROGRESS");
         t.setClosedAt(null);

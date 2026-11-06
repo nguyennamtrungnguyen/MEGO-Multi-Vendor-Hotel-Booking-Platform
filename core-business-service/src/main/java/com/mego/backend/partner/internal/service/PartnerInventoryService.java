@@ -28,9 +28,11 @@ public class PartnerInventoryService {
 
     private final RoomInventoryRepository roomInventoryRepository;
     private final RoomTypeRepository roomTypeRepository;
+    private final PartnerAuthHelper authHelper;
 
     @Transactional
     public List<RoomInventoryDto> getInventory(Long hotelId, String fromStr, String toStr) {
+        authHelper.assertOwnsHotel(hotelId);
         LocalDate from = LocalDate.parse(fromStr);
         LocalDate to = LocalDate.parse(toStr);
         List<RoomType> roomTypes = roomTypeRepository.findByHotelId(hotelId);
@@ -77,6 +79,7 @@ public class PartnerInventoryService {
     public RoomInventoryDto updateInventory(Long id, InventoryUpdateRequest req) {
         RoomInventory ri = roomInventoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("RoomInventory", "id", id));
+        authHelper.assertOwnsHotel(ri.getRoomType() != null ? ri.getRoomType().getHotelId() : null);
 
         if (req.getVersion() != null && ri.getVersion() != null && !req.getVersion().equals(ri.getVersion())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Dữ liệu vừa được cập nhật bởi người khác, vui lòng tải lại.");
@@ -106,6 +109,7 @@ public class PartnerInventoryService {
 
     @Transactional
     public InventoryBulkResult bulkUpdateInventory(Long hotelId, InventoryBulkRequest req) {
+        authHelper.assertOwnsHotel(hotelId);
         LocalDate from = LocalDate.parse(req.getFrom());
         LocalDate to = LocalDate.parse(req.getTo());
         Set<Integer> targetWeekdays = req.getWeekdays() != null ? new HashSet<>(req.getWeekdays()) : Set.of(1, 2, 3, 4, 5, 6, 7);
@@ -121,6 +125,10 @@ public class PartnerInventoryService {
         for (Long rtId : typeIds) {
             RoomType rt = roomTypeRepository.findById(rtId).orElse(null);
             if (rt == null) continue;
+            // Hạng phòng gửi lên phải thuộc đúng khách sạn đang cập nhật (không cho sửa tồn kho của khách sạn khác)
+            if (!hotelId.equals(rt.getHotelId())) {
+                throw new ResourceNotFoundException("RoomType", "id", rtId);
+            }
 
             for (int i = 0; i < days; i++) {
                 LocalDate d = from.plusDays(i);

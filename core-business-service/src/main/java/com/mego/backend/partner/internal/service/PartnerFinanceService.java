@@ -40,7 +40,7 @@ public class PartnerFinanceService {
         PartnerProfile profile = authHelper.getCurrentPartnerProfile();
         BigDecimal commRate = profile != null ? profile.getCommissionRate() : new BigDecimal("15.00");
 
-        List<Booking> bookings = bookingRepository.findByHotelIdOrderByCreatedAtDesc(hotelId.toString());
+        List<Booking> bookings = bookingRepository.findByHotelIdInOrderByCreatedAtDesc(PartnerAuthHelper.bookingHotelKeys(authHelper.requireOwnedHotel(hotelId)));
         List<RevenueTransactionDto> txs = new ArrayList<>();
 
         BigDecimal totalGross = BigDecimal.ZERO;
@@ -65,7 +65,7 @@ public class PartnerFinanceService {
                 String date = b.getCheckOutDate() != null ? b.getCheckOutDate().toString() : LocalDate.now().toString();
 
                 Long rtid = null;
-                try { rtid = b.getRoomTypeId() != null ? Long.parseLong(b.getRoomTypeId()) : null; } catch (Exception ignored) {}
+                rtid = PartnerAuthHelper.parseNumericId(b.getRoomTypeId());
 
                 txs.add(RevenueTransactionDto.builder()
                         .bookingId(b.getId())
@@ -189,6 +189,7 @@ public class PartnerFinanceService {
     public PayoutDto cancelPayout(Long payoutId) {
         Payout p = payoutRepository.findById(payoutId)
                 .orElseThrow(() -> new ResourceNotFoundException("Payout", "id", payoutId));
+        authHelper.assertSameProfile(p.getPartnerProfileId());
 
         if (p.getStatus() != PayoutStatus.PENDING) {
             throw new BadRequestException("Chỉ có thể hủy lệnh rút đang ở trạng thái PENDING.");

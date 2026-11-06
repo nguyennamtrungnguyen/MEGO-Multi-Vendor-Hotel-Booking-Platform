@@ -1,15 +1,21 @@
 package com.mego.backend.shared.exception;
 
 import com.mego.backend.shared.dto.MessageResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -18,6 +24,7 @@ import java.util.Map;
  * Xử lý tập trung tất cả exception trong MeGo backend.
  * Trả về JSON thống nhất thay vì Spring's default HTML error page.
  */
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -80,10 +87,58 @@ public class GlobalExceptionHandler {
                 .body(new MessageResponse("Tài khoản đã bị khóa. Vui lòng liên hệ hỗ trợ."));
     }
 
-    /** Catch-all – lỗi không xác định – trả 500. */
+    /** Gọi API cần đăng nhập mà không có/không xác định được người dùng – trả 401. */
+    @ExceptionHandler(org.springframework.security.authentication.AuthenticationCredentialsNotFoundException.class)
+    public ResponseEntity<MessageResponse> handleNotAuthenticated(Exception ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new MessageResponse(ex.getMessage()));
+    }
+
+    /** Đã đăng nhập nhưng không đủ quyền (VD: không phải đối tác) – trả 403. */
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<MessageResponse> handleAccessDenied(Exception ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new MessageResponse(ex.getMessage()));
+    }
+
+    /** Body JSON sai cú pháp, sai kiểu hoặc thiếu trường bắt buộc kiểu nguyên thủy – trả 400. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<MessageResponse> handleNotReadable(HttpMessageNotReadableException ex) {
+        return ResponseEntity.badRequest()
+                .body(new MessageResponse("Dữ liệu gửi lên không đúng định dạng hoặc thiếu trường bắt buộc."));
+    }
+
+    /** Tham số đường dẫn / query sai kiểu (VD: id không phải số) – trả 400. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<MessageResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return ResponseEntity.badRequest()
+                .body(new MessageResponse("Tham số \"" + ex.getName() + "\" không hợp lệ."));
+    }
+
+    /**
+     * Catch-all.
+     * Lỗi của Spring đã mang sẵn mã HTTP ({@link ErrorResponse}: route không tồn tại, sai method,
+     * thiếu tham số, {@link ResponseStatusException}...) giữ nguyên mã đó; còn lại là lỗi hệ thống – trả 500 và ghi log.
+     */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<MessageResponse> handleGeneral(Exception ex) {
+        if (ex instanceof ErrorResponse errorResponse) {
+            HttpStatusCode status = errorResponse.getStatusCode();
+            String reason = ex instanceof ResponseStatusException rse ? rse.getReason() : null;
+            return ResponseEntity.status(status)
+                    .body(new MessageResponse(reason != null && !reason.isBlank() ? reason : clientErrorMessage(status)));
+        }
+        log.error("Lỗi không xác định", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(new MessageResponse("Lỗi hệ thống. Vui lòng thử lại sau."));
+    }
+
+    private static String clientErrorMessage(HttpStatusCode status) {
+        return switch (status.value()) {
+            case 400 -> "Yêu cầu không hợp lệ.";
+            case 404 -> "Không tìm thấy đường dẫn API.";
+            case 405 -> "Phương thức HTTP không được hỗ trợ cho đường dẫn này.";
+            case 413 -> "Tệp tải lên vượt quá dung lượng cho phép.";
+            case 415 -> "Định dạng nội dung (Content-Type) không được hỗ trợ.";
+            default -> status.is5xxServerError() ? "Lỗi hệ thống. Vui lòng thử lại sau." : "Yêu cầu không hợp lệ.";
+        };
     }
 }

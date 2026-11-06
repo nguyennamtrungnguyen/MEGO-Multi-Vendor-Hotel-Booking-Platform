@@ -40,8 +40,11 @@ public class AdminFinanceService {
         List<SettlementPartnerDto> results = new ArrayList<>();
 
         for (Hotel hotel : hotels) {
-            String hotelIdStr = String.valueOf(hotel.getId());
-            List<Booking> bookings = hotelBookings.getOrDefault(hotelIdStr, Collections.emptyList());
+            // Đơn mới lưu id số; đơn cũ có thể còn lưu slug → gộp cả hai
+            List<Booking> bookings = new ArrayList<>(hotelBookings.getOrDefault(String.valueOf(hotel.getId()), Collections.emptyList()));
+            if (hotel.getSlug() != null) {
+                bookings.addAll(hotelBookings.getOrDefault(hotel.getSlug(), Collections.emptyList()));
+            }
 
             int orderCount = bookings.size();
             BigDecimal totalGmv = bookings.stream()

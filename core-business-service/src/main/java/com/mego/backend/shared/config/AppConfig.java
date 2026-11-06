@@ -82,8 +82,14 @@ public class AppConfig {
                 // ── Customer APIs: hỗ trợ cả xác thực lẫn demo ──────────────
                 .requestMatchers("/api/customer/**").permitAll()
 
-                // ── Partner APIs: hỗ trợ cả xác thực lẫn demo & onboarding ───
-                .requestMatchers("/api/partner/**").permitAll()
+                // ── Partner APIs ────────────────────────────────────────────────
+                // Đăng ký đối tác: chưa có tài khoản nên phải public
+                .requestMatchers(HttpMethod.POST, "/api/partner/applications").permitAll()
+                // Chỉ chủ cơ sở (PARTNER): quản lý nhân viên, ví & rút tiền
+                .requestMatchers("/api/partner/staff/**", "/api/partner/wallet", "/api/partner/payouts/**")
+                    .hasRole("PARTNER")
+                // Còn lại: chủ cơ sở hoặc nhân viên; quyền sở hữu dữ liệu kiểm ở service (PartnerAuthHelper)
+                .requestMatchers("/api/partner/**").hasAnyRole("PARTNER", "PARTNER_STAFF")
 
                 // ── Admin APIs: hỗ trợ xác thực và quản trị hệ thống ───────────
                 .requestMatchers("/api/admin/**").permitAll()
@@ -93,6 +99,14 @@ public class AppConfig {
 
                 // ── Các request không phải /api/** (actuator, swagger...) ─────
                 .anyRequest().permitAll()
+            )
+
+            // Chưa đăng nhập → 401 (frontend tự đăng xuất); sai vai trò → 403. Body JSON {message} như các lỗi khác.
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) ->
+                    writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "Vui lòng đăng nhập để tiếp tục."))
+                .accessDeniedHandler((request, response, accessDeniedException) ->
+                    writeJsonError(response, HttpServletResponse.SC_FORBIDDEN, "Bạn không có quyền thực hiện thao tác này."))
             )
 
             // Thêm JWT filter TRƯỚC BasicAuthenticationFilter
@@ -106,6 +120,12 @@ public class AppConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()));
 
         return http.build();
+    }
+
+    private static void writeJsonError(HttpServletResponse response, int status, String message) throws java.io.IOException {
+        response.setStatus(status);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"message\":\"" + message.replace("\"", "\\\"") + "\"}");
     }
 
     /**

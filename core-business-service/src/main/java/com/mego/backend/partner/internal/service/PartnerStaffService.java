@@ -42,11 +42,13 @@ public class PartnerStaffService {
     public PartnerStaffDto getStaff(Long id) {
         PartnerStaff s = partnerStaffRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PartnerStaff", "id", id));
+        authHelper.assertSameProfile(s.getPartnerProfile() != null ? s.getPartnerProfile().getId() : null);
         return toDto(s);
     }
 
     @Transactional
     public PartnerStaffDto createStaff(StaffRequest req) {
+        if (req.getHotelId() != null) authHelper.assertOwnsHotel(req.getHotelId());
         String email = req.getEmail().trim().toLowerCase();
         if (userRepository.existsByEmail(email)) {
             throw new BadRequestException("Email này đã được dùng cho một tài khoản khác.");
@@ -79,8 +81,10 @@ public class PartnerStaffService {
 
     @Transactional
     public PartnerStaffDto updateStaff(Long id, StaffRequest req) {
+        if (req.getHotelId() != null) authHelper.assertOwnsHotel(req.getHotelId());
         PartnerStaff s = partnerStaffRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PartnerStaff", "id", id));
+        authHelper.assertSameProfile(s.getPartnerProfile() != null ? s.getPartnerProfile().getId() : null);
 
         User user = userRepository.findById(s.getUserId()).orElse(null);
         if (user != null) {
@@ -103,6 +107,7 @@ public class PartnerStaffService {
     public PartnerStaffDto updateStatus(Long id, String statusStr) {
         PartnerStaff s = partnerStaffRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PartnerStaff", "id", id));
+        authHelper.assertSameProfile(s.getPartnerProfile() != null ? s.getPartnerProfile().getId() : null);
 
         User user = userRepository.findById(s.getUserId()).orElse(null);
         if (user != null) {
@@ -121,6 +126,7 @@ public class PartnerStaffService {
     public void inviteStaff(Long id) {
         PartnerStaff s = partnerStaffRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PartnerStaff", "id", id));
+        authHelper.assertSameProfile(s.getPartnerProfile() != null ? s.getPartnerProfile().getId() : null);
         log.info("Invite re-sent to staff id: {}", s.getId());
     }
 
@@ -128,6 +134,7 @@ public class PartnerStaffService {
     public void deleteStaff(Long id) {
         PartnerStaff s = partnerStaffRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PartnerStaff", "id", id));
+        authHelper.assertSameProfile(s.getPartnerProfile() != null ? s.getPartnerProfile().getId() : null);
         partnerStaffRepository.delete(s);
         userRepository.deleteById(s.getUserId());
     }
@@ -136,6 +143,7 @@ public class PartnerStaffService {
     public PartnerStaffDto updatePermissions(Long id, List<String> permissions) {
         PartnerStaff s = partnerStaffRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PartnerStaff", "id", id));
+        authHelper.assertSameProfile(s.getPartnerProfile() != null ? s.getPartnerProfile().getId() : null);
         s.setPermissions(permissions != null ? new ArrayList<>(permissions) : new ArrayList<>());
         partnerStaffRepository.save(s);
         return toDto(s);
