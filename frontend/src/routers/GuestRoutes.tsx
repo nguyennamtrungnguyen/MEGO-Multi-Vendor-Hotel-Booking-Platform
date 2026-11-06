@@ -15,6 +15,11 @@ import VerifyEmailPage from "../modules/guest/pages/VerifyEmailPage";
 import ResetPasswordPage from "../modules/guest/pages/ResetPasswordPage";
 import SupportPage from "../modules/guest/pages/SupportPage";
 import PolicyPage from "../modules/guest/pages/PolicyPage";
+import RefundPolicyPage from "../components/policies/pages/RefundPolicyPage";
+import BestPricePage from "../components/policies/pages/BestPricePage";
+import BookingTermsPage from "../components/policies/pages/BookingTermsPage";
+import PaymentSecurityPage from "../components/policies/pages/PaymentSecurityPage";
+import OperatingRegulationsPage from "../components/policies/pages/OperatingRegulationsPage";
 import SitemapPage from "../modules/guest/pages/SitemapPage";
 
 export const guestRoutes: RouteObject[] = [
@@ -81,6 +86,26 @@ export const guestRoutes: RouteObject[] = [
       {
         path: "support",
         element: <SupportPage />,
+      },
+      {
+        path: "policies/refund-policy",
+        element: <RefundPolicyPage />,
+      },
+      {
+        path: "policies/best-price",
+        element: <BestPricePage />,
+      },
+      {
+        path: "policies/booking-terms",
+        element: <BookingTermsPage />,
+      },
+      {
+        path: "policies/payment-security",
+        element: <PaymentSecurityPage />,
+      },
+      {
+        path: "policies/operating-regulations",
+        element: <OperatingRegulationsPage />,
       },
       {
         path: "policies/:policyId",

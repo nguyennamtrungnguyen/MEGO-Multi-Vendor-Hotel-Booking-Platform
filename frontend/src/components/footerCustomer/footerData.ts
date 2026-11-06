@@ -50,32 +50,27 @@ export const POLICIES_ASSURANCE_DATA: FooterColumnData = {
     {
       id: "policy-refund",
       label: "Chính sách hoàn tiền nhanh",
-      path: "/policies/refund",
-      isPlaceholder: true,
+      path: "/policies/refund-policy",
     },
     {
       id: "policy-best-price",
       label: "Đảm bảo giá tốt nhất",
       path: "/policies/best-price",
-      isPlaceholder: true,
     },
     {
       id: "policy-terms",
       label: "Điều khoản & Điều kiện đặt phòng",
-      path: "/policies/terms",
-      isPlaceholder: true,
+      path: "/policies/booking-terms",
     },
     {
       id: "policy-privacy",
       label: "Bảo mật thông tin thanh toán",
-      path: "/policies/privacy",
-      isPlaceholder: true,
+      path: "/policies/payment-security",
     },
     {
       id: "policy-operating",
       label: "Quy chế hoạt động MeGo",
       path: "/policies/operating-regulations",
-      isPlaceholder: true,
     },
   ],
 };
@@ -108,12 +103,10 @@ export const BOTTOM_UTILITY_LINKS: FooterLink[] = [
     id: "bottom-cookie",
     label: "Chính sách Cookie",
     path: "/policies/cookies",
-    isPlaceholder: true,
   },
   {
     id: "bottom-sitemap",
     label: "Sitemap",
     path: "/sitemap",
-    isPlaceholder: true,
   },
 ];
