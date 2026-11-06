@@ -17,7 +17,41 @@ services:
       timeout: 5s
       retries: 5
 
-  # ── 2. Database: MongoDB 7.0 (Dành riêng cho tracking-service) ───────────
+  # ── 2. Database: PostgreSQL 16 + pgvector (Dành riêng cho ai-service) ────
+  postgres-ai:
+    image: pgvector/pgvector:pg16
+    container_name: mego_postgres_ai
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${AI_DB_NAME:-mego_ai_db}
+      POSTGRES_USER: ${AI_DB_USER:-mego_ai}
+      POSTGRES_PASSWORD: ${AI_DB_PASSWORD:-mego_ai_pass_2026}
+    volumes:
+      - postgres_ai_data:/var/lib/postgresql/data
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AI_DB_USER:-mego_ai} -d ${AI_DB_NAME:-mego_ai_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── 3. Cache & Memory: Redis 7 (Dành cho ai-service) ─────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: mego_redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── 4. Database: MongoDB 7.0 (Dành riêng cho tracking-service) ───────────
   mongodb:
     image: mongo:7.0
     container_name: mego_mongodb
@@ -96,7 +130,51 @@ services:
       retries: 10
       start_period: 30s
 
-  # ── 5. Tracking Service (Spring Boot 4.0.9 + MongoDB + RabbitMQ Consumer) ─
+  # ── 6. AI Service (Spring Boot 4.0.9 + Spring AI 2.0.2 + pgvector + Redis) ─
+  # Lưu ý bảo mật: KHÔNG publish port của ai-service ra host.
+  # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8082.
+  ai-service:
+    build:
+      context: ../ai-service
+      dockerfile: Dockerfile
+    container_name: mego_ai_service
+    restart: unless-stopped
+    depends_on:
+      postgres-ai:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      core-business-service:
+        condition: service_healthy
+    environment:
+      - SERVER_PORT=8082
+      - AI_DB_URL=jdbc:postgresql://postgres-ai:5432/${AI_DB_NAME:-mego_ai_db}
+      - AI_DB_USER=${AI_DB_USER:-mego_ai}
+      - AI_DB_PASSWORD=${AI_DB_PASSWORD:-mego_ai_pass_2026}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=${RABBITMQ_USERNAME:-guest}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
+      - CORE_SERVICE_URI=http://core-business-service:8081
+      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - AI_BACKFILL_THROTTLE_MS=${AI_BACKFILL_THROTTLE_MS:-250}
+    expose:
+      - "8082"
+    networks:
+      - mego_internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8082/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+  # ── 7. Tracking Service (Spring Boot 4.0.9 + MongoDB + RabbitMQ Consumer) ─
   # Lưu ý bảo mật: KHÔNG publish port của tracking-service ra host.
   # Chỉ giao tiếp trong mạng nội bộ mego_internal_net qua cổng 8083.
   tracking-service:
@@ -128,7 +206,7 @@ services:
       retries: 10
       start_period: 20s
 
-  # ── 6. API Gateway (Spring Cloud Gateway - Điểm vào duy nhất cho FE) ─────
+  # ── 8. API Gateway (Spring Cloud Gateway - Điểm vào duy nhất cho FE) ─────
   api-gateway:
     build:
       context: ../api-gateway
@@ -137,6 +215,8 @@ services:
     restart: unless-stopped
     depends_on:
       core-business-service:
+        condition: service_healthy
+      ai-service:
         condition: service_healthy
       tracking-service:
         condition: service_healthy
@@ -200,6 +280,10 @@ networks:
 
 volumes:
   mariadb_data:
+    driver: local
+  postgres_ai_data:
+    driver: local
+  redis_data:
     driver: local
   mongodb_data:
     driver: local

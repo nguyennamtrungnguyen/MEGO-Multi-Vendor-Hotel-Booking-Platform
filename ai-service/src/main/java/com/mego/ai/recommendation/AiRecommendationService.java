@@ -1,0 +1,26 @@
+package com.mego.ai.recommendation;
+
+import com.mego.ai.vectorsearch.HotelSummaryDto;
+import com.mego.ai.vectorsearch.HotelVectorSearchService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+/**
+ * Dịch vụ gợi ý khách sạn cá nhân hóa bằng AI (AI Recommendation) dựa trên ngữ cảnh sở thích hoặc điểm đến.
+ */
+@Service
+@RequiredArgsConstructor
+public class AiRecommendationService {
+
+    private final HotelVectorSearchService vectorSearchService;
+
+    public List<HotelSummaryDto> recommendForContext(String preferenceQuery, String city, int limit) {
+        String effectiveQuery = (preferenceQuery != null && !preferenceQuery.isBlank())
+                ? preferenceQuery
+                : "khu nghỉ dưỡng 5 sao cao cấp hồ bơi vô cực gần biển " + (city != null ? city : "Đà Nẵng Phú Quốc");
+        return vectorSearchService.searchByVector(effectiveQuery, limit > 0 ? limit : 6, 0.03);
+    }
+}
+

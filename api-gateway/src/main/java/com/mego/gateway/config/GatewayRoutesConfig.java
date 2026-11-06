@@ -22,6 +22,9 @@ public class GatewayRoutesConfig {
     @Value("${services.core.uri:http://localhost:8081}")
     private String coreServiceUri;
 
+    @Value("${services.ai.uri:http://localhost:8082}")
+    private String aiServiceUri;
+
     @Value("${services.tracking.uri:http://localhost:8083}")
     private String trackingServiceUri;
 
@@ -31,6 +34,18 @@ public class GatewayRoutesConfig {
     @Bean
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
         return builder.routes()
+                .route("ai-service-chat", r -> r
+                        .path("/api/chat", "/api/chat/**")
+                        .filters(f -> f.dedupeResponseHeader(
+                                "Access-Control-Allow-Origin Access-Control-Allow-Credentials",
+                                "RETAIN_FIRST"))
+                        .uri(aiServiceUri))
+                .route("ai-service-vector-search", r -> r
+                        .path("/api/hotels/vector-search", "/api/hotels/vector-search/**")
+                        .filters(f -> f.dedupeResponseHeader(
+                                "Access-Control-Allow-Origin Access-Control-Allow-Credentials",
+                                "RETAIN_FIRST"))
+                        .uri(aiServiceUri))
                 .route("tracking-service-api", r -> r
                         .path("/api/tracking/**")
                         .filters(f -> f.dedupeResponseHeader(

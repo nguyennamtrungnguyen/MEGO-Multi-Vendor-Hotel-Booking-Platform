@@ -1,0 +1,75 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: ai-service
+  datasource:
+    url: ${AI_DB_URL:jdbc:postgresql://localhost:5432/mego_ai_db}
+    username: ${AI_DB_USER:mego_ai}
+    password: ${AI_DB_PASSWORD:mego_ai_pass_2026}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:mego}
+    password: ${RABBITMQ_PASSWORD:mego_rabbit_2026}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+
+ai:
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    chat-model: ${GEMINI_CHAT_MODEL:gemini-2.5-flash}
+    embedding-model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+    embedding-dimensions: 768
+  embedding:
+    backfill-throttle-ms: ${AI_BACKFILL_THROTTLE_MS:250}
+    backfill-on-startup: ${AI_BACKFILL_ON_STARTUP:true}
+    query-cache-ttl-hours: 24
+  memory:
+    max-recent-messages: ${AI_MAX_RECENT_MESSAGES:10}
+    recent-messages-ttl-hours: 24
+  core:
+    base-url: ${CORE_SERVICE_URI:http://localhost:8081}
+    internal-token: ${INTERNAL_API_TOKEN:mego-internal-service-secret-token-2026}
+    connect-timeout-ms: ${AI_CORE_CONNECT_TIMEOUT_MS:2500}
+    read-timeout-ms: ${AI_CORE_READ_TIMEOUT_MS:4000}
+  rabbitmq:
+    exchange: ${RABBITMQ_EXCHANGE:mego.events.exchange}
+    hotel-changed-queue: ${AI_HOTEL_CHANGED_QUEUE:mego.ai.hotel-changed.queue}
+    dlx: ${AI_DLX:mego.ai.dlx}
+    dlq: ${AI_DLQ:mego.ai.dlq}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+  health:
+    rabbit:
+      enabled: false
+    redis:
+      enabled: false
+
