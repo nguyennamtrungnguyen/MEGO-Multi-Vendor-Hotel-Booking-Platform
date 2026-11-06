@@ -194,14 +194,17 @@ public class CustomerService {
         String bookingCode = "MEGO-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         LocalDateTime holdUntil = LocalDateTime.now().plusMinutes(10);
 
+        // Chuẩn hóa: luôn lưu id số của khách sạn (trang khách gửi slug) để phía đối tác truy vấn được
+        Hotel hotel = resolveBookingHotel(input.getHotelId());
+
         Booking booking = Booking.builder()
                 .bookingCode(bookingCode)
                 .userId(user.getId())
-                .hotelId(input.getHotelId())
-                .hotelName(input.getHotelName() != null ? input.getHotelName() : "Khách sạn MeGo")
+                .hotelId(String.valueOf(hotel.getId()))
+                .hotelName(input.getHotelName() != null ? input.getHotelName() : hotel.getName())
                 .hotelAddress(input.getHotelAddress() != null ? input.getHotelAddress() : "Đà Nẵng, Việt Nam")
                 .hotelImageUrl(input.getHotelImageUrl() != null ? input.getHotelImageUrl() : "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80")
-                .roomTypeId(input.getRoomTypeId())
+                .roomTypeId(normalizeRoomTypeId(input.getRoomTypeId()))
                 .roomName(input.getRoomName() != null ? input.getRoomName() : "Deluxe Room")
                 .status(BookingStatus.PENDING_PAYMENT)
                 .paymentStatus("UNPAID")
@@ -366,11 +369,35 @@ public class CustomerService {
         }
     }
 
+    /** Khóa khách sạn từ trang khách (id số hoặc slug) → Hotel; không tìm thấy → 400. */
+    private Hotel resolveBookingHotel(String idOrSlug) {
+        if (idOrSlug == null || idOrSlug.isBlank()) {
+            throw new BadRequestException("Thiếu thông tin khách sạn.");
+        }
+        String key = idOrSlug.trim();
+        Optional<Hotel> hotel = Optional.empty();
+        if (key.matches("\\d{1,18}")) {
+            hotel = hotelRepository.findById(Long.parseLong(key));
+        }
+        return hotel.or(() -> hotelRepository.findBySlug(key))
+                .orElseThrow(() -> new BadRequestException("Không tìm thấy khách sạn: " + key));
+    }
+
+    /** "room-5" → "5" (định dạng id hạng phòng cũ của trang khách); giá trị khác giữ nguyên. */
+    private static String normalizeRoomTypeId(String roomTypeId) {
+        if (roomTypeId == null) return null;
+        String v = roomTypeId.trim();
+        return v.startsWith("room-") ? v.substring(5) : v;
+    }
+
     private Long parseHotelId(String hotelIdStr) {
         if (hotelIdStr == null || hotelIdStr.isBlank()) return null;
         try {
-            return Long.parseLong(hotelIdStr);
+            return Long.parseLong(hotelIdStr.trim());
         } catch (NumberFormatException e) {
+            // Đơn cũ lưu slug: tra theo slug trước, tránh lấy nhầm chữ số trong slug làm id
+            Optional<Hotel> bySlug = hotelRepository.findBySlug(hotelIdStr.trim());
+            if (bySlug.isPresent()) return bySlug.get().getId();
             String digits = hotelIdStr.replaceAll("\\D+", "");
             if (!digits.isEmpty()) {
                 try {
