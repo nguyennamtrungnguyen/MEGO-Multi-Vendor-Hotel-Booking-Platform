@@ -5,19 +5,28 @@ import lombok.*;
 import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * Dữ liệu trang Tổng quan đối tác.
+ * Khớp 1-1 với {@code PartnerDashboardData} ở frontend
+ * ({@code frontend/src/modules/partner/types/partner.types.ts}).
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 public class PartnerDashboardDataDto {
+    /** ISO datetime lần đồng bộ gần nhất */
     private String syncedAt;
+    /** ISO date "hôm nay" */
     private String today;
     private DashboardKpis kpis;
+    /** 14 ngày gần nhất: doanh thu và công suất theo ngày */
+    private List<DailyTrendPoint> trend;
     private RoomStatusSummary roomStatus;
     private List<UrgentTask> urgentTasks;
     private List<RecentBooking> recentBookings;
-    private RevenueSeries chart;
-    private OccupancySeries occupancyChart;
+    /** Tổng số đơn của khách sạn (mọi trạng thái) */
+    private int totalBookings;
 
     @Data
     @NoArgsConstructor
@@ -25,13 +34,26 @@ public class PartnerDashboardDataDto {
     @Builder
     public static class DashboardKpis {
         private BigDecimal revenue;
-        private Double revenueGrowth;
-        private double occupancyRate;
-        private Double occupancyGrowth;
-        private int totalBookings;
-        private int bookingsGrowth;
+        /** null khi kỳ trước chưa có doanh thu để so sánh */
+        private Double revenueChangePct;
+        private double occupancyPct;
+        private double occupancyChangePct;
+        private double occupancyTargetPct;
+        private int bookings;
+        private int newBookings24h;
         private int checkInsToday;
         private int checkOutsToday;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class DailyTrendPoint {
+        /** yyyy-MM-dd */
+        private String date;
+        private BigDecimal revenue;
+        private double occupancyPct;
     }
 
     @Data
@@ -73,29 +95,11 @@ public class PartnerDashboardDataDto {
         private int guests;
         private BigDecimal totalAmount;
         private String paymentMethod;
+        /** PAID | CARD_GUARANTEE | PAY_AT_HOTEL */
         private String paymentStatus;
+        /** ARRIVING | IN_HOUSE | CONFIRMED | DEPARTING */
         private String stayStatus;
+        /** HH:mm, chỉ có với khách sắp đến / sắp trả phòng */
         private String expectedTime;
     }
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    @Builder
-    public static class RevenueSeries {
-        private List<String> labels;
-        private List<BigDecimal> current;
-        private List<BigDecimal> previous;
-    }
-
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
-    @Builder
-    public static class OccupancySeries {
-        private List<String> dates;
-        private List<Double> rates;
-        private double target;
-    }
 }
-
