@@ -1,0 +1,122 @@
+package com.mego.gateway;
+
+import com.mego.gateway.security.JwtAuthenticationGlobalFilter;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cloud.gateway.filter.GatewayFilterChain;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
+import reactor.core.publisher.Mono;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class ApiGatewayTests {
+
+    private static final String TEST_SECRET = "test-only-jwt-secret-key-at-least-32-bytes-long-123456";
+
+    @Autowired
+    private JwtAuthenticationGlobalFilter jwtFilter;
+
+    @Test
+    void contextLoads() {
+        assertThat(jwtFilter).isNotNull();
+    }
+
+    @Test
+    void shouldBlockInternalEndpointsWith403() {
+        MockServerHttpRequest request = MockServerHttpRequest
+                .get("/internal/api/hotels")
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        GatewayFilterChain chain = ex -> Mono.empty();
+        jwtFilter.filter(exchange, chain).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void shouldBlockChatBookWithoutToken() {
+        MockServerHttpRequest request = MockServerHttpRequest
+                .post("/api/chat/book")
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        GatewayFilterChain chain = ex -> Mono.empty();
+        jwtFilter.filter(exchange, chain).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void shouldVerifyJwtStripSpoofedHeadersAndForwardUserIdAndRole() {
+        SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
+        String validToken = Jwts.builder()
+                .setSubject("77")
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("userId", 77L)
+                .claim("email", "customer77@mego.vn")
+                .claim("role", "CUSTOMER")
+                .claim("authorities", "ROLE_CUSTOMER")
+                .signWith(key)
+                .compact();
+
+        MockServerHttpRequest request = MockServerHttpRequest
+                .post("/api/chat/book")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken)
+                .header(JwtAuthenticationGlobalFilter.HEADER_USER_ID, "999999")
+                .header(JwtAuthenticationGlobalFilter.HEADER_INTERNAL_TOKEN, "spoofed-token")
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        AtomicReference<HttpHeaders> forwardedHeaders = new AtomicReference<>();
+        GatewayFilterChain chain = ex -> {
+            forwardedHeaders.set(ex.getRequest().getHeaders());
+            return Mono.empty();
+        };
+
+        jwtFilter.filter(exchange, chain).block();
+
+        assertThat(forwardedHeaders.get()).isNotNull();
+        assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_ID)).isEqualTo("77");
+        assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_ROLE)).isEqualTo("CUSTOMER");
+        assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_EMAIL)).isEqualTo("customer77@mego.vn");
+        assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_INTERNAL_TOKEN)).isNull();
+    }
+
+    @Test
+    void shouldRejectLegacyTokenWithoutUserIdClaim() {
+        SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
+        String legacyToken = Jwts.builder()
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("email", "old@mego.vn")
+                .claim("authorities", "ROLE_CUSTOMER")
+                .signWith(key)
+                .compact();
+
+        MockServerHttpRequest request = MockServerHttpRequest
+                .get("/api/customer/profile")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + legacyToken)
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+
+        GatewayFilterChain chain = ex -> Mono.empty();
+        jwtFilter.filter(exchange, chain).block();
+
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+}
+
