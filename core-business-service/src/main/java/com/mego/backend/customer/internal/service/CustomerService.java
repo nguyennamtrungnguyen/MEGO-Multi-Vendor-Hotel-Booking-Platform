@@ -18,13 +18,23 @@ import com.mego.backend.review.ReviewRepository;
 import com.mego.backend.review.internal.domain.ReviewStatus;
 import com.mego.backend.review.internal.entity.Review;
 import com.mego.backend.shared.exception.BadRequestException;
+import com.mego.backend.shared.exception.ResourceNotFoundException;
+import com.mego.backend.booking.BookingInventoryService;
 import com.mego.backend.hotel.internal.entity.Hotel;
+import com.mego.backend.hotel.internal.entity.HotelImage;
 import com.mego.backend.hotel.internal.repository.HotelRepository;
+import com.mego.backend.inventory.InventoryReservationService;
+import com.mego.backend.inventory.internal.entity.RoomType;
+import com.mego.backend.inventory.internal.repository.RoomTypeRepository;
+import com.mego.backend.promotion.internal.domain.VoucherType;
+import com.mego.backend.promotion.internal.entity.PromotionVoucher;
+import com.mego.backend.promotion.internal.repository.PromotionVoucherRepository;
 import com.mego.backend.customer.internal.service.CustomerNotificationService;
 import com.mego.backend.partner.internal.entity.PartnerNotification;
 import com.mego.backend.partner.internal.repository.PartnerNotificationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -57,25 +67,34 @@ public class CustomerService {
     private final HotelRepository hotelRepository;
     private final ReviewRepository reviewRepository;
     private final com.mego.backend.shared.outbox.OutboxEventService outboxEventService;
+    private final RoomTypeRepository roomTypeRepository;
+    private final PromotionVoucherRepository promotionVoucherRepository;
+    private final InventoryReservationService inventoryReservationService;
+    private final BookingInventoryService bookingInventoryService;
 
+    private static final BigDecimal TAX_RATE = new BigDecimal("0.10");
+    private static final int HOLD_MINUTES = 10;
+    private static final int BANK_TRANSFER_HOLD_HOURS = 24;
+    private static final int MAX_NIGHTS = 30;
+    private static final int MAX_ROOMS = 10;
+    private static final int POINTS_PER_USE = 500;
+    private static final BigDecimal POINTS_DISCOUNT = BigDecimal.valueOf(50000);
+
+    /**
+     * Người dùng đang đăng nhập. Không có xác thực → 401 (không còn dùng tài khoản mẫu).
+     * Qua API Gateway: details = userId (X-User-Id); principal có thể là email hoặc userId.
+     */
     public User getCurrentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getName())) {
-            if (auth.getDetails() instanceof Long userId) {
-                Optional<User> byId = userRepository.findById(userId);
-                if (byId.isPresent()) return byId.get();
-            }
-            String email = auth.getName();
-            if (email != null) {
-                Optional<User> userOpt = userRepository.findByEmail(email);
-                if (userOpt.isPresent()) return userOpt.get();
-            }
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            throw new AuthenticationCredentialsNotFoundException("Vui lòng đăng nhập để tiếp tục.");
         }
-
-        // Fallback sang tài khoản mẫu nếu request chưa có JWT hoặc đang test
-        return userRepository.findByEmail("customer@mego.vn")
-                .orElseGet(() -> userRepository.findAll().stream().findFirst()
-                        .orElseThrow(() -> new IllegalStateException("Hệ thống chưa có tài khoản người dùng.")));
+        if (auth.getDetails() instanceof Long userId) {
+            Optional<User> byId = userRepository.findById(userId);
+            if (byId.isPresent()) return byId.get();
+        }
+        return userRepository.findByEmail(auth.getName())
+                .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Tài khoản không tồn tại."));
     }
 
     @Transactional(readOnly = true)
@@ -120,11 +139,9 @@ public class CustomerService {
     public void changePassword(ChangePasswordRequest req) {
         User user = getCurrentUser();
 
-        if (!passwordEncoder.matches(req.getCurrentPassword(), user.getPasswordHash())) {
-            // Cho phép mật khẩu demo "Mego@2026" nếu khớp
-            if (!"Mego@2026".equals(req.getCurrentPassword())) {
-                throw new IllegalArgumentException("Mật khẩu hiện tại chưa chính xác.");
-            }
+        if (req.getCurrentPassword() == null
+                || !passwordEncoder.matches(req.getCurrentPassword(), user.getPasswordHash())) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại chưa chính xác.");
         }
 
         if (req.getNewPassword() == null || req.getNewPassword().length() < 6) {
@@ -150,65 +167,70 @@ public class CustomerService {
         return mapToBookingDto(booking);
     }
 
+    /**
+     * Tạo đơn chờ thanh toán. Giá, tên/địa chỉ/ảnh khách sạn và tên phòng lấy từ dữ liệu server
+     * (bỏ qua các trường tương ứng client gửi lên); giữ phòng thật trong tồn kho.
+     */
     @Transactional
     public CustomerBookingDto createBooking(CheckoutInputDto input) {
         User user = getCurrentUser();
 
-        LocalDate checkIn = LocalDate.parse(input.getCheckIn());
-        LocalDate checkOut = LocalDate.parse(input.getCheckOut());
+        LocalDate checkIn = parseDate(input.getCheckIn(), "nhận phòng");
+        LocalDate checkOut = parseDate(input.getCheckOut(), "trả phòng");
+        if (checkIn.isBefore(LocalDate.now())) {
+            throw new BadRequestException("Ngày nhận phòng không được ở quá khứ.");
+        }
         long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
-        if (nights < 1) nights = 1;
+        if (nights < 1) throw new BadRequestException("Ngày trả phòng phải sau ngày nhận phòng.");
+        if (nights > MAX_NIGHTS) throw new BadRequestException("Mỗi đơn đặt tối đa " + MAX_NIGHTS + " đêm.");
 
-        int rooms = Math.max(1, input.getRooms());
-        BigDecimal pricePerNight = input.getRoomPricePerNight() != null ? input.getRoomPricePerNight() : BigDecimal.valueOf(1450000);
-        BigDecimal subtotal = pricePerNight.multiply(BigDecimal.valueOf(nights * rooms));
-        BigDecimal taxes = subtotal.multiply(BigDecimal.valueOf(0.10)).setScale(0, RoundingMode.HALF_UP);
+        int rooms = input.getRooms();
+        if (rooms < 1 || rooms > MAX_ROOMS) throw new BadRequestException("Số phòng phải từ 1 đến " + MAX_ROOMS + ".");
+        if (input.getAdults() < 1 || input.getChildren() < 0) throw new BadRequestException("Số khách không hợp lệ.");
 
-        BigDecimal promoDiscount = BigDecimal.ZERO;
-        if (input.getPromoCode() != null && !input.getPromoCode().isBlank()) {
-            String promo = input.getPromoCode().trim().toUpperCase();
-            if (promo.contains("MEGO") || promo.contains("SUMMER") || promo.contains("HE")) {
-                promoDiscount = BigDecimal.valueOf(200000);
-            }
+        // Chuẩn hóa: luôn lưu id số của khách sạn (trang khách gửi slug) để phía đối tác truy vấn được
+        Hotel hotel = resolveBookingHotel(input.getHotelId());
+        RoomType roomType = resolveBookingRoomType(input.getRoomTypeId(), hotel);
+        if (input.getAdults() > roomType.getMaxAdults() * rooms) {
+            throw new BadRequestException("Hạng phòng " + roomType.getName() + " tối đa " + roomType.getMaxAdults() + " người lớn/phòng.");
         }
 
-        BigDecimal pointsDiscount = BigDecimal.ZERO;
-        if (Boolean.TRUE.equals(input.getUseMeGoPoints())) {
-            if (user.getLoyaltyPoints() >= 500) {
-                pointsDiscount = BigDecimal.valueOf(50000);
-                user.setLoyaltyPoints(user.getLoyaltyPoints() - 500);
-                userRepository.save(user);
+        // Giữ phòng (khóa tồn kho) và lấy giá thật theo từng đêm
+        BigDecimal stayPricePerRoom = inventoryReservationService.hold(roomType.getId(), checkIn, checkOut, rooms);
+        BigDecimal subtotal = stayPricePerRoom.multiply(BigDecimal.valueOf(rooms));
+        BigDecimal pricePerNight = stayPricePerRoom.divide(BigDecimal.valueOf(nights), 0, RoundingMode.HALF_UP);
+        BigDecimal taxes = subtotal.multiply(TAX_RATE).setScale(0, RoundingMode.HALF_UP);
 
-                pointHistoryRepository.save(PointHistory.builder()
-                        .userId(user.getId())
-                        .points(-500)
-                        .reason("Sử dụng MeGo Club Points khi đặt phòng")
-                        .bookingCode("MEGO-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
-                        .build());
-            } else {
-                throw new IllegalArgumentException("Bạn không đủ 500 điểm MeGo Club.");
-            }
+        PromotionVoucher voucher = resolveVoucher(input.getPromoCode(), hotel, roomType, checkIn, (int) nights, subtotal);
+        BigDecimal promoDiscount = voucher != null ? voucherDiscount(voucher, subtotal) : BigDecimal.ZERO;
+
+        boolean usePoints = Boolean.TRUE.equals(input.getUseMeGoPoints());
+        if (usePoints && user.getLoyaltyPoints() < POINTS_PER_USE) {
+            throw new BadRequestException("Bạn không đủ " + POINTS_PER_USE + " điểm MeGo Club.");
         }
+        BigDecimal pointsDiscount = usePoints ? POINTS_DISCOUNT : BigDecimal.ZERO;
 
         BigDecimal totalDiscount = promoDiscount.add(pointsDiscount);
         BigDecimal total = subtotal.add(taxes).subtract(totalDiscount);
         if (total.compareTo(BigDecimal.ZERO) < 0) total = BigDecimal.ZERO;
 
         String bookingCode = "MEGO-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        LocalDateTime holdUntil = LocalDateTime.now().plusMinutes(10);
-
-        // Chuẩn hóa: luôn lưu id số của khách sạn (trang khách gửi slug) để phía đối tác truy vấn được
-        Hotel hotel = resolveBookingHotel(input.getHotelId());
+        LocalDateTime holdUntil = LocalDateTime.now().plusMinutes(HOLD_MINUTES);
 
         Booking booking = Booking.builder()
                 .bookingCode(bookingCode)
                 .userId(user.getId())
                 .hotelId(String.valueOf(hotel.getId()))
-                .hotelName(input.getHotelName() != null ? input.getHotelName() : hotel.getName())
-                .hotelAddress(input.getHotelAddress() != null ? input.getHotelAddress() : "Đà Nẵng, Việt Nam")
-                .hotelImageUrl(input.getHotelImageUrl() != null ? input.getHotelImageUrl() : "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80")
-                .roomTypeId(normalizeRoomTypeId(input.getRoomTypeId()))
-                .roomName(input.getRoomName() != null ? input.getRoomName() : "Deluxe Room")
+                .hotelName(hotel.getName())
+                .hotelAddress(hotel.getAddress())
+                .hotelImageUrl(primaryImageUrl(hotel))
+                .roomTypeId(String.valueOf(roomType.getId()))
+                .roomName(roomType.getName())
+                .voucherCode(voucher != null ? voucher.getCode() : null)
+                .inventoryState(BookingInventoryService.HELD)
+                .pointsUsed(usePoints ? POINTS_PER_USE : null)
+                .adults(input.getAdults())
+                .children(input.getChildren())
                 .status(BookingStatus.PENDING_PAYMENT)
                 .paymentStatus("UNPAID")
                 .paymentMethod("Chưa chọn")
@@ -233,6 +255,19 @@ public class CustomerService {
                 .build();
 
         bookingRepository.save(booking);
+
+        // Trừ điểm sau khi đơn đã lưu, ghi đúng mã đơn thật
+        if (usePoints) {
+            user.setLoyaltyPoints(user.getLoyaltyPoints() - POINTS_PER_USE);
+            userRepository.save(user);
+            pointHistoryRepository.save(PointHistory.builder()
+                    .userId(user.getId())
+                    .points(-POINTS_PER_USE)
+                    .reason("Sử dụng MeGo Club Points khi đặt phòng")
+                    .bookingCode(bookingCode)
+                    .build());
+        }
+
         log.info("[CustomerService] Đã tạo booking mới: {} cho user: {}", bookingCode, user.getEmail());
         notifyOnBookingCreated(booking, user);
         return mapToBookingDto(booking);
@@ -244,13 +279,15 @@ public class CustomerService {
         Booking booking = findBookingByIdOrCode(idOrCode, user.getId());
 
         if (booking.getStatus() != BookingStatus.PENDING_PAYMENT && booking.getStatus() != BookingStatus.CONFIRMED) {
-            throw new IllegalStateException("Trạng thái đơn đặt phòng không cho phép hủy.");
+            throw new BadRequestException("Trạng thái đơn đặt phòng không cho phép hủy.");
         }
 
         booking.setStatus(BookingStatus.CANCELLED);
         if ("PAID".equalsIgnoreCase(booking.getPaymentStatus())) {
             booking.setPaymentStatus("REFUNDED");
         }
+        bookingInventoryService.release(booking);
+        refundPoints(booking, user);
         bookingRepository.save(booking);
         outboxEventService.recordBookingCancelled(
                 booking.getId(),
@@ -263,15 +300,21 @@ public class CustomerService {
         return mapToBookingDto(booking);
     }
 
-    @Transactional
+    /**
+     * Xác nhận thanh toán. Chỉ áp dụng cho đơn đang chờ thanh toán; đơn hết hạn giữ chỗ sẽ được
+     * hủy và hoàn phòng (lưu lại dù trả lỗi, nhờ {@code noRollbackFor}).
+     */
+    @Transactional(noRollbackFor = HoldExpiredException.class)
     public CustomerBookingDto confirmPayment(String idOrCode, String paymentMethod) {
         User user = getCurrentUser();
         Booking booking = findBookingByIdOrCode(idOrCode, user.getId());
 
+        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
+            throw new BadRequestException("Đơn đặt phòng không ở trạng thái chờ thanh toán.");
+        }
         if (booking.getHoldUntil() != null && booking.getHoldUntil().isBefore(LocalDateTime.now())) {
-            booking.setStatus(BookingStatus.CANCELLED);
-            bookingRepository.save(booking);
-            throw new IllegalStateException("Thời gian giữ phòng tạm thời đã hết hạn.");
+            expireHold(booking);
+            throw new HoldExpiredException();
         }
 
         booking.setPaymentMethod(paymentMethod != null ? paymentMethod : "Thẻ ngân hàng");
@@ -280,6 +323,14 @@ public class CustomerService {
 
         booking.setPaymentStatus(isPayAtHotel || isBankTransfer ? "PENDING" : "PAID");
         booking.setStatus(isPayAtHotel || "PAID".equals(booking.getPaymentStatus()) ? BookingStatus.CONFIRMED : BookingStatus.PENDING_PAYMENT);
+        if (isBankTransfer) {
+            // Chờ đối soát chuyển khoản: giữ phòng thêm, tránh job hết hạn nhả phòng
+            booking.setHoldUntil(LocalDateTime.now().plusHours(BANK_TRANSFER_HOLD_HOURS));
+        }
+        if (booking.getStatus() == BookingStatus.CONFIRMED) {
+            bookingInventoryService.markSold(booking);
+            consumeVoucher(booking);
+        }
 
         bookingRepository.save(booking);
         if (booking.getStatus() == BookingStatus.CONFIRMED) {
@@ -408,6 +459,120 @@ public class CustomerService {
         if (roomTypeId == null) return null;
         String v = roomTypeId.trim();
         return v.startsWith("room-") ? v.substring(5) : v;
+    }
+
+    /** Hạng phòng phải tồn tại, đang mở bán và thuộc đúng khách sạn của đơn; ngược lại 400. */
+    private RoomType resolveBookingRoomType(String rawRoomTypeId, Hotel hotel) {
+        String id = normalizeRoomTypeId(rawRoomTypeId);
+        if (id == null || !id.matches("\\d{1,18}")) {
+            throw new BadRequestException("Hạng phòng không hợp lệ.");
+        }
+        return roomTypeRepository.findById(Long.parseLong(id))
+                .filter(rt -> hotel.getId().equals(rt.getHotelId()))
+                .filter(RoomType::isActive)
+                .orElseThrow(() -> new BadRequestException("Hạng phòng không thuộc khách sạn đã chọn hoặc đã ngừng bán."));
+    }
+
+    private static LocalDate parseDate(String value, String label) {
+        try {
+            return LocalDate.parse(value);
+        } catch (Exception e) {
+            throw new BadRequestException("Ngày " + label + " không hợp lệ (định dạng yyyy-MM-dd).");
+        }
+    }
+
+    private static String primaryImageUrl(Hotel hotel) {
+        if (hotel.getImages() == null || hotel.getImages().isEmpty()) return null;
+        return hotel.getImages().stream()
+                .filter(HotelImage::isPrimaryImage)
+                .findFirst()
+                .orElse(hotel.getImages().get(0))
+                .getUrl();
+    }
+
+    /**
+     * Mã khuyến mãi của khách sạn: phải đang bật, trong thời hạn, còn lượt, đủ số đêm / giá trị
+     * tối thiểu, áp dụng cho hạng phòng và thứ của ngày nhận phòng (ISO 1–7). Không hợp lệ → 400.
+     */
+    private PromotionVoucher resolveVoucher(String rawCode, Hotel hotel, RoomType roomType,
+                                            LocalDate checkIn, int nights, BigDecimal subtotal) {
+        if (rawCode == null || rawCode.isBlank()) return null;
+        String code = rawCode.trim().toUpperCase();
+        PromotionVoucher v = promotionVoucherRepository.findByHotelIdAndCode(hotel.getId(), code)
+                .orElseThrow(() -> new BadRequestException("Mã khuyến mãi không tồn tại cho khách sạn này."));
+        LocalDate today = LocalDate.now();
+        if (!v.isActive()) throw new BadRequestException("Mã khuyến mãi đã ngừng áp dụng.");
+        if (v.getStartDate() != null && today.isBefore(v.getStartDate())) throw new BadRequestException("Mã khuyến mãi chưa đến thời gian áp dụng.");
+        if (v.getEndDate() != null && today.isAfter(v.getEndDate())) throw new BadRequestException("Mã khuyến mãi đã hết hạn.");
+        if (v.getUsageLimit() != null && v.getUsedCount() >= v.getUsageLimit()) throw new BadRequestException("Mã khuyến mãi đã hết lượt sử dụng.");
+        if (nights < v.getMinNights()) throw new BadRequestException("Mã khuyến mãi yêu cầu tối thiểu " + v.getMinNights() + " đêm.");
+        if (v.getMinOrderAmount() != null && subtotal.compareTo(v.getMinOrderAmount()) < 0) {
+            throw new BadRequestException("Đơn tối thiểu " + v.getMinOrderAmount().setScale(0, RoundingMode.HALF_UP).toPlainString() + "₫ để dùng mã này.");
+        }
+        if (v.getRoomTypeIds() != null && !v.getRoomTypeIds().isEmpty() && !v.getRoomTypeIds().contains(roomType.getId())) {
+            throw new BadRequestException("Mã khuyến mãi không áp dụng cho hạng phòng " + roomType.getName() + ".");
+        }
+        if (v.getWeekdays() != null && !v.getWeekdays().isEmpty()
+                && !v.getWeekdays().contains(checkIn.getDayOfWeek().getValue())) {
+            throw new BadRequestException("Mã khuyến mãi không áp dụng cho ngày nhận phòng đã chọn.");
+        }
+        return v;
+    }
+
+    private static BigDecimal voucherDiscount(PromotionVoucher v, BigDecimal subtotal) {
+        BigDecimal value = v.getValue() != null ? v.getValue() : BigDecimal.ZERO;
+        BigDecimal discount = v.getType() == VoucherType.PERCENT
+                ? subtotal.multiply(value).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
+                : value;
+        if (v.getMaxDiscount() != null && discount.compareTo(v.getMaxDiscount()) > 0) discount = v.getMaxDiscount();
+        return discount.min(subtotal).max(BigDecimal.ZERO);
+    }
+
+    /** Tăng lượt dùng mã khi đơn được xác nhận. */
+    private void consumeVoucher(Booking booking) {
+        Long hotelId = parseHotelId(booking.getHotelId());
+        if (booking.getVoucherCode() == null || hotelId == null) return;
+        promotionVoucherRepository.findByHotelIdAndCode(hotelId, booking.getVoucherCode()).ifPresent(v -> {
+            v.setUsedCount(v.getUsedCount() + 1);
+            promotionVoucherRepository.save(v);
+        });
+    }
+
+    /** Hoàn điểm MeGo Club đã dùng cho đơn (chỉ một lần). */
+    private void refundPoints(Booking booking, User user) {
+        Integer used = booking.getPointsUsed();
+        if (used == null || used <= 0) return;
+        user.setLoyaltyPoints(user.getLoyaltyPoints() + used);
+        userRepository.save(user);
+        pointHistoryRepository.save(PointHistory.builder()
+                .userId(user.getId())
+                .points(used)
+                .reason("Hoàn điểm do hủy đơn đặt phòng")
+                .bookingCode(booking.getBookingCode())
+                .build());
+        booking.setPointsUsed(0);
+    }
+
+    /**
+     * Hủy đơn chờ thanh toán đã hết hạn giữ chỗ: hoàn phòng và điểm. Dùng cho xác nhận thanh toán
+     * trễ và job dọn đơn hết hạn ({@link BookingHoldExpiryJob}).
+     */
+    @Transactional
+    public void expireHold(Booking booking) {
+        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) return;
+        booking.setStatus(BookingStatus.CANCELLED);
+        booking.setCancellationReason("Hết thời gian giữ phòng chờ thanh toán");
+        bookingInventoryService.release(booking);
+        userRepository.findById(booking.getUserId()).ifPresent(u -> refundPoints(booking, u));
+        bookingRepository.save(booking);
+        log.info("[CustomerService] Đơn {} hết hạn giữ chỗ → đã hủy và hoàn phòng", booking.getBookingCode());
+    }
+
+    /** Thanh toán khi đã hết hạn giữ chỗ: 400, nhưng việc hủy + hoàn phòng vẫn được lưu. */
+    static class HoldExpiredException extends BadRequestException {
+        HoldExpiredException() {
+            super("Thời gian giữ phòng tạm thời đã hết hạn. Vui lòng đặt lại.");
+        }
     }
 
     private Long parseHotelId(String hotelIdStr) {
@@ -758,16 +923,18 @@ public class CustomerService {
                 .build();
     }
 
+    /** Đơn của chính người dùng (theo id hoặc mã đơn); đơn của người khác → 404 như không tồn tại. */
     private Booking findBookingByIdOrCode(String idOrCode, Long userId) {
-        try {
-            Long numericId = Long.parseLong(idOrCode);
-            Optional<Booking> byId = bookingRepository.findByIdAndUserId(numericId, userId);
+        if (idOrCode == null || idOrCode.isBlank()) {
+            throw new ResourceNotFoundException("Không tìm thấy đơn đặt phòng.");
+        }
+        String key = idOrCode.trim();
+        if (key.matches("\\d{1,18}")) {
+            Optional<Booking> byId = bookingRepository.findByIdAndUserId(Long.parseLong(key), userId);
             if (byId.isPresent()) return byId.get();
-        } catch (NumberFormatException ignored) {}
-
-        return bookingRepository.findByBookingCodeAndUserId(idOrCode, userId)
-                .or(() -> bookingRepository.findByBookingCode(idOrCode))
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn đặt phòng."));
+        }
+        return bookingRepository.findByBookingCodeAndUserId(key, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt phòng."));
     }
 
     private CustomerProfileDto mapToProfileDto(User u) {

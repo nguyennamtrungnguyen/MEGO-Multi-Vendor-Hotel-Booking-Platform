@@ -4,6 +4,7 @@ import com.mego.backend.admin.internal.dto.AdminBookingDto;
 import com.mego.backend.booking.internal.domain.BookingStatus;
 import com.mego.backend.booking.internal.entity.Booking;
 import com.mego.backend.booking.internal.repository.BookingRepository;
+import com.mego.backend.shared.exception.BadRequestException;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +23,7 @@ public class AdminBookingService {
     private final BookingRepository bookingRepository;
     private final AdminAuditLogService auditLogService;
     private final com.mego.backend.shared.outbox.OutboxEventService outboxEventService;
+    private final com.mego.backend.booking.BookingInventoryService bookingInventoryService;
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy");
 
     @Transactional(readOnly = true)
@@ -34,10 +36,18 @@ public class AdminBookingService {
         Booking b = bookingRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
 
+        BookingStatus target;
         try {
-            b.setStatus(BookingStatus.valueOf(status.toUpperCase()));
-        } catch (Exception e) {
-            b.setStatus(BookingStatus.CONFIRMED);
+            target = BookingStatus.valueOf(status == null ? "" : status.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Trạng thái booking không hợp lệ: " + status);
+        }
+        b.setStatus(target);
+        // Đồng bộ tồn kho: xác nhận → trừ phòng đang giữ; hủy → hoàn phòng
+        if (target == BookingStatus.CONFIRMED) {
+            bookingInventoryService.markSold(b);
+        } else if (target == BookingStatus.CANCELLED) {
+            bookingInventoryService.release(b);
         }
         bookingRepository.save(b);
 
@@ -85,6 +95,7 @@ public class AdminBookingService {
         b.setStatus(BookingStatus.CANCELLED);
         b.setCancellationStatus("APPROVED");
         b.setCancellationReason(reason);
+        bookingInventoryService.release(b);
         bookingRepository.save(b);
         Long parsedHotelId = null;
         if (b.getHotelId() != null && b.getHotelId().matches("\\d+")) {

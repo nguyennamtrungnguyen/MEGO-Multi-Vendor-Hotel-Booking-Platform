@@ -178,5 +178,16 @@ public class Booking extends BaseEntity {
 
     @Column(name = "cancellation_note", length = 1000)
     private String cancellationNote;
+
+    /**
+     * Trạng thái tồn kho của đơn: {@code HELD} (đang giữ chờ thanh toán), {@code SOLD} (đã trừ phòng),
+     * {@code RELEASED} (đã hoàn). {@code null} = đơn cũ tạo trước khi có giữ phòng → không đụng tồn kho.
+     */
+    @Column(name = "inventory_state", length = 20)
+    private String inventoryState;
+
+    /** Số điểm MeGo Club đã dùng cho đơn (để hoàn khi hủy). */
+    @Column(name = "points_used")
+    private Integer pointsUsed;
 }
 
