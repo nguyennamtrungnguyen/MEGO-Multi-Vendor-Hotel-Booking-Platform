@@ -99,4 +99,15 @@ export const getApiErrorMessage = (
 export const getApiErrorStatus = (error: unknown): number | undefined =>
   axios.isAxiosError(error) ? error.response?.status : undefined;
 
+/**
+ * Dùng trong các nhánh catch có dữ liệu mẫu dự phòng: backend đã trả lỗi nghiệp vụ (4xx)
+ * thì ném lỗi lên để màn hình hiển thị; chỉ lỗi mạng / 5xx mới được rơi xuống dữ liệu mẫu.
+ */
+export const rethrowClientError = (error: unknown): void => {
+  const status = getApiErrorStatus(error);
+  if (status !== undefined && status >= 400 && status < 500) {
+    throw new Error(getApiErrorMessage(error));
+  }
+};
+
 export default apiClient;
