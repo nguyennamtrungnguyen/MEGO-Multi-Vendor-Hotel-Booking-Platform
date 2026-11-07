@@ -40,8 +40,20 @@ public class FileStorageService {
     }
 
     public UploadResponseDto store(MultipartFile file) {
+        return store(file, ALLOWED_EXTENSIONS, 0);
+    }
+
+    /**
+     * Lưu file với danh sách đuôi cho phép và giới hạn dung lượng riêng (maxBytes ≤ 0 = không giới hạn thêm).
+     * Dùng cho ticket hỗ trợ (cho phép .log/.txt/.json) và giấy tờ đăng ký đối tác (≤ 15MB).
+     */
+    public UploadResponseDto store(MultipartFile file, Set<String> allowedExtensions, long maxBytes) {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("Tập tin tải lên không được rỗng.");
+        }
+        if (maxBytes > 0 && file.getSize() > maxBytes) {
+            throw new BadRequestException("\"" + file.getOriginalFilename() + "\" vượt quá "
+                    + (maxBytes / (1024 * 1024)) + " MB.");
         }
 
         String originalFilename = StringUtils.cleanPath(Objects.requireNonNull(file.getOriginalFilename()));
@@ -51,8 +63,11 @@ public class FileStorageService {
             extension = originalFilename.substring(dotIndex + 1).toLowerCase();
         }
 
-        if (!ALLOWED_EXTENSIONS.contains(extension)) {
-            throw new BadRequestException("Định dạng tập tin không được hỗ trợ. Chỉ chấp nhận ảnh (JPG, PNG, WEBP, GIF, SVG) hoặc PDF.");
+        if (!allowedExtensions.contains(extension)) {
+            throw new BadRequestException(allowedExtensions == ALLOWED_EXTENSIONS
+                    ? "Định dạng tập tin không được hỗ trợ. Chỉ chấp nhận ảnh (JPG, PNG, WEBP, GIF, SVG) hoặc PDF."
+                    : "Định dạng tập tin \"" + originalFilename + "\" không được hỗ trợ. Chỉ chấp nhận: "
+                        + String.join(", ", new java.util.TreeSet<>(allowedExtensions)) + ".");
         }
 
         String safeFileName = UUID.randomUUID().toString() + (extension.isEmpty() ? "" : "." + extension);

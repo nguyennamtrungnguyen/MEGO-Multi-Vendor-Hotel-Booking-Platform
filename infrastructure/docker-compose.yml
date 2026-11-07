@@ -155,6 +155,9 @@ services:
       - SPRING_MAIL_PASSWORD=${MAIL_PASSWORD:-}
       - MAIL_USERNAME=${MAIL_USERNAME:-}
       - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      # Mailpit không cần đăng nhập SMTP; dùng Gmail thì đặt cả hai = true trong .env
+      - MAIL_SMTP_AUTH=${MAIL_SMTP_AUTH:-false}
+      - MAIL_SMTP_STARTTLS=${MAIL_SMTP_STARTTLS:-false}
     volumes:
       - uploads_data:/app/uploads
     expose:

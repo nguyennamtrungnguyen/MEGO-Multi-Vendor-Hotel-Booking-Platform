@@ -7,6 +7,10 @@ import com.mego.backend.partner.internal.entity.PartnerApplication;
 import com.mego.backend.partner.internal.entity.PartnerProfile;
 import com.mego.backend.partner.internal.repository.PartnerApplicationRepository;
 import com.mego.backend.partner.internal.repository.PartnerProfileRepository;
+import com.mego.backend.auth.internal.domain.UserStatus;
+import com.mego.backend.auth.internal.repository.UserRepository;
+import com.mego.backend.partner.internal.service.PartnerOnboardingService;
+import com.mego.backend.shared.exception.BadRequestException;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +28,13 @@ public class AdminPartnerService {
     private final PartnerApplicationRepository applicationRepository;
     private final PartnerProfileRepository partnerProfileRepository;
     private final AdminAuditLogService auditLogService;
+    private final UserRepository userRepository;
+
+    private static final java.util.Map<String, String> DOCUMENT_TITLES = java.util.Map.of(
+            "ID_FRONT", "CCCD / Hộ chiếu người đại diện (mặt trước)",
+            "ID_BACK", "CCCD / Hộ chiếu người đại diện (mặt sau)",
+            "BUSINESS_LICENSE", "Giấy chứng nhận đăng ký doanh nghiệp",
+            "FIRE_SAFETY", "Giấy chứng nhận đủ điều kiện PCCC");
 
     @Transactional(readOnly = true)
     public List<AdminPartnerDto> getVerificationPartners() {
@@ -32,20 +43,19 @@ public class AdminPartnerService {
 
     @Transactional
     public AdminPartnerDto verifyPartner(String idStr, PartnerVerificationActionRequest req, String adminEmail) {
-        Long id = 1L;
+        Long id;
         try {
-            id = Long.parseLong(idStr.replace("p-", "").replace("PT-", ""));
-        } catch (Exception ignored) {}
+            id = Long.parseLong(idStr.trim().replace("p-", "").replace("PT-", ""));
+        } catch (Exception e) {
+            // Trước đây lỗi đọc id thì mặc định duyệt hồ sơ #1
+            throw new BadRequestException("Mã hồ sơ không hợp lệ: " + idStr);
+        }
         return processVerification(id, req);
     }
 
     @Transactional(readOnly = true)
     public List<AdminPartnerDto> listPartners(String search, String status) {
         List<PartnerApplication> all = applicationRepository.findAll();
-        if (all.isEmpty()) {
-            initSampleApplications();
-            all = applicationRepository.findAll();
-        }
 
         return all.stream()
                 .filter(app -> {
@@ -78,7 +88,10 @@ public class AdminPartnerService {
         PartnerApplication app = applicationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PartnerApplication", "id", id));
 
-        String action = req.getAction() != null ? req.getAction().toLowerCase() : "approve";
+        if (req.getAction() == null || req.getAction().isBlank()) {
+            throw new BadRequestException("Thiếu thao tác duyệt (approve / reject / request_docs).");
+        }
+        String action = req.getAction().trim().toLowerCase();
         if ("approve".equals(action)) {
             app.setStatus(PartnerApprovalStatus.APPROVED);
             app.setRejectReason(null);
@@ -86,7 +99,16 @@ public class AdminPartnerService {
             if (app.getUserId() != null) {
                 partnerProfileRepository.findByUserId(app.getUserId()).ifPresent(p -> {
                     p.setApprovalStatus(PartnerApprovalStatus.APPROVED);
+                    p.setRejectReason(null);
                     partnerProfileRepository.save(p);
+                });
+                // Admin đã thẩm định: kích hoạt tài khoản nếu đối tác chưa xác minh OTP
+                userRepository.findById(app.getUserId()).ifPresent(u -> {
+                    if (u.getStatus() == UserStatus.PENDING_VERIFICATION || !u.isEmailVerified()) {
+                        u.setStatus(UserStatus.ACTIVE);
+                        u.setEmailVerified(true);
+                        userRepository.save(u);
+                    }
                 });
             }
             auditLogService.record("Super Admin", "Phê duyệt hồ sơ đối tác", "Partner", app.getCode() + " (" + app.getPropertyName() + ")", "Xác thực thành công tài liệu pháp lý & Giấy phép PCCC", "192.168.1.100", "success");
@@ -105,6 +127,8 @@ public class AdminPartnerService {
             app.setStatus(PartnerApprovalStatus.PENDING);
             app.setRejectReason("Yêu cầu bổ sung tài liệu: " + req.getNote());
             auditLogService.record("Super Admin", "Yêu cầu bổ sung tài liệu", "Partner", app.getCode(), req.getNote(), "192.168.1.100", "warning");
+        } else {
+            throw new BadRequestException("Thao tác duyệt không hợp lệ: " + req.getAction());
         }
 
         applicationRepository.save(app);
@@ -133,15 +157,18 @@ public class AdminPartnerService {
             sColor = "bg-rose-50 text-rose-700 border-rose-200";
         }
 
-        List<AdminPartnerDto.ImageItem> images = List.of(
-                AdminPartnerDto.ImageItem.builder().title("Toàn cảnh mặt tiền").url("https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=600").build(),
-                AdminPartnerDto.ImageItem.builder().title("Sảnh đón tiếp").url("https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600").build()
-        );
-
-        List<AdminPartnerDto.DocumentItem> docs = List.of(
-                AdminPartnerDto.DocumentItem.builder().title("Giấy phép kinh doanh lưu trú").filename("GPKD_LuuTru_2026.pdf").size("3.4 MB").build(),
-                AdminPartnerDto.DocumentItem.builder().title("Chứng nhận đủ điều kiện PCCC").filename("ChungNhan_PCCC_BCA.pdf").size("5.1 MB").build()
-        );
+        // Hồ sơ đăng ký chưa có ảnh cơ sở; giấy tờ là file thật đối tác đã nộp
+        List<AdminPartnerDto.ImageItem> images = List.of();
+        List<AdminPartnerDto.DocumentItem> docs = PartnerOnboardingService.readDocuments(app.getDocumentsJson()).stream()
+                .map(d -> AdminPartnerDto.DocumentItem.builder()
+                        .title(DOCUMENT_TITLES.getOrDefault(d.getCategory(), d.getCategory()))
+                        .filename(d.getFileName())
+                        .size(String.format("%.1f MB", d.getSize() / (1024.0 * 1024.0)))
+                        .url(d.getUrl())
+                        .build())
+                .toList();
+        PartnerProfile profile = app.getUserId() != null
+                ? partnerProfileRepository.findByUserId(app.getUserId()).orElse(null) : null;
 
         return AdminPartnerDto.builder()
                 .id(app.getId().toString())
@@ -153,17 +180,18 @@ public class AdminPartnerService {
                 .taxCode("031" + (1000000 + app.getId()))
                 .idCardNumber("07908900" + (1000 + app.getId()))
                 .idCardDate("12/05/2021 (C06)")
-                .phone("0918 " + (200 + app.getId()) + " 567")
+                .phone(profile != null && profile.getContactPhone() != null ? profile.getContactPhone() : "")
                 .email(app.getEmail())
-                .address("Việt Nam")
+                .address(profile != null && profile.getAddress() != null ? profile.getAddress() : "")
                 .roomCount(app.getTotalRooms() > 0 ? app.getTotalRooms() : 45)
                 .priceRange("1.5tr - 6.5tr VND/đêm")
                 .channelManager("SiteMinder API (Webhook Live)")
-                .bankAccount("0071000989" + app.getId())
-                .bankName("Vietcombank")
-                .bankAccountOwner(app.getRepresentativeName().toUpperCase())
-                .legalScore(98.5)
-                .legalCount("Đã 4/4 tài liệu pháp lý")
+                .bankAccount(profile != null && profile.getBankAccountNumber() != null ? profile.getBankAccountNumber() : "")
+                .bankName(profile != null && profile.getBankName() != null ? profile.getBankName() : "")
+                .bankAccountOwner(profile != null && profile.getBankAccountHolder() != null ? profile.getBankAccountHolder()
+                        : (app.getRepresentativeName() != null ? app.getRepresentativeName().toUpperCase() : ""))
+                .legalScore(docs.size() * 100.0 / PartnerOnboardingService.REQUIRED_DOCUMENTS.size())
+                .legalCount("Đã nộp " + docs.size() + "/" + PartnerOnboardingService.REQUIRED_DOCUMENTS.size() + " tài liệu pháp lý")
                 .submittedAt(app.getSubmittedAt() != null ? app.getSubmittedAt().toString().substring(0, 10) : "Hôm nay")
                 .status(s)
                 .statusLabel(sLabel)
@@ -173,27 +201,5 @@ public class AdminPartnerService {
                 .images(images)
                 .documents(docs)
                 .build();
-    }
-
-    private void initSampleApplications() {
-        PartnerApplication a1 = PartnerApplication.builder()
-                .code("#PRQ-2026-0891")
-                .representativeName("Lê Thanh Hùng")
-                .email("contact@grandoceanphuquoc.vn")
-                .propertyName("Grand Ocean Luxury Resort & Villas")
-                .hotelCategory("Resort nghỉ dưỡng 5 sao")
-                .totalRooms(120)
-                .status(PartnerApprovalStatus.PENDING)
-                .build();
-        PartnerApplication a2 = PartnerApplication.builder()
-                .code("#PRQ-2026-0742")
-                .representativeName("Trần Minh Khoa")
-                .email("partner@sunrise-danang.vn")
-                .propertyName("Grand Sunrise Boutique Hotel Da Nang")
-                .hotelCategory("Khách sạn 4 sao ven biển")
-                .totalRooms(85)
-                .status(PartnerApprovalStatus.APPROVED)
-                .build();
-        applicationRepository.saveAll(List.of(a1, a2));
     }
 }

@@ -4,6 +4,7 @@ import com.mego.backend.auth.internal.entity.User;
 import com.mego.backend.auth.internal.repository.UserRepository;
 import com.mego.backend.hotel.internal.entity.Hotel;
 import com.mego.backend.hotel.internal.repository.HotelRepository;
+import com.mego.backend.partner.internal.domain.PartnerApprovalStatus;
 import com.mego.backend.partner.internal.entity.PartnerProfile;
 import com.mego.backend.partner.internal.entity.PartnerStaff;
 import com.mego.backend.partner.internal.repository.PartnerProfileRepository;
@@ -57,24 +58,38 @@ public class PartnerAuthHelper {
         return partnerStaffRepository.findByUserId(user.getId());
     }
 
+    /** Hồ sơ đối tác đã được MeGo duyệt của người đăng nhập (chủ hoặc nhân viên); chưa duyệt → 403. */
     public PartnerProfile getCurrentPartnerProfile() {
         User user = getCurrentUser();
-        return partnerProfileRepository.findByUserId(user.getId())
+        PartnerProfile profile = partnerProfileRepository.findByUserId(user.getId())
                 .or(() -> currentStaff(user).map(PartnerStaff::getPartnerProfile))
                 .orElseThrow(() -> new AccessDeniedException("Tài khoản chưa gắn với hồ sơ đối tác nào."));
+        return requireApproved(profile);
     }
 
     public List<Hotel> getPartnerHotels() {
         User user = getCurrentUser();
         Optional<PartnerProfile> owner = partnerProfileRepository.findByUserId(user.getId());
         if (owner.isPresent()) {
-            return hotelRepository.findByPartnerProfileId(owner.get().getId());
+            return hotelRepository.findByPartnerProfileId(requireApproved(owner.get()).getId());
         }
         PartnerStaff staff = currentStaff(user)
                 .orElseThrow(() -> new AccessDeniedException("Tài khoản chưa gắn với hồ sơ đối tác nào."));
+        requireApproved(staff.getPartnerProfile());
         List<Hotel> hotels = hotelRepository.findByPartnerProfileId(staff.getPartnerProfile().getId());
         if (staff.getHotelId() == null) return hotels;
         return hotels.stream().filter(h -> h.getId().equals(staff.getHotelId())).toList();
+    }
+
+    /**
+     * Đối tác mới đăng ký (đã xác minh email) đăng nhập được nhưng chỉ xem trạng thái hồ sơ
+     * ({@code /applications/me}); các API quản lý chỉ mở khi hồ sơ đã được duyệt.
+     */
+    private static PartnerProfile requireApproved(PartnerProfile profile) {
+        if (profile == null || profile.getApprovalStatus() != PartnerApprovalStatus.APPROVED) {
+            throw new AccessDeniedException("Hồ sơ đối tác chưa được MeGo duyệt. Vui lòng theo dõi trạng thái hồ sơ.");
+        }
+        return profile;
     }
 
     public boolean ownsHotel(Long hotelId) {
