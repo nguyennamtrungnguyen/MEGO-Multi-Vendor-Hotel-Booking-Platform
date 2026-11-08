@@ -158,6 +158,10 @@ services:
       # Mailpit không cần đăng nhập SMTP; dùng Gmail thì đặt cả hai = true trong .env
       - MAIL_SMTP_AUTH=${MAIL_SMTP_AUTH:-false}
       - MAIL_SMTP_STARTTLS=${MAIL_SMTP_STARTTLS:-false}
+      # Múi giờ nghiệp vụ (Việt Nam): "hôm nay", hạn giữ phòng... giống khi chạy backend trên máy dev.
+      # DB vẫn lưu UTC (hibernate.jdbc.time_zone=UTC) nên đổi múi giờ JVM không làm lệch dữ liệu cũ.
+      - TZ=${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
+      - JAVA_TOOL_OPTIONS=-Duser.timezone=${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
     volumes:
       - uploads_data:/app/uploads
     expose:

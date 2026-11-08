@@ -674,10 +674,8 @@ public class CustomerService {
 
     @Transactional(readOnly = true)
     public List<PublicReviewDto> getReviewsByHotel(Long hotelId) {
+        // Chỉ đánh giá đang hiển thị (không còn trả cả đánh giá đã bị admin ẩn khi khách sạn chưa có đánh giá VISIBLE)
         List<Review> list = reviewRepository.findByHotelIdAndStatusOrderByCreatedAtDesc(hotelId, ReviewStatus.VISIBLE);
-        if (list.isEmpty()) {
-            list = reviewRepository.findByHotelIdOrderByCreatedAtDesc(hotelId);
-        }
         return list.stream().map(this::mapToPublicReviewDto).collect(Collectors.toList());
     }
 
@@ -1000,7 +998,8 @@ public class CustomerService {
                 .paymentMethod(b.getPaymentMethod())
                 .paymentStatus(b.getPaymentStatus())
                 .cancellationPolicy(b.getCancellationPolicy())
-                .holdUntil(b.getHoldUntil() != null ? b.getHoldUntil().toString() : null)
+                // Kèm offset múi giờ (vd +07:00) để trình duyệt ở múi giờ khác vẫn tính đúng thời gian giữ phòng
+                .holdUntil(b.getHoldUntil() != null ? b.getHoldUntil().atZone(java.time.ZoneId.systemDefault()).toOffsetDateTime().toString() : null)
                 .reviewed(b.isReviewed())
                 .contactName(b.getContactName())
                 .contactEmail(b.getContactEmail())
