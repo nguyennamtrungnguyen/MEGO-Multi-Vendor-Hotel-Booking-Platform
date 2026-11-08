@@ -30,6 +30,8 @@ public class AdminPartnerService {
     private final AdminAuditLogService auditLogService;
     private final UserRepository userRepository;
 
+    private static final String NOT_PROVIDED = "Chưa cung cấp";
+
     private static final java.util.Map<String, String> DOCUMENT_TITLES = java.util.Map.of(
             "ID_FRONT", "CCCD / Hộ chiếu người đại diện (mặt trước)",
             "ID_BACK", "CCCD / Hộ chiếu người đại diện (mặt sau)",
@@ -155,6 +157,11 @@ public class AdminPartnerService {
         } else if ("rejected".equals(s)) {
             sLabel = "Từ chối hồ sơ";
             sColor = "bg-rose-50 text-rose-700 border-rose-200";
+        } else if (app.getRejectReason() != null && !app.getRejectReason().isBlank()) {
+            // PENDING kèm lý do = admin đã yêu cầu bổ sung giấy tờ
+            s = "need_docs";
+            sLabel = "Cần bổ sung hồ sơ";
+            sColor = "bg-amber-50 text-amber-700 border-amber-200";
         }
 
         // Hồ sơ đăng ký chưa có ảnh cơ sở; giấy tờ là file thật đối tác đã nộp
@@ -174,18 +181,19 @@ public class AdminPartnerService {
                 .id(app.getId().toString())
                 .code(app.getCode() != null ? app.getCode() : "#PRQ-" + app.getId())
                 .hotelName(app.getPropertyName())
-                .category(app.getHotelCategory() != null ? app.getHotelCategory() : "Khách sạn cao cấp")
+                .category(app.getHotelCategory() != null ? app.getHotelCategory() : "—")
                 .repName(app.getRepresentativeName())
-                .companyName(app.getPropertyName() + " Co., Ltd")
-                .taxCode("031" + (1000000 + app.getId()))
-                .idCardNumber("07908900" + (1000 + app.getId()))
-                .idCardDate("12/05/2021 (C06)")
+                // Form đăng ký chưa thu MST / số CCCD: hiển thị trung thực thay vì số giả, admin xem ở giấy tờ đính kèm
+                .companyName(profile != null && profile.getBusinessName() != null ? profile.getBusinessName() : app.getPropertyName())
+                .taxCode(profile != null && profile.getTaxCode() != null && !profile.getTaxCode().isBlank() ? profile.getTaxCode() : NOT_PROVIDED)
+                .idCardNumber("Xem ảnh CCCD đính kèm")
+                .idCardDate("")
                 .phone(profile != null && profile.getContactPhone() != null ? profile.getContactPhone() : "")
                 .email(app.getEmail())
                 .address(profile != null && profile.getAddress() != null ? profile.getAddress() : "")
-                .roomCount(app.getTotalRooms() > 0 ? app.getTotalRooms() : 45)
-                .priceRange("1.5tr - 6.5tr VND/đêm")
-                .channelManager("SiteMinder API (Webhook Live)")
+                .roomCount(app.getTotalRooms())
+                .priceRange(NOT_PROVIDED)
+                .channelManager(NOT_PROVIDED)
                 .bankAccount(profile != null && profile.getBankAccountNumber() != null ? profile.getBankAccountNumber() : "")
                 .bankName(profile != null && profile.getBankName() != null ? profile.getBankName() : "")
                 .bankAccountOwner(profile != null && profile.getBankAccountHolder() != null ? profile.getBankAccountHolder()
@@ -196,7 +204,8 @@ public class AdminPartnerService {
                 .status(s)
                 .statusLabel(sLabel)
                 .statusBadgeColor(sColor)
-                .priorityNote("Hồ sơ doanh nghiệp đầy đủ giấy tờ hợp lệ")
+                .priorityNote(docs.size() >= PartnerOnboardingService.REQUIRED_DOCUMENTS.size()
+                        ? "Đã nộp đủ giấy tờ bắt buộc" : "Thiếu giấy tờ bắt buộc")
                 .warningText(app.getRejectReason())
                 .images(images)
                 .documents(docs)
