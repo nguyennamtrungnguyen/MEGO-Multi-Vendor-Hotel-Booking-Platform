@@ -1,6 +1,8 @@
 package com.mego.backend.hotel.internal.controller;
 
 import com.mego.backend.hotel.internal.dto.HotelSummaryDto;
+import com.mego.backend.hotel.internal.entity.Hotel;
+import com.mego.backend.hotel.internal.repository.HotelRepository;
 import com.mego.backend.hotel.internal.service.HotelGuestService;
 import com.mego.backend.review.ReviewRepository;
 import com.mego.backend.review.internal.domain.ReviewStatus;
@@ -24,6 +26,7 @@ public class HotelGuestController {
 
     private final HotelGuestService hotelGuestService;
     private final ReviewRepository reviewRepository;
+    private final HotelRepository hotelRepository;
 
     @GetMapping
     public ResponseEntity<PageResultDto<HotelSummaryDto>> searchHotels(
@@ -131,26 +134,17 @@ public class HotelGuestController {
 
     @GetMapping("/{hotelId}/reviews")
     public ResponseEntity<List<Map<String, Object>>> getHotelReviews(@PathVariable String hotelId) {
-        Long numericId = null;
-        try {
-            numericId = Long.parseLong(hotelId);
-        } catch (NumberFormatException e) {
-            String digits = hotelId.replaceAll("\\D+", "");
-            if (!digits.isEmpty()) {
-                try {
-                    numericId = Long.parseLong(digits);
-                } catch (NumberFormatException ignored) {}
-            }
-        }
-
+        // Trang khách gọi theo slug: tra slug trước (trước đây lấy chữ số trong slug làm id → slug không có số luôn rỗng,
+        // "hotel-5-sao" ra nhầm khách sạn 5); id số thì dùng trực tiếp
+        String key = hotelId == null ? "" : hotelId.trim();
+        Long numericId = hotelRepository.findBySlug(key).map(Hotel::getId)
+                .orElseGet(() -> key.matches("\\d{1,18}") ? Long.parseLong(key) : null);
         if (numericId == null) {
             return ResponseEntity.ok(List.of());
         }
 
+        // Chỉ đánh giá đang hiển thị. Trước đây khách sạn chưa có đánh giá VISIBLE thì trả về TẤT CẢ (kể cả đã bị admin ẩn).
         List<Review> list = reviewRepository.findByHotelIdAndStatusOrderByCreatedAtDesc(numericId, ReviewStatus.VISIBLE);
-        if (list.isEmpty()) {
-            list = reviewRepository.findByHotelIdOrderByCreatedAtDesc(numericId);
-        }
 
         List<Map<String, Object>> dtos = list.stream().map(r -> {
             String stayDate = r.getStayFrom() != null

@@ -12,6 +12,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     List<Booking> findByUserIdOrderByCreatedAtDesc(Long userId);
 
+    long countByUserIdAndStatus(Long userId, com.mego.backend.booking.internal.domain.BookingStatus status);
+
     Optional<Booking> findByBookingCode(String bookingCode);
 
     Optional<Booking> findByIdAndUserId(Long id, Long userId);
