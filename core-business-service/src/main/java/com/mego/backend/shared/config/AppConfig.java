@@ -66,7 +66,8 @@ public class AppConfig {
 
                 // ── Public: Auth flow (đăng ký, đăng nhập, OTP) ──────────────
                 .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/api/upload/**").permitAll()
+                // Upload file: phải đăng nhập (hồ sơ đăng ký đối tác gửi file kèm multipart, không qua đây)
+                .requestMatchers("/api/upload/**").authenticated()
 
                 // ── Trợ lý AI Chatbox: Đặt phòng phải đăng nhập, Hỏi đáp mở public ─
                 .requestMatchers("/api/chat/book").authenticated()
@@ -79,8 +80,9 @@ public class AppConfig {
                 .requestMatchers(HttpMethod.GET, "/api/amenities/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/room-types/**").permitAll()
 
-                // ── Customer APIs: hỗ trợ cả xác thực lẫn demo ──────────────
-                .requestMatchers("/api/customer/**").permitAll()
+                // ── Customer APIs: bắt buộc đăng nhập (trừ cấu hình giá dùng ở trang đặt phòng) ─
+                .requestMatchers(HttpMethod.GET, "/api/customer/pricing-config").permitAll()
+                .requestMatchers("/api/customer/**").authenticated()
 
                 // ── Partner APIs ────────────────────────────────────────────────
                 // Đăng ký đối tác: chưa có tài khoản nên phải public
@@ -91,8 +93,8 @@ public class AppConfig {
                 // Còn lại: chủ cơ sở hoặc nhân viên; quyền sở hữu dữ liệu kiểm ở service (PartnerAuthHelper)
                 .requestMatchers("/api/partner/**").hasAnyRole("PARTNER", "PARTNER_STAFF")
 
-                // ── Admin APIs: hỗ trợ xác thực và quản trị hệ thống ───────────
-                .requestMatchers("/api/admin/**").permitAll()
+                // ── Admin APIs: chỉ quản trị viên ───────────────────────────────
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                 // ── Mọi /api/** khác → phải có JWT ───────────────────────────
                 .requestMatchers("/api/**").authenticated()

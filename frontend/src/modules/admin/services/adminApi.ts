@@ -1,4 +1,4 @@
-import apiClient from "../../../services/apiClient";
+import apiClient, { rethrowClientError } from "../../../services/apiClient";
 import {
   OVERVIEW_METRICS,
   MONTHLY_GMV_TREND,
@@ -35,6 +35,7 @@ export const adminApi = {
       });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getDashboardOverview fallback to mock data:", err);
       const scale =
         range === "today" ? 0.038 : range === "7days" ? 0.245 : range === "custom" ? 0.52 : 1.0;
@@ -131,6 +132,7 @@ export const adminApi = {
       const res = await apiClient.get("/admin/users", { params: { role, status, search } });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getUsers fallback to mock data:", err);
       return INITIAL_USERS;
     }
@@ -142,6 +144,7 @@ export const adminApi = {
       const res = await apiClient.post(`/admin/users/${numericId}/suspend`, req);
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] suspendUser fallback:", err);
       return null;
     }
@@ -153,6 +156,7 @@ export const adminApi = {
       const res = await apiClient.post(`/admin/users/${numericId}/unsuspend`);
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] unsuspendUser fallback:", err);
       return null;
     }
@@ -164,6 +168,7 @@ export const adminApi = {
       const res = await apiClient.get("/admin/hotels", { params: { status, city, search } });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getHotels fallback to mock data:", err);
       return MOCK_HOTELS_LIST;
     }
@@ -175,6 +180,7 @@ export const adminApi = {
       const res = await apiClient.put(`/admin/hotels/${numericId}/status`, { status, note });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] updateHotelStatus fallback:", err);
       return null;
     }
@@ -186,6 +192,7 @@ export const adminApi = {
       const res = await apiClient.get("/admin/partners");
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getPartners fallback to mock data:", err);
       return INITIAL_VERIFICATION_ITEMS;
     }
@@ -196,6 +203,7 @@ export const adminApi = {
       const res = await apiClient.post(`/admin/partners/${id}/verify`, { action, reason, note });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] verifyPartner fallback:", err);
       return null;
     }
@@ -207,6 +215,7 @@ export const adminApi = {
       const res = await apiClient.get("/admin/bookings", { params: { status, search } });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getBookings fallback to mock data:", err);
       return MOCK_BOOKING_ORDERS;
     }
@@ -218,6 +227,7 @@ export const adminApi = {
       const res = await apiClient.post(`/admin/bookings/${numericId}/status`, { status, note });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] updateBookingStatus fallback:", err);
       return null;
     }
@@ -229,6 +239,7 @@ export const adminApi = {
       const res = await apiClient.get("/admin/finance/settlements", { params: { period, location, search } });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getSettlements fallback to mock data:", err);
       return SETTLEMENT_PARTNERS;
     }
@@ -239,6 +250,7 @@ export const adminApi = {
       const res = await apiClient.post(`/admin/finance/settlements/${id}/approve`, { amount, note });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] approvePayout fallback:", err);
       return null;
     }
@@ -250,6 +262,7 @@ export const adminApi = {
       const res = await apiClient.get("/admin/promotions");
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getPromotions fallback to mock data:", err);
       return MOCK_PROMOTIONS;
     }
@@ -260,6 +273,7 @@ export const adminApi = {
       const res = await apiClient.post("/admin/promotions", data);
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] createPromotion fallback:", err);
       return null;
     }
@@ -270,6 +284,7 @@ export const adminApi = {
       const res = await apiClient.post(`/admin/promotions/${id}/toggle-status`);
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] togglePromotionStatus fallback:", err);
       return null;
     }
@@ -280,6 +295,7 @@ export const adminApi = {
       await apiClient.delete(`/admin/promotions/${id}`);
       return true;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] deletePromotion fallback:", err);
       return false;
     }
@@ -291,6 +307,7 @@ export const adminApi = {
       const res = await apiClient.get("/admin/reviews/flagged");
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getFlaggedReviews fallback to mock data:", err);
       return MOCK_REVIEWS;
     }
@@ -301,6 +318,7 @@ export const adminApi = {
       const res = await apiClient.post(`/admin/reviews/${id}/moderate`, { action, note });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] moderateReview fallback:", err);
       return null;
     }
@@ -312,6 +330,7 @@ export const adminApi = {
       const res = await apiClient.get("/admin/roles");
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getRoles fallback to mock data:", err);
       return INITIAL_ROLES;
     }
@@ -322,6 +341,7 @@ export const adminApi = {
       const res = await apiClient.get(`/admin/roles/${roleId}/permissions`);
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getRolePermissions fallback to mock data:", err);
       return INITIAL_PERMISSION_MODULES;
     }
@@ -332,6 +352,7 @@ export const adminApi = {
       const res = await apiClient.put(`/admin/roles/${roleId}/permissions`, { modules });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] updateRolePermissions fallback:", err);
       return null;
     }
@@ -343,6 +364,7 @@ export const adminApi = {
       const res = await apiClient.get("/admin/audit-logs", { params: { module, search } });
       return res.data;
     } catch (err) {
+      rethrowClientError(err);
       console.warn("[Admin API] getAuditLogs fallback to mock data:", err);
       return MOCK_AUDIT_LOGS;
     }

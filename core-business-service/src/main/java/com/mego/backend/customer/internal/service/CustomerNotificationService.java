@@ -5,8 +5,10 @@ import com.mego.backend.auth.internal.repository.UserRepository;
 import com.mego.backend.customer.internal.dto.CustomerNotificationDto;
 import com.mego.backend.customer.internal.entity.CustomerNotification;
 import com.mego.backend.customer.internal.repository.CustomerNotificationRepository;
+import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -23,49 +25,24 @@ public class CustomerNotificationService {
     private final CustomerNotificationRepository notificationRepository;
     private final UserRepository userRepository;
 
+    /** Người dùng đang đăng nhập; không có xác thực → 401 (không còn lấy user đầu tiên). */
     private User getCurrentUser() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getPrincipal())) {
-            return userRepository.findAll().stream().findFirst()
-                    .orElseThrow(() -> new IllegalStateException("Không có người dùng trong hệ thống."));
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            throw new AuthenticationCredentialsNotFoundException("Vui lòng đăng nhập để tiếp tục.");
         }
         if (auth.getDetails() instanceof Long userId) {
             var byId = userRepository.findById(userId);
             if (byId.isPresent()) return byId.get();
         }
-        String email = auth.getName();
-        return userRepository.findByEmail(email)
-                .orElseGet(() -> userRepository.findAll().stream().findFirst()
-                        .orElseThrow(() -> new IllegalStateException("Không tìm thấy thông tin tài khoản.")));
+        return userRepository.findByEmail(auth.getName())
+                .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Tài khoản không tồn tại."));
     }
 
     @Transactional(readOnly = true)
     public List<CustomerNotificationDto> getNotifications() {
         User user = getCurrentUser();
         List<CustomerNotification> list = notificationRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
-
-        if (list.isEmpty()) {
-            return List.of(
-                    CustomerNotificationDto.builder()
-                            .id("notif-1")
-                            .title("Chào mừng bạn đến với MeGo! 🎉")
-                            .content("Đăng ký thành viên để nhận voucher giảm 15% cho lần đặt phòng đầu tiên.")
-                            .time("5 phút trước")
-                            .isRead(false)
-                            .type("promo")
-                            .toUrl("/offers")
-                            .build(),
-                    CustomerNotificationDto.builder()
-                            .id("notif-2")
-                            .title("Ưu đãi mùa hè rực rỡ")
-                            .content("Giảm tới 30% cho các khu nghỉ dưỡng ven biển Nha Trang & Đà Nẵng.")
-                            .time("1 ngày trước")
-                            .isRead(true)
-                            .type("promo")
-                            .toUrl("/hotels")
-                            .build()
-            );
-        }
 
         return list.stream().map(n -> CustomerNotificationDto.builder()
                 .id(String.valueOf(n.getId()))
@@ -81,10 +58,12 @@ public class CustomerNotificationService {
 
     @Transactional
     public void markAsRead(Long id) {
-        notificationRepository.findById(id).ifPresent(n -> {
-            n.setRead(true);
-            notificationRepository.save(n);
-        });
+        User user = getCurrentUser();
+        CustomerNotification n = notificationRepository.findById(id)
+                .filter(x -> user.getId().equals(x.getUserId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy thông báo."));
+        n.setRead(true);
+        notificationRepository.save(n);
     }
 
     @Transactional

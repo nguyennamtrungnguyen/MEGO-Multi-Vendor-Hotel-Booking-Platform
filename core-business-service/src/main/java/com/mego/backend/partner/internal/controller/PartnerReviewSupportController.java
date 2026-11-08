@@ -7,8 +7,11 @@ import com.mego.backend.partner.internal.service.PartnerReviewService;
 import com.mego.backend.partner.internal.service.PartnerSupportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -63,15 +66,33 @@ public class PartnerReviewSupportController {
         return ResponseEntity.ok(supportService.listTickets());
     }
 
-    @PostMapping("/support/tickets")
-    public ResponseEntity<SupportTicketDto> createTicket(@RequestBody TicketRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(supportService.createTicket(req));
+    /** Frontend gửi multipart: part "data" = TicketRequest (JSON), part "files" = tệp đính kèm. */
+    @PostMapping(value = "/support/tickets", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<SupportTicketDto> createTicket(
+            @RequestPart("data") TicketRequest req,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(supportService.createTicket(req, files));
     }
 
-    @PostMapping("/support/tickets/{id}/messages")
-    public ResponseEntity<SupportTicketDto> addMessage(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        String content = body.get("content");
-        return ResponseEntity.ok(supportService.addMessage(id, content, List.of()));
+    /** Biến thể JSON (không đính kèm) cho Postman / client cũ. */
+    @PostMapping(value = "/support/tickets", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<SupportTicketDto> createTicketJson(@RequestBody TicketRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(supportService.createTicket(req, List.of()));
+    }
+
+    @PostMapping(value = "/support/tickets/{id}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<SupportTicketDto> addMessage(
+            @PathVariable Long id,
+            @RequestPart("data") TicketReplyRequest req,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files
+    ) {
+        return ResponseEntity.ok(supportService.addMessage(id, req.getContent(), files));
+    }
+
+    @PostMapping(value = "/support/tickets/{id}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<SupportTicketDto> addMessageJson(@PathVariable Long id, @RequestBody TicketReplyRequest req) {
+        return ResponseEntity.ok(supportService.addMessage(id, req.getContent(), List.of()));
     }
 
     @PostMapping("/support/tickets/{id}/close")
@@ -106,22 +127,22 @@ public class PartnerReviewSupportController {
 
     // ── Onboarding / Application ───────────────────────────────────────────
 
-    @PostMapping(value = "/applications", consumes = {"multipart/form-data", "application/json"})
+    /**
+     * Đăng ký đối tác (public). Multipart:
+     * part "application" = OnboardingRequest (JSON), part "documents[&lt;CATEGORY&gt;]" = file giấy tờ.
+     */
+    @PostMapping(value = "/applications", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<PartnerApplicationDto> submitApplication(
-            @RequestParam(value = "application", required = false) String applicationJson,
-            @RequestBody(required = false) Map<String, Object> body
+            @RequestPart("application") OnboardingRequest application,
+            MultipartHttpServletRequest request
     ) {
-        Map<String, Object> form = body;
-        if (form == null && applicationJson != null) {
-            try {
-                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-                form = mapper.readValue(applicationJson, Map.class);
-            } catch (Exception e) {
-                form = Map.of();
+        Map<String, MultipartFile> documents = new java.util.HashMap<>();
+        request.getFileMap().forEach((name, file) -> {
+            if (name.startsWith("documents[") && name.endsWith("]")) {
+                documents.put(name.substring("documents[".length(), name.length() - 1).trim().toUpperCase(), file);
             }
-        }
-        if (form == null) form = Map.of();
-        return ResponseEntity.status(HttpStatus.CREATED).body(onboardingService.submitApplication(form));
+        });
+        return ResponseEntity.status(HttpStatus.CREATED).body(onboardingService.submitApplication(application, documents));
     }
 
     @GetMapping("/applications/me")

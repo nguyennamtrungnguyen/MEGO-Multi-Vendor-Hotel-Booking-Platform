@@ -2,165 +2,179 @@ package com.mego.backend.admin.internal.service;
 
 import com.mego.backend.admin.internal.dto.AdminReviewDto;
 import com.mego.backend.admin.internal.dto.ReviewModerationActionRequest;
+import com.mego.backend.booking.internal.domain.BookingStatus;
+import com.mego.backend.booking.internal.entity.Booking;
+import com.mego.backend.booking.internal.repository.BookingRepository;
+import com.mego.backend.hotel.internal.entity.Hotel;
+import com.mego.backend.hotel.internal.repository.HotelRepository;
+import com.mego.backend.review.ReviewRepository;
 import com.mego.backend.review.internal.domain.ReviewStatus;
 import com.mego.backend.review.internal.entity.Review;
-import com.mego.backend.review.ReviewRepository;
+import com.mego.backend.shared.exception.BadRequestException;
+import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
+/**
+ * Kiểm duyệt đánh giá bị đối tác báo cáo vi phạm.
+ *
+ * <p>Đọc / ghi trực tiếp bảng {@code review_reviews}: đối tác báo cáo → {@code status = REPORTED}, {@code reported_at}
+ * được ghi; admin ẩn → {@code HIDDEN}, bác bỏ → {@code VISIBLE}. Trước đây danh sách nằm trong bộ nhớ (2 mẫu cố định)
+ * nên báo cáo thật của đối tác không bao giờ tới admin và mất khi khởi động lại.</p>
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class AdminReviewService {
 
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    /** Khớp REPORT_REASONS ở frontend đối tác (components/reviews/ReviewCard.tsx). */
+    private static final Map<String, String> REASON_LABELS = Map.of(
+            "NOT_A_GUEST", "Người viết không phải khách lưu trú",
+            "OFFENSIVE", "Ngôn từ xúc phạm, thù ghét",
+            "SPAM", "Quảng cáo / spam",
+            "WRONG_HOTEL", "Đánh giá nhầm khách sạn",
+            "OTHER", "Thông tin sai sự thật / lý do khác");
+
     private final ReviewRepository reviewRepository;
+    private final BookingRepository bookingRepository;
+    private final HotelRepository hotelRepository;
     private final AdminAuditLogService auditLogService;
 
-    // Bộ nhớ cache cho các review đang trong quy trình xử lý vi phạm
-    private final ConcurrentHashMap<String, AdminReviewDto> flaggedReviewsCache = new ConcurrentHashMap<>();
-
-    private void initDefaultReviewsIfEmpty() {
-        if (!flaggedReviewsCache.isEmpty()) return;
-
-        AdminReviewDto r1 = AdminReviewDto.builder()
-                .id("rev-01")
-                .code("#REV-2026-10492")
-                .bookingCode("#BK-89420")
-                .hotelName("Grand Sunrise Boutique Hotel Da Nang")
-                .hotelAddress("Sơn Trà, Đà Nẵng")
-                .customerName("Hoàng Nguyễn")
-                .customerEmail("hoang.nguyen92@gmail.com")
-                .customerBookingsCount(2)
-                .hotelComplaintRate("0.12%")
-                .stayDates("14/10 - 21/10/2026")
-                .roomType("Deluxe Ocean View (King Bed)")
-                .stayPrice("3.420.000 đ")
-                .rating(1.0)
-                .subRatings(new AdminReviewDto.SubRatings(2.0, 1.0, 1.0, 1.0))
-                .comment("lừa đảo , đồ ăn sáng như cho người ăn . Ai đi du lịch Đà Nẵng hãy sang khách sạn XYZ đối diện tốt hơn gấp vạn lần , nhân viên lịch thiệp và không bao giờ chặt chém khách như bọn này!")
-                .violationsDetected(List.of(
-                        "1. Sử dụng từ ngữ miệt thị xúc phạm (\"như cho người ăn\", \"chặt chém\").",
-                        "2. Quảng cáo định hướng khách sang cơ sở đối thủ trực tiếp (\"khách sạn XYZ đối diện\")."
-                ))
-                .customerPhotos(List.of(
-                        "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=300&auto=format&fit=crop&q=60",
-                        "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=300&auto=format&fit=crop&q=60"
-                ))
-                .hotelResponseManager("Mai Phương (Quản lý Điều hành)")
-                .hotelExplanation("Khách quy định trả phòng lúc 12:00 nhưng yêu cầu lưu trú tại phòng Deluxe tới 16:00 hoàn toàn miễn phí. Khách sạn đã linh hoạt hỗ trợ giảm 50% tiền phụ thu nhưng khách không đồng ý, đe dọa viết đánh giá xấu bôi nhọ trên mạng xã hội. Đối tác có camera ghi lại hình ảnh nhân viên giải thích ôn hòa.")
-                .hotelEvidence(List.of(
-                        new AdminReviewDto.HotelEvidence("CCTV_SanhLetan_14h30.mp4", "48.2 MB", "Bằng chứng camera sảnh"),
-                        new AdminReviewDto.HotelEvidence("Bien_ban_bao_cao_su_viec.pdf", "2.1 MB", "Có chữ ký đối chất")
-                ))
-                .aiAnalysisConfidence(94.8)
-                .aiRecommendation("Đánh giá có dấu hiệu trả đũa (Retaliatory Reviews) do tranh chấp phụ thu check-out theo đúng quy định niêm yết. Vi phạm trực tiếp điều 8.3 Quy chế Sàn MeGo. Đề xuất: ẨN ĐÁNH GIÁ & BẢO VỆ CHỈ SỐ KHÁCH SẠN.")
-                .status("pending")
-                .urgencyBadge("Khẩn cấp")
-                .timeAgo("12 phút trước")
-                .build();
-
-        AdminReviewDto r2 = AdminReviewDto.builder()
-                .id("rev-02")
-                .code("#REV-2026-10448")
-                .bookingCode("#BK-77129")
-                .hotelName("Sapa Misty Valley Homestay")
-                .hotelAddress("Sa Pa, Lào Cai")
-                .customerName("Trần Minh")
-                .customerEmail("minhtran.vn@outlook.com")
-                .customerBookingsCount(5)
-                .hotelComplaintRate("0.25%")
-                .stayDates("10/10 - 12/10/2026")
-                .roomType("Mộc Châu Bungalow")
-                .stayPrice("1.250.000 đ")
-                .rating(2.0)
-                .subRatings(new AdminReviewDto.SubRatings(4.0, 2.0, 1.0, 2.0))
-                .comment("Quảng cáo dịch vụ tour bên ngoài, lôi kéo khách giao dịch riêng qua Zalo cá nhân không thông qua sàn MeGo...")
-                .violationsDetected(List.of(
-                        "1. Chứa thông tin số điện thoại / lôi kéo giao dịch ngoài nền tảng."
-                ))
-                .customerPhotos(Collections.emptyList())
-                .hotelResponseManager("Hoàng Thị Mai (Chủ cơ sở)")
-                .hotelExplanation("Nhân viên lễ tân giới thiệu dịch vụ xe ôm bản địa giúp khách, không cố ý lách sàn.")
-                .hotelEvidence(List.of(
-                        new AdminReviewDto.HotelEvidence("Tinnhan_Zalo_Tour.png", "1.4 MB", "Ảnh chụp tin nhắn")
-                ))
-                .aiAnalysisConfidence(89.2)
-                .aiRecommendation("Yêu cầu chỉnh sửa lược bỏ thông tin liên hệ riêng.")
-                .status("pending")
-                .urgencyBadge("Cần xử lý")
-                .timeAgo("1 giờ trước")
-                .build();
-
-        flaggedReviewsCache.put(r1.getId(), r1);
-        flaggedReviewsCache.put(r2.getId(), r2);
-    }
-
+    @Transactional(readOnly = true)
     public List<AdminReviewDto> getAllFlaggedReviews() {
-        initDefaultReviewsIfEmpty();
-        return new ArrayList<>(flaggedReviewsCache.values());
+        List<AdminReviewDto> result = new ArrayList<>();
+        for (Review r : reviewRepository.findByReportedAtIsNotNullOrderByReportedAtDesc()) {
+            result.add(toDto(r));
+        }
+        return result;
     }
 
+    /**
+     * @param id id đánh giá (chấp nhận dạng "rev-12" hoặc "12")
+     */
     @Transactional
     public AdminReviewDto moderateReview(String id, ReviewModerationActionRequest request, String adminEmail) {
-        initDefaultReviewsIfEmpty();
-        AdminReviewDto item = flaggedReviewsCache.get(id);
-        if (item == null) {
-            throw new IllegalArgumentException("Không tìm thấy đánh giá khiếu nại ID: " + id);
+        Long reviewId = parseId(id);
+        Review r = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đánh giá: " + id));
+        if (r.getReportedAt() == null) {
+            throw new BadRequestException("Đánh giá này không bị báo cáo vi phạm.");
+        }
+        if (request == null || request.getAction() == null || request.getAction().isBlank()) {
+            throw new BadRequestException("Thiếu thao tác kiểm duyệt (hide / dismiss / user_warned).");
         }
 
-        String action = request.getAction() != null ? request.getAction().toLowerCase() : "dismiss";
-        String newStatus;
+        String action = request.getAction().trim().toLowerCase();
         String actionTitle;
-
         switch (action) {
-            case "hide":
-                newStatus = "hidden";
+            case "hide" -> {
+                r.setStatus(ReviewStatus.HIDDEN);
                 actionTitle = "Ẩn đánh giá vi phạm";
-                break;
-            case "user_warned":
-                newStatus = "user_warned";
-                actionTitle = "Cảnh cáo người dùng vi phạm";
-                break;
-            case "approve":
-            case "dismiss":
-            default:
-                newStatus = "dismissed";
-                actionTitle = "Bác bỏ khiếu nại đánh giá";
-                break;
-        }
-
-        item.setStatus(newStatus);
-        flaggedReviewsCache.put(id, item);
-
-        // Nếu có review trong database với ID tương ứng thì update status
-        try {
-            Long revDbId = Long.parseLong(id.replace("rev-", ""));
-            Optional<Review> dbReview = reviewRepository.findById(revDbId);
-            if (dbReview.isPresent()) {
-                Review r = dbReview.get();
-                if ("hidden".equals(newStatus) || "user_warned".equals(newStatus)) {
-                    r.setStatus(ReviewStatus.HIDDEN);
-                } else {
-                    r.setStatus(ReviewStatus.VISIBLE);
-                }
-                reviewRepository.save(r);
             }
-        } catch (Exception ignored) {}
+            case "user_warned", "warn_user" -> {
+                r.setStatus(ReviewStatus.HIDDEN);
+                actionTitle = "Cảnh cáo người dùng vi phạm";
+            }
+            case "dismiss", "approve" -> {
+                r.setStatus(ReviewStatus.VISIBLE);
+                actionTitle = "Bác bỏ khiếu nại đánh giá";
+            }
+            default -> throw new BadRequestException("Thao tác kiểm duyệt không hợp lệ: " + request.getAction());
+        }
+        reviewRepository.save(r);
 
+        AdminReviewDto dto = toDto(r);
+        if ("user_warned".equals(action) || "warn_user".equals(action)) dto.setStatus("user_warned");
         auditLogService.logAction(
-                adminEmail != null ? adminEmail : "admin@mego.vn",
+                adminEmail != null ? adminEmail : "admin",
                 actionTitle,
                 "REVIEW",
-                item.getCode(),
-                "Kiểm duyệt đánh giá " + item.getCode() + ": chuyển trạng thái thành " + newStatus + ". Ghi chú: " + request.getNote()
+                dto.getCode(),
+                "Kiểm duyệt đánh giá " + dto.getCode() + ": " + dto.getStatus()
+                        + (request.getNote() != null && !request.getNote().isBlank() ? ". Ghi chú: " + request.getNote() : "")
         );
+        return dto;
+    }
 
-        return item;
+    // ── Nội bộ ───────────────────────────────────────────────────────────────
+
+    private static Long parseId(String id) {
+        try {
+            return Long.parseLong(id.trim().replace("rev-", ""));
+        } catch (Exception e) {
+            throw new BadRequestException("Mã đánh giá không hợp lệ: " + id);
+        }
+    }
+
+    private AdminReviewDto toDto(Review r) {
+        Hotel hotel = r.getHotelId() != null ? hotelRepository.findById(r.getHotelId()).orElse(null) : null;
+        Booking booking = r.getBookingId() != null ? bookingRepository.findById(r.getBookingId()).orElse(null) : null;
+
+        String status = switch (r.getStatus()) {
+            case REPORTED -> "pending";
+            case HIDDEN -> "hidden";
+            case VISIBLE -> "dismissed";
+        };
+        long hoursSinceReport = r.getReportedAt() != null ? Duration.between(r.getReportedAt(), LocalDateTime.now()).toHours() : 0;
+
+        String reason = r.getReportReason() != null ? REASON_LABELS.getOrDefault(r.getReportReason().toUpperCase(), r.getReportReason()) : "Không rõ";
+        List<String> violations = new ArrayList<>();
+        violations.add("Lý do đối tác báo cáo: " + reason);
+        if (r.getReportNote() != null && !r.getReportNote().isBlank()) violations.add("Ghi chú: " + r.getReportNote());
+
+        return AdminReviewDto.builder()
+                .id(String.valueOf(r.getId()))
+                .code("#REV-" + r.getId())
+                .bookingCode(r.getBookingCode() != null ? r.getBookingCode() : "—")
+                .hotelName(hotel != null ? hotel.getName() : "—")
+                .hotelAddress(hotel != null && hotel.getAddress() != null ? hotel.getAddress() : "")
+                .customerName(r.getGuestName() != null ? r.getGuestName() : "Khách hàng")
+                .customerEmail(booking != null && booking.getContactEmail() != null ? booking.getContactEmail() : "")
+                .customerBookingsCount(booking != null && booking.getUserId() != null
+                        ? (int) bookingRepository.countByUserIdAndStatus(booking.getUserId(), BookingStatus.COMPLETED) : 0)
+                .hotelComplaintRate("—")
+                .stayDates(r.getStayFrom() != null && r.getStayTo() != null
+                        ? r.getStayFrom().format(DAY) + " - " + r.getStayTo().format(DAY) : "—")
+                .roomType(r.getRoomTypeName() != null ? r.getRoomTypeName() : "—")
+                .stayPrice(booking != null && booking.getTotal() != null ? formatVnd(booking.getTotal()) : "—")
+                .rating(r.getRating())
+                .subRatings(new AdminReviewDto.SubRatings(r.getLocation(), r.getCleanliness(), r.getService(), r.getValue()))
+                .comment(r.getContent())
+                .violationsDetected(violations)
+                .customerPhotos(r.getPhotoUrls() != null ? new ArrayList<>(r.getPhotoUrls()) : List.of())
+                .hotelResponseManager("Đối tác " + (hotel != null ? hotel.getName() : ""))
+                .hotelExplanation(r.getReportNote() != null ? r.getReportNote() : "")
+                .hotelEvidence(List.of())
+                // Chưa có hệ thống AI chấm điểm: để 0 và ghi rõ, không hiển thị số giả
+                .aiAnalysisConfidence(0)
+                .aiRecommendation("Chưa có phân tích tự động – admin xem nội dung và quyết định.")
+                .status(status)
+                .urgencyBadge("pending".equals(status) ? (hoursSinceReport >= 48 ? "Quá hạn" : "Cần xử lý") : "Đã xử lý")
+                .timeAgo(timeAgo(r.getReportedAt()))
+                .build();
+    }
+
+    private static String formatVnd(BigDecimal v) {
+        return String.format("%,d đ", v.longValue()).replace(',', '.');
+    }
+
+    private static String timeAgo(LocalDateTime t) {
+        if (t == null) return "";
+        long minutes = Duration.between(t, LocalDateTime.now()).toMinutes();
+        if (minutes < 1) return "Vừa xong";
+        if (minutes < 60) return minutes + " phút trước";
+        if (minutes < 60 * 24) return (minutes / 60) + " giờ trước";
+        return (minutes / (60 * 24)) + " ngày trước";
     }
 }
-

@@ -67,5 +67,7 @@ public class AdminPartnerDto {
         private String title;
         private String filename;
         private String size;
+        /** Link tải giấy tờ thật (/uploads/...) */
+        private String url;
     }
 }

@@ -11,5 +11,8 @@ import java.util.List;
 public interface ReviewRepository extends JpaRepository<Review, Long> {
     List<Review> findByHotelIdOrderByCreatedAtDesc(Long hotelId);
     List<Review> findByHotelIdAndStatusOrderByCreatedAtDesc(Long hotelId, ReviewStatus status);
+
+    /** Đánh giá đã bị đối tác báo cáo (đang chờ hoặc đã được admin xử lý), mới nhất trước. */
+    List<Review> findByReportedAtIsNotNullOrderByReportedAtDesc();
 }
 

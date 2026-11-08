@@ -1,4 +1,4 @@
-import apiClient from "../../../services/apiClient";
+import apiClient, { rethrowClientError } from "../../../services/apiClient";
 import { MOCK_HOTELS } from "../../../data/hotels";
 import type { BookingSelection, CustomerBooking, CustomerData, CustomerProfile, RoomSelection, SavedPaymentMethod, WishlistHotel } from "../types/customer.types";
 import { importCustomerData, readCustomerData, updateCustomerData, exportCustomerData, resetCustomerData as resetStore } from "./customerStore";
@@ -118,6 +118,7 @@ export const customerApiMethods = {
         return res.data;
       }
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback getData to local store:", e);
     }
     return read((data) => data);
@@ -133,6 +134,7 @@ export const customerApiMethods = {
         return res.data;
       }
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback getProfile to local store:", e);
     }
     return read((data) => data.customer);
@@ -148,6 +150,7 @@ export const customerApiMethods = {
         return res.data;
       }
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback updateProfile to local store:", e);
     }
     await delay();
@@ -165,6 +168,7 @@ export const customerApiMethods = {
       });
       return;
     } catch (e: any) {
+      rethrowClientError(e);
       const msg = e.response?.data?.message || e.message;
       if (e.response?.status === 400 || (msg && !msg.includes("kết nối") && !msg.includes("Network"))) {
         throw new Error(msg || "Mật khẩu hiện tại chưa chính xác.");
@@ -185,6 +189,7 @@ export const customerApiMethods = {
         return res.data;
       }
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback getBookings to local store:", e);
     }
     return read((data) => data.bookings);
@@ -197,6 +202,7 @@ export const customerApiMethods = {
         return res.data;
       }
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback getBooking to local store:", e);
     }
     return read((data) => data.bookings.find((item) => item.id === id || item.bookingCode === id));
@@ -213,6 +219,7 @@ export const customerApiMethods = {
         return res.data;
       }
     } catch (e: any) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback createBooking to local store:", e);
     }
 
@@ -304,6 +311,7 @@ export const customerApiMethods = {
         return res.data;
       }
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback cancelBooking to local store:", e);
     }
     await delay();
@@ -330,6 +338,7 @@ export const customerApiMethods = {
         return res.data;
       }
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback confirmPayment to local store:", e);
     }
     await delay();
@@ -361,6 +370,7 @@ export const customerApiMethods = {
         return res.data;
       }
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback getPaymentMethods to local store:", e);
     }
     return read((data) => data.savedPaymentMethods);
@@ -370,6 +380,7 @@ export const customerApiMethods = {
     try {
       await apiClient.post("/customer/payment-methods", method);
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback addPaymentMethod to local store:", e);
     }
     await delay();
@@ -382,6 +393,7 @@ export const customerApiMethods = {
     try {
       await apiClient.put(`/customer/payment-methods/${encodeURIComponent(id)}/default`);
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback setDefaultPaymentMethod to local store:", e);
     }
     await delay();
@@ -394,6 +406,7 @@ export const customerApiMethods = {
     try {
       await apiClient.delete(`/customer/payment-methods/${encodeURIComponent(id)}`);
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback removePaymentMethod to local store:", e);
     }
     await delay();
@@ -414,6 +427,7 @@ export const customerApiMethods = {
         return res.data;
       }
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback getWishlist to local store:", e);
     }
     return read((data) => data.wishlist);
@@ -423,6 +437,7 @@ export const customerApiMethods = {
     try {
       await apiClient.post("/customer/wishlist", hotel);
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback addWishlist to local store:", e);
     }
     await delay();
@@ -437,6 +452,7 @@ export const customerApiMethods = {
     try {
       await apiClient.delete(`/customer/wishlist/${encodeURIComponent(id)}`);
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback removeWishlist to local store:", e);
     }
     await delay();
@@ -451,6 +467,7 @@ export const customerApiMethods = {
     try {
       await apiClient.post("/customer/wishlist", hotel);
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback restoreWishlist to local store:", e);
     }
     await delay();
@@ -463,6 +480,7 @@ export const customerApiMethods = {
     try {
       await apiClient.post("/customer/loyalty/redeem", { voucherId: id });
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback redeemVoucher to local store:", e);
     }
     await delay();
@@ -494,6 +512,7 @@ export const customerApiMethods = {
       });
       return res.data;
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] submitReview error:", e);
       throw e;
     }
@@ -504,6 +523,7 @@ export const customerApiMethods = {
       const res = await apiClient.get<any[]>("/customer/notifications");
       if (res.data) return res.data;
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] Fallback getNotifications:", e);
     }
     return [];
@@ -513,6 +533,7 @@ export const customerApiMethods = {
     try {
       await apiClient.put("/customer/notifications/read-all");
     } catch (e) {
+      rethrowClientError(e);
       console.warn("[customerApi] markAllNotificationsRead error:", e);
     }
   },

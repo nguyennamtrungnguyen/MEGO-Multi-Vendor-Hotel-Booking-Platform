@@ -1,20 +1,29 @@
 package com.mego.backend.partner.internal.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mego.backend.partner.internal.dto.*;
 import com.mego.backend.partner.internal.entity.PartnerProfile;
 import com.mego.backend.partner.internal.entity.SupportTicket;
 import com.mego.backend.partner.internal.entity.TicketMessage;
 import com.mego.backend.partner.internal.repository.SupportTicketRepository;
 import com.mego.backend.partner.internal.repository.TicketMessageRepository;
+import com.mego.backend.shared.dto.UploadResponseDto;
+import com.mego.backend.shared.exception.BadRequestException;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
+import com.mego.backend.shared.service.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -22,9 +31,20 @@ import java.util.stream.Collectors;
 @Slf4j
 public class PartnerSupportService {
 
+    /** Thời hạn tiếp nhận theo mức ưu tiên (khớp PRIORITY_SLA_MINUTES ở frontend). */
+    private static final Map<String, Integer> SLA_MINUTES = Map.of(
+            "URGENT", 15, "HIGH", 60, "MEDIUM", 4 * 60, "LOW", 24 * 60);
+    private static final int MAX_ATTACHMENTS = 5;
+    private static final long MAX_ATTACHMENT_BYTES = 25L * 1024 * 1024;
+    private static final Set<String> ATTACHMENT_EXTENSIONS = Set.of("png", "jpg", "jpeg", "pdf", "json", "log", "txt");
+    private static final int REOPEN_DAYS = 7;
+    private static final int MAX_BOOKING_CODES = 10;
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     private final SupportTicketRepository ticketRepository;
     private final TicketMessageRepository messageRepository;
     private final PartnerAuthHelper authHelper;
+    private final FileStorageService fileStorageService;
 
     public SupportContactDto getContact() {
         return SupportContactDto.builder()
@@ -47,66 +67,80 @@ public class PartnerSupportService {
     }
 
     @Transactional
-    public SupportTicketDto createTicket(TicketRequest req) {
+    public SupportTicketDto createTicket(TicketRequest req, List<MultipartFile> files) {
         if (req.getHotelId() != null) authHelper.assertOwnsHotel(req.getHotelId());
         PartnerProfile profile = authHelper.getCurrentPartnerProfile();
-        String code = "TK-" + System.currentTimeMillis() % 1000000;
+
+        String subject = trim(req.getSubject());
+        String description = trim(req.getDescription());
+        if (subject.length() < 10 || subject.length() > 150) throw new BadRequestException("Tiêu đề từ 10 đến 150 ký tự.");
+        if (description.length() < 20 || description.length() > 3000) throw new BadRequestException("Nội dung từ 20 đến 3.000 ký tự.");
+        if (req.getCategory() == null || req.getCategory().isBlank()) throw new BadRequestException("Vui lòng chọn chủ đề yêu cầu.");
+        String priority = req.getPriority() == null ? "" : req.getPriority().trim().toUpperCase();
+        if (!SLA_MINUTES.containsKey(priority)) throw new BadRequestException("Mức ưu tiên không hợp lệ.");
+        List<String> bookingCodes = normalizeBookingCodes(req.getRelatedBookingCodes());
+
+        List<TicketAttachmentDto> attachments = storeAttachments(files);
 
         SupportTicket t = SupportTicket.builder()
-                .code(code)
+                .code("TK-TMP-" + UUID.randomUUID())
                 .partnerProfileId(profile.getId())
                 .hotelId(req.getHotelId())
-                .category(req.getCategory())
-                .priority(req.getPriority())
-                .subject(req.getSubject())
+                .category(req.getCategory().trim())
+                .priority(priority)
+                .subject(subject)
                 .status("OPEN")
-                .slaDueAt(LocalDateTime.now().plusHours(4))
-                .relatedBookingCodes(req.getRelatedBookingCodes() != null ? new ArrayList<>(req.getRelatedBookingCodes()) : List.of())
+                .slaDueAt(LocalDateTime.now().plusMinutes(SLA_MINUTES.get(priority)))
+                .relatedBookingCodes(new ArrayList<>(bookingCodes))
                 .build();
-
         SupportTicket saved = ticketRepository.save(t);
+        // Mã ticket theo id → không trùng (trước đây millis % 1e6 có thể trùng)
+        saved.setCode("TK-%d-%06d".formatted(LocalDateTime.now().getYear(), saved.getId()));
+        ticketRepository.save(saved);
 
-        if (req.getDescription() != null && !req.getDescription().isEmpty()) {
-            TicketMessage msg = TicketMessage.builder()
-                    .ticketId(saved.getId())
-                    .author("PARTNER")
-                    .authorName("Đối tác")
-                    .content(req.getDescription())
-                    .build();
-            messageRepository.save(msg);
-        }
+        messageRepository.save(TicketMessage.builder()
+                .ticketId(saved.getId())
+                .author("PARTNER")
+                .authorName("Đối tác")
+                .content(description)
+                .attachmentsJson(toJson(attachments))
+                .build());
 
         return toDto(saved);
     }
 
     @Transactional
-    public SupportTicketDto addMessage(Long ticketId, String content, List<TicketAttachmentDto> attachments) {
-        SupportTicket t = ticketRepository.findById(ticketId)
-                .orElseThrow(() -> new ResourceNotFoundException("SupportTicket", "id", ticketId));
-        authHelper.assertSameProfile(t.getPartnerProfileId());
+    public SupportTicketDto addMessage(Long ticketId, String content, List<MultipartFile> files) {
+        SupportTicket t = ownedTicket(ticketId);
+        if ("CLOSED".equalsIgnoreCase(t.getStatus())) {
+            throw new BadRequestException("Yêu cầu đã đóng, hãy mở lại trước khi trao đổi tiếp.");
+        }
+        String text = trim(content);
+        if (text.length() < 2 || text.length() > 3000) throw new BadRequestException("Tin nhắn từ 2 đến 3.000 ký tự.");
+        List<TicketAttachmentDto> attachments = storeAttachments(files);
 
-        TicketMessage msg = TicketMessage.builder()
+        messageRepository.save(TicketMessage.builder()
                 .ticketId(t.getId())
                 .author("PARTNER")
                 .authorName("Đối tác")
-                .content(content)
-                .build();
-        messageRepository.save(msg);
+                .content(text)
+                .attachmentsJson(toJson(attachments))
+                .build());
 
+        // Đối tác phản hồi câu trả lời của MeGo → quay về MeGo xử lý tiếp
         if ("ANSWERED".equalsIgnoreCase(t.getStatus())) {
             t.setStatus("IN_PROGRESS");
-            ticketRepository.save(t);
         }
-
+        ticketRepository.save(t);
         return toDto(t);
     }
 
     @Transactional
     public SupportTicketDto closeTicket(Long ticketId) {
-        SupportTicket t = ticketRepository.findById(ticketId)
-                .orElseThrow(() -> new ResourceNotFoundException("SupportTicket", "id", ticketId));
-        authHelper.assertSameProfile(t.getPartnerProfileId());
-
+        SupportTicket t = ownedTicket(ticketId);
+        if ("CLOSED".equalsIgnoreCase(t.getStatus())) {
+            throw new BadRequestException("Yêu cầu đã được đóng trước đó.");
+        }
         t.setStatus("CLOSED");
         t.setClosedAt(LocalDateTime.now());
         ticketRepository.save(t);
@@ -115,14 +149,77 @@ public class PartnerSupportService {
 
     @Transactional
     public SupportTicketDto reopenTicket(Long ticketId) {
-        SupportTicket t = ticketRepository.findById(ticketId)
-                .orElseThrow(() -> new ResourceNotFoundException("SupportTicket", "id", ticketId));
-        authHelper.assertSameProfile(t.getPartnerProfileId());
-
+        SupportTicket t = ownedTicket(ticketId);
+        if (!"CLOSED".equalsIgnoreCase(t.getStatus())) {
+            throw new BadRequestException("Chỉ mở lại được yêu cầu đã đóng.");
+        }
+        if (t.getClosedAt() != null && t.getClosedAt().isBefore(LocalDateTime.now().minusDays(REOPEN_DAYS))) {
+            throw new BadRequestException("Chỉ mở lại được trong " + REOPEN_DAYS + " ngày sau khi đóng. Vui lòng tạo yêu cầu mới.");
+        }
         t.setStatus("IN_PROGRESS");
         t.setClosedAt(null);
         ticketRepository.save(t);
         return toDto(t);
+    }
+
+    // ── Nội bộ ───────────────────────────────────────────────────────────────
+
+    private SupportTicket ownedTicket(Long ticketId) {
+        SupportTicket t = ticketRepository.findById(ticketId)
+                .orElseThrow(() -> new ResourceNotFoundException("SupportTicket", "id", ticketId));
+        authHelper.assertSameProfile(t.getPartnerProfileId());
+        return t;
+    }
+
+    private List<TicketAttachmentDto> storeAttachments(List<MultipartFile> files) {
+        List<MultipartFile> nonEmpty = files == null ? List.of()
+                : files.stream().filter(f -> f != null && !f.isEmpty()).toList();
+        if (nonEmpty.size() > MAX_ATTACHMENTS) throw new BadRequestException("Tối đa " + MAX_ATTACHMENTS + " tệp đính kèm.");
+        List<TicketAttachmentDto> result = new ArrayList<>();
+        for (MultipartFile f : nonEmpty) {
+            UploadResponseDto stored = fileStorageService.store(f, ATTACHMENT_EXTENSIONS, MAX_ATTACHMENT_BYTES);
+            result.add(TicketAttachmentDto.builder()
+                    .name(stored.getOriginalName())
+                    .size(stored.getSize())
+                    .mimeType(stored.getContentType())
+                    .url(stored.getUrl())
+                    .build());
+        }
+        return result;
+    }
+
+    private static String toJson(List<TicketAttachmentDto> attachments) {
+        if (attachments == null || attachments.isEmpty()) return null;
+        try {
+            return JSON.writeValueAsString(attachments);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Không ghi được danh sách tệp đính kèm", e);
+        }
+    }
+
+    private static List<TicketAttachmentDto> fromJson(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            return JSON.readValue(json, new TypeReference<List<TicketAttachmentDto>>() {});
+        } catch (Exception e) {
+            log.warn("[PartnerSupportService] attachments_json không đọc được: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
+    private static List<String> normalizeBookingCodes(List<String> codes) {
+        if (codes == null) return List.of();
+        List<String> result = codes.stream()
+                .filter(c -> c != null && !c.isBlank())
+                .map(c -> c.trim().toUpperCase().replaceFirst("^#", ""))
+                .distinct()
+                .toList();
+        if (result.size() > MAX_BOOKING_CODES) throw new BadRequestException("Tối đa " + MAX_BOOKING_CODES + " mã đơn liên quan.");
+        return result;
+    }
+
+    private static String trim(String v) {
+        return v == null ? "" : v.trim();
     }
 
     private SupportTicketDto toDto(SupportTicket t) {
@@ -133,7 +230,7 @@ public class PartnerSupportService {
                 .authorName(m.getAuthorName())
                 .content(m.getContent())
                 .createdAt(m.getCreatedAt() != null ? m.getCreatedAt().toString() : LocalDateTime.now().toString())
-                .attachments(List.of())
+                .attachments(fromJson(m.getAttachmentsJson()))
                 .build()
         ).collect(Collectors.toList());
 
@@ -164,4 +261,3 @@ public class PartnerSupportService {
                 .build();
     }
 }
-

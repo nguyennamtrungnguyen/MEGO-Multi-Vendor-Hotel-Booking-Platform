@@ -196,6 +196,14 @@ export const onboardingApi = {
     return local;
   },
 
+  /**
+   * Sau khi gửi hồ sơ lần đầu, backend tạo tài khoản PARTNER và gửi OTP xác minh email.
+   * Nộp lại hồ sơ (đang đăng nhập) thì không cần OTP.
+   */
+  needsEmailVerification(): boolean {
+    return !PARTNER_USE_MOCK && !store.getState().auth.user;
+  },
+
   /** Chép dữ liệu hồ sơ đã gửi vào bản nháp để mở lại form bổ sung. */
   prepareResubmission(application: PartnerApplication) {
     writeJson(DRAFT_KEY, application.formSnapshot);

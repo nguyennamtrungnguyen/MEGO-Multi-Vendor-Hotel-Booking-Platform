@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 
@@ -30,155 +30,28 @@ interface PartnerApplication {
   priorityNote?: string;
   warningText?: string;
   images: { title: string; url: string }[];
-  documents: { title: string; filename: string; size: string }[];
+  /** url: link tải giấy tờ thật đối tác đã nộp (/uploads/...) */
+  documents: { title: string; filename: string; size: string; url?: string }[];
 }
 
-const MOCK_APPLICATIONS: PartnerApplication[] = [
-  {
-    id: "app-01",
-    code: "#PRQ-2026-0891",
-    hotelName: "Grand Ocean Luxury Resort & Villas",
-    category: "Resort nghỉ dưỡng 5 sao",
-    repName: "Lê Thanh Hùng",
-    companyName: "Công ty TNHH Đầu tư & Du lịch Biển Xanh Phú Quốc",
-    taxCode: "0314892182",
-    idCardNumber: "079089001234",
-    idCardDate: "12/05/2021 (C06)",
-    phone: "0918 234 567",
-    email: "contact@grandoceanphuquoc.vn",
-    address: "Khu phức hợp Bãi Trường, Xã Dương Tơ, TP. Phú Quốc, Tỉnh Kiên Giang",
-    roomCount: 120,
-    priceRange: "2.2tr - 8.5tr VND/đêm",
-    channelManager: "SiteMinder API (Đã kết nối Webhook)",
-    bankAccount: "0071000989999",
-    bankName: "Vietcombank - CN Phú Quốc",
-    bankAccountOwner: "CTY TNHH DAU TU VA DU LICH BIEN XANH PHU QUOC",
-    legalScore: 98.5,
-    legalCount: "Đã 4/4 tài liệu pháp lý",
-    submittedAt: "09:30 hôm nay",
-    status: "pending",
-    statusLabel: "Chờ duyệt thẩm định",
-    statusBadgeColor: "bg-blue-50 text-blue-700 border-blue-200",
-    images: [
-      { title: "Sảnh đón Grand Foyer", url: "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=500&auto=format&fit=crop&q=60" },
-      { title: "Buồng ngủ Ocean Suite", url: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=500&auto=format&fit=crop&q=60" },
-      { title: "Hồ bơi vô cực", url: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=500&auto=format&fit=crop&q=60" },
-      { title: "Khuôn viên bãi biển", url: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=500&auto=format&fit=crop&q=60" },
-    ],
-    documents: [
-      { title: "1. Giấy phép Đăng ký Kinh doanh", filename: "GPKD_PhuQuoc_2021.pdf", size: "2.4 MB" },
-      { title: "2. Thẩm duyệt An toàn PCCC", filename: "PCCC_OON_2024.pdf", size: "3.8 MB" },
-      { title: "3. Vệ sinh ATTP & Dịch vụ Spa", filename: "VSATTP_2024.pdf", size: "1.9 MB" },
-      { title: "4. CCCD Gắn Chip 2 Mặt", filename: "CCCD_LeThanhHung.jpg", size: "1.1 MB" },
-    ],
-  },
-  {
-    id: "app-02",
-    code: "#PRQ-2026-0887",
-    hotelName: "Danang Riverside Boutique Hotel",
-    category: "Khách sạn 4 sao",
-    repName: "Bà Nguyễn Mai Chi",
-    companyName: "Công ty CP Dịch Vụ Du Lịch Sông Hàn",
-    taxCode: "0401827491",
-    idCardNumber: "048188009876",
-    idCardDate: "20/08/2022 (C06)",
-    phone: "0905 889 912",
-    email: "gm@danangriverside.com",
-    address: "45 Trần Hưng Đạo, Phường An Hải Tây, Quận Sơn Trà, Đà Nẵng",
-    roomCount: 45,
-    priceRange: "950k - 2.8tr VND/đêm",
-    channelManager: "Channex Sync API",
-    bankAccount: "19034827165012",
-    bankName: "Techcombank - CN Đà Nẵng",
-    bankAccountOwner: "CTY CP DICH VU DU LICH SONG HAN",
-    legalScore: 94.0,
-    legalCount: "Đã 3/4 tài liệu hợp lệ",
-    submittedAt: "16:15 hôm qua",
-    status: "verifying",
-    statusLabel: "Đang xác minh",
-    statusBadgeColor: "bg-teal-50 text-teal-700 border-teal-200",
-    images: [
-      { title: "Mặt tiền khách sạn", url: "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=500&auto=format&fit=crop&q=60" },
-      { title: "Phòng Deluxe View Cầu Rồng", url: "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=500&auto=format&fit=crop&q=60" },
-    ],
-    documents: [
-      { title: "1. Giấy phép Đăng ký Kinh doanh", filename: "GPKD_Danang_2020.pdf", size: "1.8 MB" },
-      { title: "2. Biên bản kiểm tra PCCC", filename: "PCCC_Danang_2023.pdf", size: "2.2 MB" },
-      { title: "3. CCCD Đại diện pháp luật", filename: "CCCD_NguyenMaiChi.jpg", size: "0.9 MB" },
-    ],
-  },
-  {
-    id: "app-03",
-    code: "#PRQ-2026-0882",
-    hotelName: "Sapa Misty Valley Homestay",
-    category: "Homestay & Villa",
-    repName: "Hộ KD Hoàng Thị Mai",
-    companyName: "Hộ Kinh Doanh Du Lịch Bản Mây Sapa",
-    taxCode: "8271649201",
-    idCardNumber: "010192003456",
-    idCardDate: "10/01/2023 (C06)",
-    phone: "0944 555 777",
-    email: "sapamistyvalley@gmail.com",
-    address: "Bản Cát Cát, Xã San Sả Hồ, Thị xã Sa Pa, Lào Cai",
-    roomCount: 18,
-    priceRange: "650k - 1.5tr VND/đêm",
-    channelManager: "Thủ công (Extranet)",
-    bankAccount: "1028374659",
-    bankName: "VietinBank - Sa Pa",
-    bankAccountOwner: "HOANG THI MAI",
-    legalScore: 68.0,
-    legalCount: "Thiếu thẩm duyệt PCCC mới",
-    submittedAt: "2 ngày trước",
-    status: "need_docs",
-    statusLabel: "Cần bổ sung",
-    statusBadgeColor: "bg-rose-50 text-rose-700 border-rose-200",
-    warningText: "Thiếu giấy chứng nhận đủ điều kiện an ninh trật tự và PCCC cấp mới năm 2024.",
-    images: [
-      { title: "Toàn cảnh thung lũng Mường Hoa", url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=500&auto=format&fit=crop&q=60" },
-    ],
-    documents: [
-      { title: "1. Giấy chứng nhận Đăng ký HKD", filename: "HKD_BảnMay_2022.pdf", size: "1.5 MB" },
-      { title: "2. CCCD Chủ cơ sở", filename: "CCCD_HoangThiMai.jpg", size: "1.0 MB" },
-    ],
-  },
-  {
-    id: "app-04",
-    code: "#PRQ-2026-0879",
-    hotelName: "Nha Trang Sunset Hotel & Suites",
-    category: "Khách sạn 3 sao",
-    repName: "Cty TNHH MTV Hoàng Gia",
-    companyName: "Công ty TNHH MTV Khách Sạn Biển Hoàng Gia",
-    taxCode: "4201982736",
-    idCardNumber: "056088001122",
-    idCardDate: "05/06/2022 (C06)",
-    phone: "0972 334 455",
-    email: "booking@nhatrangsunset.com",
-    address: "60 Trần Phú, Phường Lộc Thọ, TP. Nha Trang, Khánh Hòa",
-    roomCount: 60,
-    priceRange: "800k - 2.1tr VND/đêm",
-    channelManager: "Cloudbeds API",
-    bankAccount: "02345678901",
-    bankName: "MBBank - CN Nha Trang",
-    bankAccountOwner: "CTY TNHH MTV KHANH SAN BIEN HOANG GIA",
-    legalScore: 88.0,
-    legalCount: "Hồ sơ chờ phân công",
-    submittedAt: "2 ngày trước",
-    status: "pending",
-    statusLabel: "Xếp hàng chờ",
-    statusBadgeColor: "bg-slate-100 text-slate-700 border-slate-200",
-    images: [
-      { title: "Khách sạn hướng biển Trần Phú", url: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=500&auto=format&fit=crop&q=60" },
-    ],
-    documents: [
-      { title: "1. Giấy phép ĐKKD", filename: "GPKD_HoangGia_2021.pdf", size: "2.0 MB" },
-      { title: "2. Thẩm duyệt PCCC", filename: "PCCC_HoangGia_2023.pdf", size: "3.1 MB" },
-    ],
-  },
-];
-
 export const AdminPartnersPage: React.FC = () => {
-  const [applications, setApplications] = useState<PartnerApplication[]>(MOCK_APPLICATIONS);
-  const [selectedId, setSelectedId] = useState<string>("app-01");
+  // Hồ sơ đăng ký thật từ backend (trước đây chỉ hiện danh sách mẫu, bấm duyệt gửi id "app-01")
+  const [applications, setApplications] = useState<PartnerApplication[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [selectedId, setSelectedId] = useState<string>("");
+
+  useEffect(() => {
+    adminApi
+      .getPartners()
+      .then((res) => setApplications((res ?? []) as PartnerApplication[]))
+      .catch((err: unknown) => toast.error(err instanceof Error ? err.message : "Không tải được danh sách hồ sơ đối tác."))
+      .finally(() => setLoaded(true));
+  }, []);
+
+  const pendingCount = applications.filter((a) => a.status === "pending" || a.status === "verifying").length;
+  const approvedCount = applications.filter((a) => a.status === "approved").length;
+  const needDocsCount = applications.filter((a) => a.status === "need_docs" || a.status === "rejected").length;
   const [activeTab, setActiveTab] = useState<"all" | "priority">("all");
   const [search, setSearch] = useState("");
   const [regionFilter, setRegionFilter] = useState("all");
@@ -196,33 +69,40 @@ export const AdminPartnersPage: React.FC = () => {
     return matchesSearch && matchesTab && matchesRegion;
   });
 
+  /** Gửi quyết định lên backend; chỉ cập nhật màn hình theo dữ liệu backend trả về. */
+  const decide = async (id: string, action: "approve" | "reject" | "request_docs", reason?: string, note?: string) => {
+    if (submitting) return null;
+    setSubmitting(true);
+    try {
+      const updated = (await adminApi.verifyPartner(id, action, reason, note)) as PartnerApplication | null;
+      if (!updated) {
+        toast.error("Không kết nối được máy chủ, quyết định chưa được lưu.");
+        return null;
+      }
+      setApplications((prev) => prev.map((a) => (a.id === id ? { ...a, ...updated } : a)));
+      return updated;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Không lưu được quyết định duyệt hồ sơ.");
+      return null;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleApprove = async (id: string, name: string) => {
-    await adminApi.verifyPartner(id, "approve");
-    setApplications((prev) =>
-      prev.map((a) =>
-        a.id === id
-          ? { ...a, status: "approved", statusLabel: "Đã phê duyệt", statusBadgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200" }
-          : a
-      )
-    );
-    toast.success(`Hồ sơ đối tác "${name}" đã được phê duyệt và kích hoạt tài khoản Partner thành công!`);
+    if (await decide(id, "approve")) toast.success(`Đã phê duyệt hồ sơ "${name}". Đối tác đăng nhập là vào được trang quản lý.`);
   };
 
   const handleRequestDocs = async (name: string) => {
-    await adminApi.verifyPartner(selectedApp.id, "request_docs");
-    toast.info(`Đã phát lệnh yêu cầu bổ sung hồ sơ tới "${name}" qua Email & SMS.`);
+    const note = window.prompt(`Nội dung yêu cầu "${name}" bổ sung:`, "Vui lòng bổ sung giấy chứng nhận PCCC còn hiệu lực.");
+    if (!note || !note.trim()) return;
+    if (await decide(selectedApp.id, "request_docs", undefined, note.trim())) toast.info(`Đã gửi yêu cầu bổ sung tới "${name}".`);
   };
 
   const handleReject = async (id: string, name: string) => {
-    await adminApi.verifyPartner(id, "reject");
-    setApplications((prev) =>
-      prev.map((a) =>
-        a.id === id
-          ? { ...a, status: "rejected", statusLabel: "Đã từ chối", statusBadgeColor: "bg-rose-50 text-rose-700 border-rose-200" }
-          : a
-      )
-    );
-    toast.error(`Đã từ chối cấp phép đối tác cho "${name}".`);
+    const reason = window.prompt(`Lý do từ chối "${name}":`, "Hồ sơ không đáp ứng tiêu chuẩn pháp lý.");
+    if (!reason || !reason.trim()) return;
+    if (await decide(id, "reject", reason.trim())) toast.error(`Đã từ chối hồ sơ "${name}".`);
   };
 
   return (
@@ -276,7 +156,7 @@ export const AdminPartnersPage: React.FC = () => {
             <span className="p-1.5 rounded-lg bg-blue-50 text-blue-600">📋</span>
           </div>
           <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-black text-slate-900">18</span>
+            <span className="text-2xl font-black text-slate-900">{pendingCount}</span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
               +3 mới hôm nay
             </span>
@@ -293,7 +173,7 @@ export const AdminPartnersPage: React.FC = () => {
             <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">✓</span>
           </div>
           <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-black text-emerald-600">34</span>
+            <span className="text-2xl font-black text-emerald-600">{approvedCount}</span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
               +18.15% so tuần trước
             </span>
@@ -310,7 +190,7 @@ export const AdminPartnersPage: React.FC = () => {
             <span className="p-1.5 rounded-lg bg-amber-50 text-amber-600">⚠️</span>
           </div>
           <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-black text-amber-600">06</span>
+            <span className="text-2xl font-black text-amber-600">{needDocsCount}</span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
               Cảnh báo tồn đọng
             </span>
@@ -391,6 +271,11 @@ export const AdminPartnersPage: React.FC = () => {
       </div>
 
       {/* 2-Column Master-Detail View */}
+      {!selectedApp ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+          {loaded ? "Chưa có hồ sơ đăng ký đối tác nào." : "Đang tải hồ sơ đăng ký đối tác..."}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: List of Applications (4 Cols) */}
         <div className="lg:col-span-4 space-y-3">
@@ -456,7 +341,7 @@ export const AdminPartnersPage: React.FC = () => {
           </div>
 
           <div className="p-3 bg-white rounded-xl border border-slate-200 text-xs text-slate-500 flex items-center justify-between">
-            <span>Hiển thị 1 - {filteredApps.length} trong 18 hồ sơ</span>
+            <span>Hiển thị {filteredApps.length} trong {applications.length} hồ sơ</span>
             <div className="flex items-center gap-1">
               <button className="px-2 py-0.5 rounded border border-slate-200 bg-blue-600 text-white font-bold">1</button>
               <button className="px-2 py-0.5 rounded border border-slate-200 hover:bg-slate-50">2</button>
@@ -617,7 +502,7 @@ export const AdminPartnersPage: React.FC = () => {
                 <span>Phần C: Bộ Xem Văn Bản Pháp Lý &amp; Ảnh Khảo Sát Thực Tế</span>
               </h3>
               <span className="text-xs text-slate-400">
-                {selectedApp.documents.length} hồ sơ PDF • {selectedApp.images.length + 15} ảnh hiện trường
+                {selectedApp.documents.length} giấy tờ • {selectedApp.images.length} ảnh
               </span>
             </div>
 
@@ -627,7 +512,7 @@ export const AdminPartnersPage: React.FC = () => {
                 <div
                   key={idx}
                   className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between hover:bg-slate-100/70 transition-colors cursor-pointer"
-                  onClick={() => toast.info(`Mở xem văn bản: ${doc.filename}`)}
+                  onClick={() => (doc.url ? window.open(doc.url, "_blank", "noopener") : toast.info(`Chưa có file cho: ${doc.filename}`))}
                 >
                   <div className="flex items-center gap-2.5 truncate">
                     <span className="text-rose-600 text-lg">📄</span>
@@ -688,6 +573,7 @@ export const AdminPartnersPage: React.FC = () => {
             <div className="flex items-center gap-2 self-end lg:self-auto">
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => handleRequestDocs(selectedApp.hotelName)}
                 className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs rounded-xl transition-colors"
               >
@@ -695,6 +581,7 @@ export const AdminPartnersPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => handleReject(selectedApp.id, selectedApp.hotelName)}
                 className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
               >
@@ -702,6 +589,7 @@ export const AdminPartnersPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                disabled={submitting}
                 onClick={() => handleApprove(selectedApp.id, selectedApp.hotelName)}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-emerald-500/20 transition-colors flex items-center gap-1.5"
               >
@@ -712,6 +600,7 @@ export const AdminPartnersPage: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

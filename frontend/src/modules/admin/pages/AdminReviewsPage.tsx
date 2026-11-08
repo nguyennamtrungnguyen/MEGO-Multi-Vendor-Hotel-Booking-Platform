@@ -30,118 +30,53 @@ interface FlaggedReview {
   timeAgo: string;
 }
 
-const MOCK_FLAGGED_REVIEWS: FlaggedReview[] = [
-  {
-    id: "rev-01",
-    code: "#REV-2026-10492",
-    bookingCode: "#BK-89420",
-    hotelName: "Grand Sunrise Boutique Hotel Da Nang",
-    hotelAddress: "Sơn Trà, Đà Nẵng",
-    customerName: "Hoàng Nguyễn",
-    customerEmail: "hoang.nguyen92@gmail.com",
-    customerBookingsCount: 2,
-    hotelComplaintRate: "0.12%",
-    stayDates: "14/10 - 21/10/2026",
-    roomType: "Deluxe Ocean View (King Bed)",
-    stayPrice: "3.420.000 đ",
-    rating: 1.0,
-    subRatings: { location: 2.0, clean: 1.0, service: 1.0, price: 1.0 },
-    comment:
-      "lừa đảo , đồ ăn sáng như cho người ăn . Ai đi du lịch Đà Nẵng hãy sang khách sạn XYZ đối diện tốt hơn gấp vạn lần , nhân viên lịch thiệp và không bao giờ chặt chém khách như bọn này!",
-    violationsDetected: [
-      '1. Sử dụng từ ngữ miệt thị xúc phạm ("như cho người ăn", "chặt chém").',
-      '2. Quảng cáo định hướng khách sang cơ sở đối thủ trực tiếp ("khách sạn XYZ đối diện").',
-    ],
-    customerPhotos: [
-      "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=300&auto=format&fit=crop&q=60",
-      "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=300&auto=format&fit=crop&q=60",
-    ],
-    hotelResponseManager: "Mai Phương (Quản lý Điều hành)",
-    hotelExplanation:
-      "Khách quy định trả phòng lúc 12:00 nhưng yêu cầu lưu trú tại phòng Deluxe tới 16:00 hoàn toàn miễn phí. Khách sạn đã linh hoạt hỗ trợ giảm 50% tiền phụ thu nhưng khách không đồng ý, đe dọa viết đánh giá xấu bôi nhọ trên mạng xã hội. Đối tác có camera ghi lại hình ảnh nhân viên giải thích ôn hòa.",
-    hotelEvidence: [
-      { filename: "CCTV_SanhLetan_14h30.mp4", size: "48.2 MB", note: "Bằng chứng camera sảnh" },
-      { filename: "Bien_ban_bao_cao_su_viec.pdf", size: "2.1 MB", note: "Có chữ ký đối chất" },
-    ],
-    aiAnalysisConfidence: 94.8,
-    aiRecommendation:
-      "Đánh giá có dấu hiệu trả đũa (Retaliatory Reviews) do tranh chấp phụ thu check-out theo đúng quy định niêm yết. Vi phạm trực tiếp điều 8.3 Quy chế Sàn MeGo. Đề xuất: ẨN ĐÁNH GIÁ & BẢO VỆ CHỈ SỐ KHÁCH SẠN.",
-    status: "pending",
-    urgencyBadge: "Khẩn cấp",
-    timeAgo: "12 phút trước",
-  },
-  {
-    id: "rev-02",
-    code: "#REV-2026-10448",
-    bookingCode: "#BK-77129",
-    hotelName: "Sapa Misty Valley Homestay",
-    hotelAddress: "Sa Pa, Lào Cai",
-    customerName: "Trần Minh",
-    customerEmail: "minhtran.vn@outlook.com",
-    customerBookingsCount: 5,
-    hotelComplaintRate: "0.25%",
-    stayDates: "10/10 - 12/10/2026",
-    roomType: "Mộc Châu Bungalow",
-    stayPrice: "1.250.000 đ",
-    rating: 2.0,
-    subRatings: { location: 4.0, clean: 2.0, service: 1.0, price: 2.0 },
-    comment:
-      "Quảng cáo dịch vụ tour bên ngoài, lôi kéo khách giao dịch riêng qua Zalo cá nhân không thông qua sàn MeGo...",
-    violationsDetected: [
-      "1. Chứa thông tin số điện thoại / lôi kéo giao dịch ngoài nền tảng.",
-    ],
-    customerPhotos: [],
-    hotelResponseManager: "Hoàng Thị Mai (Chủ cơ sở)",
-    hotelExplanation: "Nhân viên lễ tân giới thiệu dịch vụ xe ôm bản địa giúp khách, không cố ý lách sàn.",
-    hotelEvidence: [
-      { filename: "Tinnhan_Zalo_Tour.png", size: "1.4 MB", note: "Ảnh chụp tin nhắn" },
-    ],
-    aiAnalysisConfidence: 89.2,
-    aiRecommendation: "Yêu cầu chỉnh sửa lược bỏ thông tin liên hệ riêng.",
-    status: "pending",
-    urgencyBadge: "AI Flag",
-    timeAgo: "2 giờ trước",
-  },
-];
-
 export const AdminReviewsPage: React.FC = () => {
-  const [reviews, setReviews] = useState<FlaggedReview[]>(MOCK_FLAGGED_REVIEWS);
+  // Dữ liệu thật: đánh giá bị đối tác báo cáo (không còn hiện danh sách mẫu khi backend trả rỗng)
+  const [reviews, setReviews] = useState<FlaggedReview[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    adminApi.getFlaggedReviews().then((res) => {
-      if (res && res.length > 0) {
-        setReviews(res as any);
-      }
-    });
+    adminApi
+      .getFlaggedReviews()
+      .then((res) => setReviews((res ?? []) as FlaggedReview[]))
+      .catch((err: unknown) => toast.error(err instanceof Error ? err.message : "Không tải được danh sách đánh giá bị báo cáo."))
+      .finally(() => setLoaded(true));
   }, []);
-  const [selectedId, setSelectedId] = useState<string>("rev-01");
+  const [selectedId, setSelectedId] = useState<string>("");
   const [decision, setDecision] = useState<"dismiss" | "hide" | "request_edit" | "warn_user">("hide");
-  const [auditNote, setAuditNote] = useState(
-    "Đánh giá có hành vi trả đũa phụ thu check-out theo quy định. Vi phạm điều 8.3 Quy chế Sàn MeGo (quảng cáo đối thủ và xúc phạm nhân viên lễ tân)."
-  );
+  // Ghi chú kiểm duyệt do admin tự nhập (trước đây điền sẵn nội dung của đánh giá mẫu)
+  const [auditNote, setAuditNote] = useState("");
 
   const selectedReview = reviews.find((r) => r.id === selectedId) || reviews[0];
 
-  const handleConfirmDecision = () => {
-    if (decision === "hide") {
-      setReviews((prev) =>
-        prev.map((r) => (r.id === selectedId ? { ...r, status: "hidden" } : r))
-      );
-      toast.success(`Đã ẩn và gỡ bỏ đánh giá ${selectedReview.code} khỏi giao diện người dùng!`);
-    } else if (decision === "dismiss") {
-      setReviews((prev) =>
-        prev.map((r) => (r.id === selectedId ? { ...r, status: "dismissed" } : r))
-      );
-      toast.info(`Đã bác bỏ khiếu nại, giữ nguyên đánh giá.`);
-    } else if (decision === "warn_user") {
-      setReviews((prev) =>
-        prev.map((r) => (r.id === selectedId ? { ...r, status: "user_warned" } : r))
-      );
-      toast.warn(`Đã gửi cảnh cáo và khóa quyền đánh giá của khách hàng ${selectedReview.customerName} trong 30 ngày.`);
-    } else {
-      toast.info(`Đã gửi thông báo yêu cầu khách hàng chỉnh sửa lại đánh giá.`);
+  /** Gửi quyết định lên backend; chỉ cập nhật màn hình khi backend xác nhận. */
+  const applyDecision = async (choice: typeof decision) => {
+    if (!selectedReview || submitting) return;
+    if (choice === "request_edit") {
+      toast.info("Chức năng yêu cầu khách chỉnh sửa đánh giá chưa được hỗ trợ.");
+      return;
+    }
+    const action = choice === "warn_user" ? "user_warned" : choice;
+    setSubmitting(true);
+    try {
+      const updated = (await adminApi.moderateReview(selectedReview.id, action, auditNote)) as FlaggedReview | null;
+      if (!updated) {
+        toast.error("Không kết nối được máy chủ, quyết định chưa được lưu.");
+        return;
+      }
+      setReviews((prev) => prev.map((r) => (r.id === selectedReview.id ? { ...r, ...updated } : r)));
+      if (choice === "hide") toast.success(`Đã ẩn đánh giá ${selectedReview.code} khỏi trang khách sạn.`);
+      else if (choice === "dismiss") toast.info("Đã bác bỏ báo cáo, đánh giá được hiển thị lại.");
+      else toast.warn(`Đã ẩn đánh giá và ghi nhận cảnh cáo khách hàng ${selectedReview.customerName}.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Không lưu được quyết định kiểm duyệt.");
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  const handleConfirmDecision = () => void applyDecision(decision);
 
   return (
     <div className="space-y-6">
@@ -278,6 +213,11 @@ export const AdminReviewsPage: React.FC = () => {
       </div>
 
       {/* 2-Column Master-Detail Layout matching Image 4 */}
+      {!selectedReview ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+          {loaded ? "Chưa có đánh giá nào bị đối tác báo cáo vi phạm." : "Đang tải danh sách đánh giá bị báo cáo..."}
+        </div>
+      ) : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: List of Flagged Reviews (4 Cols) */}
         <div className="lg:col-span-4 space-y-3">
@@ -591,15 +531,17 @@ export const AdminReviewsPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => toast.info("Đã đóng khiếu nại")}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors"
+                  disabled={submitting}
+                  onClick={() => void applyDecision("dismiss")}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors disabled:opacity-50"
                 >
                   Bác bỏ báo cáo
                 </button>
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={handleConfirmDecision}
-                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-rose-500/20 transition-colors flex items-center gap-1.5"
+                  className="disabled:opacity-50 px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-sm shadow-rose-500/20 transition-colors flex items-center gap-1.5"
                 >
                   <span>✓</span>
                   <span>Xác nhận Ẩn / Xóa đánh giá ngay</span>
@@ -609,6 +551,7 @@ export const AdminReviewsPage: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

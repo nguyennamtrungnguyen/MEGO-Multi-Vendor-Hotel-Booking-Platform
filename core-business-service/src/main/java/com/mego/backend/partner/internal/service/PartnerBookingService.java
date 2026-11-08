@@ -39,6 +39,7 @@ public class PartnerBookingService {
     private final RoomTypeRepository roomTypeRepository;
     private final com.mego.backend.shared.outbox.OutboxEventService outboxEventService;
     private final PartnerAuthHelper authHelper;
+    private final com.mego.backend.booking.BookingInventoryService bookingInventoryService;
 
     /** Đơn của khách sạn (đã kiểm quyền sở hữu), đọc cả đơn cũ lưu slug. */
     private List<Booking> hotelBookings(Long hotelId) {
@@ -298,6 +299,7 @@ public class PartnerBookingService {
         b.setStatus(BookingStatus.CANCELLED);
         b.setCancellationStatus("APPROVED");
         b.setCancellationPenalty(penaltyAmount);
+        bookingInventoryService.release(b);
         BigDecimal paid = b.getPaidAmount() != null ? b.getPaidAmount() : BigDecimal.ZERO;
         b.setCancellationRefund(paid.subtract(penaltyAmount != null ? penaltyAmount : BigDecimal.ZERO));
         b.setCancellationDecidedAt(LocalDateTime.now());

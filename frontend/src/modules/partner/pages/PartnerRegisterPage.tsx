@@ -85,7 +85,15 @@ export const PartnerRegisterPage = () => {
 
     setSubmitError(null);
     try {
+      const needsOtp = onboardingApi.needsEmailVerification();
       const application = await onboardingApi.submitApplication(values, files);
+      if (needsOtp) {
+        // Tài khoản mới: xác minh email bằng OTP (trang có sẵn) → tự đăng nhập → xem trạng thái hồ sơ
+        toast.success(`Đã gửi hồ sơ ${application.code}. Nhập mã OTP vừa gửi tới email để kích hoạt tài khoản.`);
+        const params = new URLSearchParams({ email: values.email.trim().toLowerCase(), redirect: "/partner/register/status" });
+        navigate(`/verify-email?${params.toString()}`);
+        return;
+      }
       toast.success(`Đã gửi hồ sơ ${application.code}. MeGo sẽ phản hồi trong 24 giờ làm việc.`);
       navigate("/partner/register/status");
     } catch (error) {
