@@ -42,6 +42,24 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
+    /**
+     * Ràng buộc trên entity (@Min, @DecimalMin...) bị vi phạm khi lưu – trả 400 thay vì 500.
+     * Hibernate có thể bọc trong TransactionSystemException nên handler chung bên dưới cũng gỡ lớp bọc.
+     */
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException.class)
+    public ResponseEntity<MessageResponse> handleConstraintViolation(jakarta.validation.ConstraintViolationException ex) {
+        return ResponseEntity.badRequest().body(new MessageResponse(constraintMessage(ex)));
+    }
+
+    private static String constraintMessage(jakarta.validation.ConstraintViolationException ex) {
+        return ex.getConstraintViolations().stream()
+                .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                .sorted()
+                .reduce((a, b) -> a + "; " + b)
+                .map(s -> "Dữ liệu không hợp lệ – " + s)
+                .orElse("Dữ liệu không hợp lệ.");
+    }
+
     /** Lỗi không tìm thấy tài nguyên – trả 404. */
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<MessageResponse> handleResourceNotFound(ResourceNotFoundException ex) {
@@ -125,6 +143,12 @@ public class GlobalExceptionHandler {
             String reason = ex instanceof ResponseStatusException rse ? rse.getReason() : null;
             return ResponseEntity.status(status)
                     .body(new MessageResponse(reason != null && !reason.isBlank() ? reason : clientErrorMessage(status)));
+        }
+        // Vi phạm ràng buộc entity bị bọc khi commit (TransactionSystemException → RollbackException → ...)
+        for (Throwable c = ex.getCause(); c != null; c = c.getCause()) {
+            if (c instanceof jakarta.validation.ConstraintViolationException cve) {
+                return ResponseEntity.badRequest().body(new MessageResponse(constraintMessage(cve)));
+            }
         }
         log.error("Lỗi không xác định", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

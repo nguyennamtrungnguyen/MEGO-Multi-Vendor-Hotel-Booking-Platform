@@ -107,11 +107,20 @@ public class PartnerInventoryService {
         return toDto(saved);
     }
 
+    /** Giá tối thiểu một đêm (giống khi sửa từng ô). */
+    private static final BigDecimal MIN_PRICE = new BigDecimal("50000");
+    private static final int MAX_BULK_DAYS = 366;
+
     @Transactional
     public InventoryBulkResult bulkUpdateInventory(Long hotelId, InventoryBulkRequest req) {
         authHelper.assertOwnsHotel(hotelId);
-        LocalDate from = LocalDate.parse(req.getFrom());
-        LocalDate to = LocalDate.parse(req.getTo());
+        LocalDate from = parseDate(req.getFrom(), "bắt đầu");
+        LocalDate to = parseDate(req.getTo(), "kết thúc");
+        if (to.isBefore(from)) throw new BadRequestException("Ngày kết thúc phải từ ngày bắt đầu trở đi.");
+        if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_BULK_DAYS) {
+            throw new BadRequestException("Mỗi lần cập nhật tối đa " + MAX_BULK_DAYS + " ngày.");
+        }
+        validateBulkAdjust(req);
         Set<Integer> targetWeekdays = req.getWeekdays() != null ? new HashSet<>(req.getWeekdays()) : Set.of(1, 2, 3, 4, 5, 6, 7);
         LocalDate today = LocalDate.now();
 
@@ -164,6 +173,12 @@ public class PartnerInventoryService {
                     } else if ("RESET".equalsIgnoreCase(mode)) {
                         ri.setPrice(null);
                     }
+                    // Không cho giá sau điều chỉnh thấp hơn giá sàn (trước đây giá âm → lỗi 500)
+                    if (ri.getPrice() != null && ri.getPrice().compareTo(MIN_PRICE) < 0) {
+                        throw new BadRequestException("Giá sau điều chỉnh của \"" + rt.getName() + "\" ngày " + d
+                                + " là " + ri.getPrice().setScale(0, RoundingMode.HALF_UP).toPlainString()
+                                + " ₫, thấp hơn giá tối thiểu 50.000 ₫. Không có ngày nào được cập nhật.");
+                    }
                 }
 
                 // Update allotment
@@ -188,6 +203,45 @@ public class PartnerInventoryService {
         }
 
         return InventoryBulkResult.builder().updatedCount(count).build();
+    }
+
+    private static LocalDate parseDate(String value, String label) {
+        try {
+            return LocalDate.parse(value);
+        } catch (Exception e) {
+            throw new BadRequestException("Ngày " + label + " không hợp lệ (định dạng yyyy-MM-dd).");
+        }
+    }
+
+    /** Kiểm tra tham số điều chỉnh trước khi ghi (null value trước đây gây NullPointerException → 500). */
+    private static void validateBulkAdjust(InventoryBulkRequest req) {
+        if (req.getPrice() != null && req.getPrice().getMode() != null) {
+            String mode = req.getPrice().getMode().toUpperCase();
+            BigDecimal val = req.getPrice().getValue();
+            switch (mode) {
+                case "RESET" -> { }
+                case "SET" -> {
+                    if (val == null || val.compareTo(MIN_PRICE) < 0) throw new BadRequestException("Giá đặt phải từ 50.000 ₫ trở lên.");
+                }
+                case "PERCENT" -> {
+                    if (val == null || val.compareTo(new BigDecimal("-90")) < 0 || val.compareTo(new BigDecimal("500")) > 0) {
+                        throw new BadRequestException("Điều chỉnh theo % phải từ -90% đến +500%.");
+                    }
+                }
+                case "AMOUNT" -> {
+                    if (val == null) throw new BadRequestException("Vui lòng nhập số tiền điều chỉnh.");
+                }
+                default -> throw new BadRequestException("Kiểu điều chỉnh giá không hợp lệ: " + req.getPrice().getMode());
+            }
+        }
+        if (req.getAllotment() != null && req.getAllotment().getMode() != null) {
+            String mode = req.getAllotment().getMode().toUpperCase();
+            Integer val = req.getAllotment().getValue();
+            if (!mode.equals("SET") && !mode.equals("REDUCE")) {
+                throw new BadRequestException("Kiểu điều chỉnh số phòng không hợp lệ: " + req.getAllotment().getMode());
+            }
+            if (val == null || val < 0) throw new BadRequestException("Số phòng điều chỉnh phải là số không âm.");
+        }
     }
 
     private RoomInventoryDto toDto(RoomInventory ri) {
