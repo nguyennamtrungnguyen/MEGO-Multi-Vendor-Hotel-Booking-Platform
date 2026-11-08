@@ -146,7 +146,25 @@ public class AuthService {
                 .role(user.getRole())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
+                // Đối tác vừa đăng ký xác minh OTP: frontend cần trạng thái duyệt để đưa về trang theo dõi hồ sơ
+                .approvalStatus(partnerApprovalStatus(user))
                 .build();
+    }
+
+    /** Trạng thái duyệt hồ sơ đối tác (PENDING / APPROVED / REJECTED...) cho tài khoản PARTNER; vai trò khác → null. */
+    private String partnerApprovalStatus(User user) {
+        if (user.getRole() != RoleName.PARTNER || user.getId() == null) return null;
+        try {
+            java.util.List<String> statuses = jdbcTemplate.queryForList(
+                    "SELECT approval_status FROM partner_profiles WHERE user_id = ? LIMIT 1",
+                    String.class,
+                    user.getId()
+            );
+            return statuses.isEmpty() ? null : statuses.get(0);
+        } catch (Exception ex) {
+            log.debug("[AuthService] Không lấy được approval_status cho partner {}: {}", user.getEmail(), ex.getMessage());
+            return null;
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -205,21 +223,7 @@ public class AuthService {
         String jwt = jwtProvider.generateToken(authentication, user.getId(), user.getRole().name());
         log.info("[AuthService] Đăng nhập thành công: {}", req.getEmail());
 
-        String approvalStatus = null;
-        if (user.getRole() == RoleName.PARTNER && user.getId() != null) {
-            try {
-                java.util.List<String> statuses = jdbcTemplate.queryForList(
-                        "SELECT approval_status FROM partner_profiles WHERE user_id = ? LIMIT 1",
-                        String.class,
-                        user.getId()
-                );
-                if (!statuses.isEmpty()) {
-                    approvalStatus = statuses.get(0);
-                }
-            } catch (Exception ex) {
-                log.debug("[AuthService] Không lấy được approval_status cho partner {}: {}", user.getEmail(), ex.getMessage());
-            }
-        }
+        String approvalStatus = partnerApprovalStatus(user);
 
         return AuthResponse.builder()
                 .jwt(jwt)
