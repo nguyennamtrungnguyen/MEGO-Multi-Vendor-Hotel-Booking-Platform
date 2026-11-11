@@ -22,6 +22,8 @@ services:
     image: mariadb:11.7
     container_name: mego_mariadb
     restart: unless-stopped
+    ports:
+      - "${MARIADB_PORT_HOST:-3307}:3306"
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-mego_root_pass_2026}
       MARIADB_DATABASE: ${DB_NAME:-mego_hotel_system}
@@ -40,6 +42,8 @@ services:
     image: pgvector/pgvector:pg16
     container_name: mego_postgres_ai
     restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT_HOST:-5432}:5432"
     environment:
       POSTGRES_DB: ${AI_DB_NAME:-mego_ai_db}
       POSTGRES_USER: ${AI_DB_USER:-mego_ai}
@@ -75,6 +79,8 @@ services:
     container_name: mego_mongodb
     restart: unless-stopped
     command: ["mongod", "--quiet", "--bind_ip_all"]
+    ports:
+      - "${MONGODB_PORT_HOST:-27017}:27017"
     volumes:
       - mongodb_data:/data/db
     networks:
