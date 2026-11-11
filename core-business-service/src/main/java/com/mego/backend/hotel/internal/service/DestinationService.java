@@ -82,12 +82,12 @@ public class DestinationService {
 
         String imageUrl = d.getImageUrl();
         if (imageUrl == null || imageUrl.isBlank()) {
-            if ("da-nang".equals(d.getSlug())) imageUrl = "https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?auto=format&fit=crop&w=800&q=80";
-            else if ("phu-quoc".equals(d.getSlug())) imageUrl = "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80";
-            else if ("nha-trang".equals(d.getSlug())) imageUrl = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80";
-            else if ("da-lat".equals(d.getSlug())) imageUrl = "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80";
-            else if ("vung-tau".equals(d.getSlug())) imageUrl = "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80";
-            else imageUrl = "https://images.unsplash.com/photo-1583417319070-4a69db38a482?auto=format&fit=crop&w=800&q=80";
+            if ("da-nang".equals(d.getSlug()));
+            else if ("phu-quoc".equals(d.getSlug()));
+            else if ("nha-trang".equals(d.getSlug()));
+            else if ("da-lat".equals(d.getSlug()));
+            else if ("vung-tau".equals(d.getSlug()));
+           
         }
 
         return DestinationDto.builder()
