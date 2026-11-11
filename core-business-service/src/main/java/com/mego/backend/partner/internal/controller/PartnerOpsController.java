@@ -19,6 +19,13 @@ public class PartnerOpsController {
 
     private final PartnerStaffService staffService;
     private final PartnerBookingService bookingService;
+    private final com.mego.backend.partner.internal.service.PartnerAuthHelper authHelper;
+
+    /** Vai trò, khách sạn được gán và quyền của người đang đăng nhập (chủ cơ sở hoặc nhân viên). */
+    @GetMapping("/me")
+    public ResponseEntity<PartnerMeDto> me() {
+        return ResponseEntity.ok(authHelper.describeCurrentUser());
+    }
 
     // ── Staff ──────────────────────────────────────────────────────────────
 

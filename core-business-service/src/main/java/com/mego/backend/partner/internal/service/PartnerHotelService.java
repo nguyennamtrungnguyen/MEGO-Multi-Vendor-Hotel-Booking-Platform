@@ -1,5 +1,6 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.hotel.HotelChangedEvent;
 import com.mego.backend.hotel.internal.domain.ApprovalStatus;
 import com.mego.backend.hotel.internal.entity.Amenity;
@@ -66,6 +67,7 @@ public class PartnerHotelService {
 
     @Transactional
     public HotelDto updateHotel(Long hotelId, HotelUpdateRequest req) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         authHelper.assertOwnsHotel(hotelId);
         Hotel h = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel", "id", hotelId));
@@ -92,6 +94,7 @@ public class PartnerHotelService {
 
     @Transactional
     public HotelDto updateAmenities(Long hotelId, List<Long> amenityIds) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         authHelper.assertOwnsHotel(hotelId);
         Hotel h = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel", "id", hotelId));
@@ -105,6 +108,7 @@ public class PartnerHotelService {
 
     @Transactional
     public HotelDto updateImages(Long hotelId, List<HotelImageRequest> imageRequests) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         authHelper.assertOwnsHotel(hotelId);
         Hotel h = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel", "id", hotelId));
@@ -149,6 +153,7 @@ public class PartnerHotelService {
 
     @Transactional
     public HotelPolicyDto updatePolicy(Long hotelId, HotelPolicyDto req) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         authHelper.assertOwnsHotel(hotelId);
         Hotel h = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel", "id", hotelId));

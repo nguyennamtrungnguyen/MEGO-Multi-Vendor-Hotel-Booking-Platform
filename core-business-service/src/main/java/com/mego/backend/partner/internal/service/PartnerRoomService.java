@@ -1,5 +1,6 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.hotel.HotelChangedEvent;
 import com.mego.backend.inventory.internal.domain.RoomStatus;
 import com.mego.backend.inventory.internal.entity.Room;
@@ -57,6 +58,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomTypeDto createRoomType(Long hotelId, RoomTypeRequest req) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         authHelper.assertOwnsHotel(hotelId);
         RoomType rt = RoomType.builder()
                 .hotelId(hotelId)
@@ -92,6 +94,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomTypeDto updateRoomType(Long roomTypeId, RoomTypeRequest req) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         RoomType rt = ownedRoomType(roomTypeId);
 
         rt.setName(req.getName());
@@ -130,6 +133,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomTypeDto setRoomTypeActive(Long roomTypeId, boolean active) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         RoomType rt = ownedRoomType(roomTypeId);
         rt.setActive(active);
         roomTypeRepository.save(rt);
@@ -139,6 +143,7 @@ public class PartnerRoomService {
 
     @Transactional
     public void deleteRoomType(Long roomTypeId) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         RoomType rt = ownedRoomType(roomTypeId);
         Long hotelId = rt.getHotelId();
         List<Room> rooms = roomRepository.findByRoomTypeId(roomTypeId);
@@ -165,6 +170,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomDto createRoom(Long roomTypeId, RoomRequest req) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         RoomType rt = ownedRoomType(roomTypeId);
 
         if (roomRepository.existsByRoomTypeIdAndRoomNumber(roomTypeId, req.getRoomNumber())) {
@@ -182,6 +188,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomDto updateRoom(Long roomId, RoomRequest req) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         Room r = ownedRoom(roomId);
 
         Long currentRtId = r.getRoomType() != null ? r.getRoomType().getId() : null;
@@ -200,6 +207,7 @@ public class PartnerRoomService {
 
     @Transactional
     public void deleteRoom(Long roomId) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         roomRepository.delete(ownedRoom(roomId));
     }
 

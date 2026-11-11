@@ -65,6 +65,13 @@ public class AuthService {
     private final EmailService            emailService;
     private final JdbcTemplate            jdbcTemplate;
 
+    /** Địa chỉ frontend dùng trong link email (đặt lại mật khẩu, lời mời nhân viên). */
+    @org.springframework.beans.factory.annotation.Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
+
+    /** Lời mời nhân viên có hiệu lực 72 giờ (link đặt lại mật khẩu thường chỉ 30 phút). */
+    private static final int STAFF_INVITE_HOURS = 72;
+
     // -----------------------------------------------------------------------
     // ĐĂNG KÝ – Bước 1: Tạo tài khoản & gửi OTP
     // -----------------------------------------------------------------------
@@ -221,6 +228,8 @@ public class AuthService {
 
         // 4. Sinh JWT (nhúng userId và role cho API Gateway)
         String jwt = jwtProvider.generateToken(authentication, user.getId(), user.getRole().name());
+        user.setLastLoginAt(LocalDateTime.now());
+        userRepository.save(user);
         log.info("[AuthService] Đăng nhập thành công: {}", req.getEmail());
 
         String approvalStatus = partnerApprovalStatus(user);
@@ -259,7 +268,7 @@ public class AuthService {
                     .build();
             passwordResetTokenRepository.save(resetToken);
 
-            String resetLink = "http://localhost:5173/reset-password?token=" + token;
+            String resetLink = frontendUrl + "/reset-password?token=" + token;
             emailService.sendPasswordResetEmail(email, resetLink, user.getFullName());
             log.info("[AuthService] Đã tạo reset token cho email: {}", email);
         });
@@ -269,6 +278,26 @@ public class AuthService {
                 .message("Nếu email tồn tại trên hệ thống, chúng tôi đã gửi liên kết khôi phục mật khẩu.")
                 .cooldownSeconds(60)
                 .build();
+    }
+
+    /**
+     * Gửi (hoặc gửi lại) lời mời cho nhân viên đối tác: tạo token đặt mật khẩu hạn 72 giờ và email link
+     * {@code /reset-password?token=...}. Nhân viên đặt mật khẩu xong thì tài khoản được kích hoạt ({@link #resetPassword}).
+     */
+    @Transactional
+    public void sendStaffInvite(String email, String fullName, String partnerName) {
+        String normalized = email.trim().toLowerCase();
+        passwordResetTokenRepository.invalidateAllByEmail(normalized);
+        String token = UUID.randomUUID().toString().replace("-", "");
+        passwordResetTokenRepository.save(PasswordResetToken.builder()
+                .email(normalized)
+                .token(token)
+                .expiredAt(LocalDateTime.now().plusHours(STAFF_INVITE_HOURS))
+                .used(false)
+                .build());
+        String link = frontendUrl + "/reset-password?token=" + token;
+        emailService.sendStaffInviteEmail(normalized, link, fullName, partnerName, STAFF_INVITE_HOURS);
+        log.info("[AuthService] Đã gửi lời mời nhân viên tới: {}", normalized);
     }
 
     /**
@@ -296,6 +325,11 @@ public class AuthService {
                 .orElseThrow(() -> new IllegalArgumentException("Tài khoản không tồn tại."));
 
         user.setPasswordHash(passwordEncoder.encode(req.getNewPassword()));
+        // Nhân viên đối tác được mời: đặt mật khẩu qua link email = đã xác minh email → kích hoạt tài khoản
+        if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {
+            user.setStatus(UserStatus.ACTIVE);
+            user.setEmailVerified(true);
+        }
         userRepository.save(user);
 
         resetToken.setUsed(true);

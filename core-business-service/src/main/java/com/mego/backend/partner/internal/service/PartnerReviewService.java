@@ -1,5 +1,6 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.hotel.internal.entity.Hotel;
 import com.mego.backend.hotel.internal.repository.HotelRepository;
 import com.mego.backend.partner.internal.dto.*;
@@ -29,6 +30,7 @@ public class PartnerReviewService {
 
     @Transactional(readOnly = true)
     public ReviewPageDto listReviews(Long hotelId, String filter, Integer rating, Long roomTypeId, String q, String sort) {
+        authHelper.requirePermission(PartnerPermission.REVIEW_VIEW);
         authHelper.assertOwnsHotel(hotelId);
         Hotel hotel = hotelRepository.findById(hotelId).orElse(null);
         List<Review> all = reviewRepository.findByHotelIdOrderByCreatedAtDesc(hotelId);
@@ -136,6 +138,7 @@ public class PartnerReviewService {
 
     @Transactional
     public ReviewDto replyReview(Long id, String replyContent) {
+        authHelper.requirePermission(PartnerPermission.REVIEW_REPLY);
         Review r = reviewRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Review", "id", id));
         authHelper.assertOwnsHotel(r.getHotelId());
@@ -149,6 +152,7 @@ public class PartnerReviewService {
 
     @Transactional
     public ReviewDto reportReview(Long id, String reason, String note) {
+        authHelper.requirePermission(PartnerPermission.REVIEW_REPORT);
         Review r = reviewRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Review", "id", id));
         authHelper.assertOwnsHotel(r.getHotelId());

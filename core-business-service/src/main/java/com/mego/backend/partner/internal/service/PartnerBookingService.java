@@ -1,5 +1,6 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.booking.internal.domain.BookingStatus;
 import com.mego.backend.booking.internal.entity.Booking;
 import com.mego.backend.booking.internal.entity.BookingEvent;
@@ -60,6 +61,7 @@ public class PartnerBookingService {
             Long hotelId, String status, String quick, String q, Long roomTypeId,
             String channel, String from, String to, int page, int size
     ) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_VIEW);
         List<Booking> all = hotelBookings(hotelId);
         String today = LocalDate.now().toString();
 
@@ -114,6 +116,7 @@ public class PartnerBookingService {
 
     @Transactional(readOnly = true)
     public BookingStatsDto getBookingStats(Long hotelId) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_VIEW);
         List<Booking> all = hotelBookings(hotelId);
         String today = LocalDate.now().toString();
 
@@ -167,6 +170,7 @@ public class PartnerBookingService {
 
     @Transactional(readOnly = true)
     public BookingActionQueueDto getActionQueue(Long hotelId) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_VIEW);
         List<Booking> all = hotelBookings(hotelId);
         String today = LocalDate.now().toString();
 
@@ -196,18 +200,23 @@ public class PartnerBookingService {
 
     @Transactional(readOnly = true)
     public BookingDto getBooking(Long id) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_VIEW);
         Booking b = ownedBooking(id);
         return toBookingDto(b);
     }
 
     @Transactional
     public BookingDto checkIn(Long id, Long roomId) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_CHECKIN_CHECKOUT);
         Booking b = ownedBooking(id);
 
         if (b.getStatus() != BookingStatus.CONFIRMED) {
             throw new BadRequestException("Chỉ có thể check-in đơn ở trạng thái CONFIRMED.");
         }
 
+        if (roomId == null) {
+            throw new BadRequestException("Vui lòng chọn buồng phòng để nhận phòng.");
+        }
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Room", "id", roomId));
         // Buồng phải thuộc khách sạn của đối tác và đúng hạng phòng của đơn
@@ -232,6 +241,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto checkOut(Long id, BigDecimal collectedAmount) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_CHECKIN_CHECKOUT);
         Booking b = ownedBooking(id);
 
         if (b.getStatus() != BookingStatus.CHECKED_IN) {
@@ -259,6 +269,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto addSurcharge(Long id, SurchargeDto req) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_SURCHARGE);
         Booking b = ownedBooking(id);
 
         BookingSurcharge s = BookingSurcharge.builder()
@@ -275,6 +286,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto deleteSurcharge(Long id, Long surchargeId) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_SURCHARGE);
         Booking b = ownedBooking(id);
 
         surchargeRepository.deleteById(surchargeId);
@@ -284,6 +296,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto replySpecialRequest(Long id, String reply) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_GUEST_NOTES);
         Booking b = ownedBooking(id);
 
         b.setRequestReply(reply);
@@ -294,6 +307,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto approveCancellation(Long id, BigDecimal penaltyAmount, String note) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_CANCEL_NOSHOW);
         Booking b = ownedBooking(id);
 
         b.setStatus(BookingStatus.CANCELLED);
@@ -323,6 +337,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto rejectCancellation(Long id, String note) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_CANCEL_NOSHOW);
         Booking b = ownedBooking(id);
 
         b.setCancellationStatus("REJECTED");
@@ -336,6 +351,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto noShow(Long id, String note) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_CANCEL_NOSHOW);
         Booking b = ownedBooking(id);
 
         b.setStatus(BookingStatus.NO_SHOW);
@@ -349,6 +365,7 @@ public class PartnerBookingService {
 
     @Transactional
     public BookingDto lateArrival(Long id, String expectedArrival) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_GUEST_NOTES);
         Booking b = ownedBooking(id);
 
         b.setExpectedArrival(expectedArrival);

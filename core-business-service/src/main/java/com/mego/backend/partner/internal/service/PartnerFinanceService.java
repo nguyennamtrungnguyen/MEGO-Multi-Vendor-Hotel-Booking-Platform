@@ -1,5 +1,6 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.booking.internal.domain.BookingStatus;
 import com.mego.backend.booking.internal.entity.Booking;
 import com.mego.backend.booking.internal.entity.BookingSurcharge;
@@ -37,6 +38,7 @@ public class PartnerFinanceService {
 
     @Transactional(readOnly = true)
     public RevenueReportDto getRevenueReport(Long hotelId, String fromStr, String toStr, Long roomTypeId, String paymentMethod) {
+        authHelper.requirePermission(PartnerPermission.FINANCE_REPORT_VIEW);
         PartnerProfile profile = authHelper.getCurrentPartnerProfile();
         BigDecimal commRate = profile != null ? profile.getCommissionRate() : new BigDecimal("15.00");
 

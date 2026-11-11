@@ -1,5 +1,6 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.inventory.internal.entity.RoomInventory;
 import com.mego.backend.inventory.internal.entity.RoomType;
 import com.mego.backend.inventory.internal.repository.RoomInventoryRepository;
@@ -32,6 +33,7 @@ public class PartnerInventoryService {
 
     @Transactional
     public List<RoomInventoryDto> getInventory(Long hotelId, String fromStr, String toStr) {
+        authHelper.requirePermission(PartnerPermission.RATE_VIEW);
         authHelper.assertOwnsHotel(hotelId);
         LocalDate from = LocalDate.parse(fromStr);
         LocalDate to = LocalDate.parse(toStr);
@@ -80,6 +82,8 @@ public class PartnerInventoryService {
         RoomInventory ri = roomInventoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("RoomInventory", "id", id));
         authHelper.assertOwnsHotel(ri.getRoomType() != null ? ri.getRoomType().getHotelId() : null);
+        if (req.getPrice() != null) authHelper.requirePermission(PartnerPermission.RATE_EDIT);
+        if (req.getAvailableRooms() != null || req.getClosed() != null) authHelper.requirePermission(PartnerPermission.INVENTORY_STOP_SELL);
 
         if (req.getVersion() != null && ri.getVersion() != null && !req.getVersion().equals(ri.getVersion())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Dữ liệu vừa được cập nhật bởi người khác, vui lòng tải lại.");
@@ -121,6 +125,10 @@ public class PartnerInventoryService {
             throw new BadRequestException("Mỗi lần cập nhật tối đa " + MAX_BULK_DAYS + " ngày.");
         }
         validateBulkAdjust(req);
+        if (req.getPrice() != null && req.getPrice().getMode() != null) authHelper.requirePermission(PartnerPermission.RATE_EDIT);
+        if ((req.getAllotment() != null && req.getAllotment().getMode() != null) || req.getClosed() != null) {
+            authHelper.requirePermission(PartnerPermission.INVENTORY_STOP_SELL);
+        }
         Set<Integer> targetWeekdays = req.getWeekdays() != null ? new HashSet<>(req.getWeekdays()) : Set.of(1, 2, 3, 4, 5, 6, 7);
         LocalDate today = LocalDate.now();
 

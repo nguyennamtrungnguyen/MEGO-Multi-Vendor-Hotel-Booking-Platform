@@ -1,5 +1,6 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.partner.internal.dto.*;
 import com.mego.backend.promotion.internal.domain.VoucherScope;
 import com.mego.backend.promotion.internal.entity.PromotionVoucher;
@@ -36,6 +37,7 @@ public class PartnerPromotionService {
 
     @Transactional(readOnly = true)
     public List<PromotionDto> listPromotions(Long hotelId) {
+        authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
         authHelper.assertOwnsHotel(hotelId);
         List<PromotionVoucher> list = promotionVoucherRepository.findByHotelIdOrderByCreatedAtDesc(hotelId);
         return list.stream().map(this::toDto).collect(Collectors.toList());
@@ -43,6 +45,7 @@ public class PartnerPromotionService {
 
     @Transactional(readOnly = true)
     public PromotionStatsDto getPromotionStats(Long hotelId) {
+        authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
         authHelper.assertOwnsHotel(hotelId);
         List<PromotionVoucher> list = promotionVoucherRepository.findByHotelIdOrderByCreatedAtDesc(hotelId);
         int total = list.size();
@@ -61,6 +64,7 @@ public class PartnerPromotionService {
 
     @Transactional
     public PromotionDto createPromotion(Long hotelId, PromotionRequest req) {
+        authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
         authHelper.assertOwnsHotel(hotelId);
         if (promotionVoucherRepository.existsByHotelIdAndCode(hotelId, req.getCode())) {
             throw new BadRequestException("Mã khuyến mãi " + req.getCode() + " đã tồn tại ở khách sạn này.");
@@ -91,6 +95,7 @@ public class PartnerPromotionService {
 
     @Transactional
     public PromotionDto updatePromotion(Long id, PromotionRequest req) {
+        authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
         PromotionVoucher v = ownedVoucher(id);
 
         v.setName(req.getName());
@@ -112,6 +117,7 @@ public class PartnerPromotionService {
 
     @Transactional
     public PromotionDto setPromotionActive(Long id, boolean active) {
+        authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
         PromotionVoucher v = ownedVoucher(id);
         v.setActive(active);
         promotionVoucherRepository.save(v);
@@ -120,6 +126,7 @@ public class PartnerPromotionService {
 
     @Transactional
     public void deletePromotion(Long id) {
+        authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
         PromotionVoucher v = ownedVoucher(id);
         if (v.getUsedCount() > 0) {
             throw new BadRequestException("Mã khuyến mãi đã có lượt sử dụng, không thể xóa.");
