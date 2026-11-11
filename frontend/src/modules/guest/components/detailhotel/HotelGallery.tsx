@@ -1,3 +1,4 @@
+// @ts-ignore React's type declarations are missing from this project.
 import { useState, useEffect, useCallback } from "react";
 import {
   Camera,
@@ -15,13 +16,7 @@ interface HotelGalleryProps {
 }
 
 // Fallback high-res hotel images in case the hotel dataset has fewer than 5 photos
-const FALLBACK_HOTEL_PHOTOS = [
-  "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80",
-  "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1200&q=80",
-  "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1200&q=80",
-  "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
-  "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=1200&q=80",
-];
+
 
 export const HotelGallery = ({
   hotelName,
@@ -33,7 +28,6 @@ export const HotelGallery = ({
   const fullGallery = [
     coverImage,
     ...images.filter((img) => img !== coverImage),
-    ...FALLBACK_HOTEL_PHOTOS,
   ].filter((v, i, a) => a.indexOf(v) === i); // unique
 
   const top5 = fullGallery.slice(0, 5);
@@ -44,13 +38,13 @@ export const HotelGallery = ({
   const isLightboxOpen = activeLightboxIndex !== null;
 
   const handleNext = useCallback(() => {
-    setActiveLightboxIndex((prev) =>
+    setActiveLightboxIndex((prev: number | null) =>
       prev === null ? 0 : (prev + 1) % fullGallery.length
     );
   }, [fullGallery.length]);
 
   const handlePrev = useCallback(() => {
-    setActiveLightboxIndex((prev) =>
+    setActiveLightboxIndex((prev: number | null) =>
       prev === null
         ? 0
         : (prev - 1 + fullGallery.length) % fullGallery.length
@@ -86,7 +80,7 @@ export const HotelGallery = ({
       <div className="grid grid-cols-1 md:grid-cols-4 gap-2 sm:gap-2.5 rounded-3xl overflow-hidden shadow-sm bg-slate-200">
         {/* Main Big Photo (Left 2 cols, row-span 2) */}
         <div
-          className="md:col-span-2 md:row-span-2 relative aspect-[16/10] md:aspect-auto md:h-[420px] overflow-hidden group cursor-pointer"
+          className="md:col-span-2 md:row-span-2 relative aspect-16/10 md:aspect-auto md:h-105 overflow-hidden group cursor-pointer"
           onClick={() => setActiveLightboxIndex(0)}
         >
           <img
@@ -94,7 +88,7 @@ export const HotelGallery = ({
             alt={`${hotelName} - Ảnh đại diện`}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-900/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+          <div className="absolute inset-0 bg-linear-to-t from-slate-900/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
 
           {/* Special discount badge */}
           {discountPercent && discountPercent > 0 && (
@@ -113,7 +107,7 @@ export const HotelGallery = ({
           return (
             <div
               key={idx}
-              className="relative aspect-[16/10] h-[150px] sm:h-[180px] md:h-[206px] overflow-hidden group cursor-pointer bg-slate-100 hidden sm:block"
+              className="relative aspect-16/10 h-37.5 sm:h-45 md:h-51.5 overflow-hidden group cursor-pointer bg-slate-100 hidden sm:block"
               onClick={() => setActiveLightboxIndex(actualIndex)}
             >
               <img
