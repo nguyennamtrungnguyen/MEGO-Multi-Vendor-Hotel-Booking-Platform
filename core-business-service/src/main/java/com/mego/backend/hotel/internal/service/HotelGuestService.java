@@ -349,6 +349,9 @@ public class HotelGuestService {
         String coverImage;
         if (!imageUrls.isEmpty()) {
             coverImage = imageUrls.get(0);
+        } else {
+            coverImage = getDefaultCoverImage(h.getSlug());
+            imageUrls = getDefaultGalleryImages(h.getSlug());
         }
 
         // Amenities
@@ -386,6 +389,7 @@ public class HotelGuestService {
                 .reviewCount(h.getReviewCount() > 0 ? h.getReviewCount() : 650)
                 .ratingText(ratingText)
                 .images(imageUrls)
+                .coverImage(coverImage)
                 .amenities(amenities)
                 .description(h.getDescription())
                 .shortDescription(h.getDescription() != null && h.getDescription().length() > 80
@@ -468,7 +472,30 @@ public class HotelGuestService {
                 .build();
     }
 
-    
-   
-}
+    private String getDefaultCoverImage(String slug) {
+        if ("furama-resort-da-nang".equals(slug)) {
+            return "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80";
+        } else if ("intercontinental-danang-sun-peninsula".equals(slug)) {
+            return "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80";
+        } else if ("jw-marriott-phu-quoc".equals(slug)) {
+            return "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=800&q=80";
+        } else if ("vinpearl-resort-spa-nha-trang".equals(slug)) {
+            return "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=800&q=80";
+        } else if ("dalat-edensee-lake-resort".equals(slug)) {
+            return "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80";
+        } else if ("the-imperial-hotel-vung-tau".equals(slug)) {
+            return "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=800&q=80";
+        }
+        return "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80";
+    }
 
+    private List<String> getDefaultGalleryImages(String slug) {
+        return List.of(
+                getDefaultCoverImage(slug),
+                "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80",
+                "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80",
+                "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1200&q=80",
+                "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80"
+        );
+    }
+}
