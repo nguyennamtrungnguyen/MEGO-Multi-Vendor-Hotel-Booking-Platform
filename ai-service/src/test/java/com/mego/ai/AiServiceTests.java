@@ -1,12 +1,14 @@
 package com.mego.ai;
 
-import com.mego.ai.chat.*;
-import com.mego.ai.conversation.ConversationRepository;
-import com.mego.ai.embedding.*;
-import com.mego.ai.message.ChatMessageRepository;
-import com.mego.ai.rag.*;
-import com.mego.ai.vectorsearch.HotelSummaryDto;
-import com.mego.ai.vectorsearch.HotelVectorSearchController;
+
+import com.mego.ai.controller.*;
+import com.mego.ai.service.*;
+import com.mego.ai.repository.*;
+import com.mego.ai.entity.*;
+import com.mego.ai.dto.*;
+import com.mego.ai.client.*;
+import com.mego.ai.consumer.*;
+import com.mego.ai.config.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;

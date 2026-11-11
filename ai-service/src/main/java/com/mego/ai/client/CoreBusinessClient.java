@@ -1,0 +1,283 @@
+package com.mego.ai.client;
+
+
+
+import com.mego.ai.service.*;
+import com.mego.ai.config.*;
+import com.mego.ai.dto.*;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
+import io.github.resilience4j.timelimiter.TimeLimiter;
+import io.github.resilience4j.timelimiter.TimeLimiterConfig;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestTemplate;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Supplier;
+
+/**
+ * HTTP Client nội bộ gọi sang `core-business-service` (`/internal/api/**`).
+ * - Tích hợp Resilience4j (`CircuitBreaker`, `Retry`, `TimeLimiter`) bảo vệ mọi lời gọi REST liên service.
+ * - Đính kèm header bảo mật `X-Internal-Token` và chuyển tiếp `X-Request-Id` xuyên suốt để truy vết log (Distributed Tracing).
+ * - Có Safe Fallback khi `core-business-service` quá tải, mở mạch (Circuit Open) hoặc timeout.
+ */
+@Component
+@Slf4j
+public class CoreBusinessClient {
+
+    public static final String INTERNAL_TOKEN_HEADER = "X-Internal-Token";
+    public static final String USER_ID_HEADER = "X-User-Id";
+    public static final String REQUEST_ID_HEADER = "X-Request-Id";
+    public static final String MDC_REQUEST_ID_KEY = "requestId";
+
+    @Value("${ai.core.base-url:http://localhost:8081}")
+    private String coreBaseUrl = "http://localhost:8081";
+
+    @Value("${ai.core.internal-token:mego-internal-service-secret-token-2026}")
+    private String internalToken = "mego-internal-service-secret-token-2026";
+
+    @Value("${ai.core.connect-timeout-ms:2500}")
+    private int connectTimeoutMs = 2500;
+
+    @Value("${ai.core.read-timeout-ms:4000}")
+    private int readTimeoutMs = 4000;
+
+    @Value("${ai.resilience.retry-max-attempts:2}")
+    private int retryMaxAttempts = 2;
+
+    @Value("${ai.resilience.retry-wait-ms:150}")
+    private long retryWaitMs = 150;
+
+    @Value("${ai.resilience.failure-rate-threshold:50}")
+    private float failureRateThreshold = 50.0f;
+
+    @Value("${ai.resilience.wait-open-seconds:15}")
+    private long waitOpenSeconds = 15;
+
+    private RestTemplate restTemplate;
+    private CircuitBreaker circuitBreaker;
+    private Retry retry;
+    private TimeLimiter timeLimiter;
+    private final ExecutorService timeLimiterExecutor = Executors.newVirtualThreadPerTaskExecutor();
+
+    public CoreBusinessClient() {
+        this.restTemplate = createRestTemplate(2500, 4000);
+        initResilienceComponents();
+    }
+
+    @PostConstruct
+    void init() {
+        this.restTemplate = createRestTemplate(connectTimeoutMs, readTimeoutMs);
+        initResilienceComponents();
+    }
+
+    public void initResilienceComponents() {
+        CircuitBreakerConfig cbConfig = CircuitBreakerConfig.custom()
+                .failureRateThreshold(failureRateThreshold)
+                .slidingWindowSize(6)
+                .minimumNumberOfCalls(3)
+                .waitDurationInOpenState(Duration.ofSeconds(Math.max(1, waitOpenSeconds)))
+                .permittedNumberOfCallsInHalfOpenState(2)
+                .ignoreExceptions(HttpClientErrorException.NotFound.class, IllegalArgumentException.class)
+                .build();
+        this.circuitBreaker = CircuitBreaker.of("coreBusinessService", cbConfig);
+
+        RetryConfig retryConfig = RetryConfig.custom()
+                .maxAttempts(Math.max(1, retryMaxAttempts))
+                .waitDuration(Duration.ofMillis(Math.max(10, retryWaitMs)))
+                .ignoreExceptions(HttpClientErrorException.NotFound.class, IllegalArgumentException.class)
+                .build();
+        this.retry = Retry.of("coreBusinessService", retryConfig);
+
+        TimeLimiterConfig tlConfig = TimeLimiterConfig.custom()
+                .timeoutDuration(Duration.ofMillis(Math.max(500, readTimeoutMs + 500L)))
+                .cancelRunningFuture(true)
+                .build();
+        this.timeLimiter = TimeLimiter.of("coreBusinessService", tlConfig);
+    }
+
+    public CircuitBreaker getCircuitBreaker() {
+        return circuitBreaker;
+    }
+
+    public void setRestTemplate(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
+    }
+
+    public void setCoreBaseUrl(String coreBaseUrl) {
+        this.coreBaseUrl = coreBaseUrl;
+    }
+
+    public void setInternalToken(String internalToken) {
+        this.internalToken = internalToken;
+    }
+
+    public void setReadTimeoutMs(int readTimeoutMs) {
+        this.readTimeoutMs = readTimeoutMs;
+        initResilienceComponents();
+    }
+
+    private RestTemplate createRestTemplate(int connectMs, int readMs) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Math.max(200, connectMs));
+        factory.setReadTimeout(Math.max(200, readMs));
+        return new RestTemplate(factory);
+    }
+
+    public HttpHeaders buildInternalHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set(INTERNAL_TOKEN_HEADER, internalToken);
+        String requestId = MDC.get(MDC_REQUEST_ID_KEY);
+        if (requestId == null || requestId.isBlank()) {
+            requestId = UUID.randomUUID().toString();
+        }
+        headers.set(REQUEST_ID_HEADER, requestId);
+        return headers;
+    }
+
+    private <T> T executeWithResilience(Callable<T> action) throws Exception {
+        String currentReqId = MDC.get(MDC_REQUEST_ID_KEY);
+        Supplier<CompletableFuture<T>> futureSupplier = () -> CompletableFuture.supplyAsync(() -> {
+            if (currentReqId != null) {
+                MDC.put(MDC_REQUEST_ID_KEY, currentReqId);
+            }
+            try {
+                return action.call();
+            } catch (RuntimeException re) {
+                throw re;
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                MDC.remove(MDC_REQUEST_ID_KEY);
+            }
+        }, timeLimiterExecutor);
+
+        Callable<T> timeLimited = TimeLimiter.decorateFutureSupplier(timeLimiter, futureSupplier);
+        Callable<T> circuitProtected = CircuitBreaker.decorateCallable(circuitBreaker, timeLimited);
+        Callable<T> retried = Retry.decorateCallable(retry, circuitProtected);
+        return retried.call();
+    }
+
+    public List<CoreHotelDto> fetchAllHotels() {
+        String url = coreBaseUrl + "/internal/api/hotels";
+        try {
+            return executeWithResilience(() -> {
+                HttpEntity<Void> entity = new HttpEntity<>(buildInternalHeaders());
+                ResponseEntity<List<CoreHotelDto>> response = restTemplate.exchange(
+                        url,
+                        HttpMethod.GET,
+                        entity,
+                        new ParameterizedTypeReference<>() {}
+                );
+                return response.getBody() != null ? response.getBody() : List.of();
+            });
+        } catch (Exception ex) {
+            log.warn("[CoreBusinessClient] Resilience4j fallback cho GET {} (cbState={}): {}",
+                    url, circuitBreaker.getState(), ex.getMessage());
+            return List.of();
+        }
+    }
+
+    public Optional<CoreHotelDto> fetchHotelById(Long hotelId) {
+        String url = coreBaseUrl + "/internal/api/hotels/" + hotelId;
+        try {
+            return executeWithResilience(() -> {
+                HttpEntity<Void> entity = new HttpEntity<>(buildInternalHeaders());
+                ResponseEntity<CoreHotelDto> response = restTemplate.exchange(
+                        url,
+                        HttpMethod.GET,
+                        entity,
+                        CoreHotelDto.class
+                );
+                return Optional.ofNullable(response.getBody());
+            });
+        } catch (Exception ex) {
+            if (hasCause(ex, HttpClientErrorException.NotFound.class)) {
+                return Optional.empty();
+            }
+            log.warn("[CoreBusinessClient] Lỗi gọi GET {} từ Core (cbState={}): {}",
+                    url, circuitBreaker.getState(), ex.getMessage());
+            throw new IllegalStateException("Core service unavailable when fetching hotel " + hotelId, ex);
+        }
+    }
+
+    public CoreRealtimeContextResponse fetchRealtimeContext(CoreRealtimeContextRequest request) {
+        String url = coreBaseUrl + "/internal/api/hotels/realtime-context";
+        try {
+            return executeWithResilience(() -> {
+                HttpEntity<CoreRealtimeContextRequest> entity = new HttpEntity<>(request, buildInternalHeaders());
+                ResponseEntity<CoreRealtimeContextResponse> response = restTemplate.exchange(
+                        url,
+                        HttpMethod.POST,
+                        entity,
+                        CoreRealtimeContextResponse.class
+                );
+                if (response.getBody() != null) {
+                    return response.getBody();
+                }
+                return CoreRealtimeContextResponse.builder()
+                        .verifiedContext("")
+                        .hotels(List.of())
+                        .fallback(true)
+                        .build();
+            });
+        } catch (Exception ex) {
+            log.warn("[CoreBusinessClient] Resilience4j fallback cho realtime-context (cbState={}): {}",
+                    circuitBreaker.getState(), ex.getMessage());
+            return CoreRealtimeContextResponse.builder()
+                    .verifiedContext("")
+                    .hotels(List.of())
+                    .fallback(true)
+                    .build();
+        }
+    }
+
+    public ChatBookingResponseDto createChatBooking(ChatBookingRequestDto request, Long userIdFromGatewayHeader) {
+        String url = coreBaseUrl + "/internal/api/bookings/chat-book";
+        try {
+            return executeWithResilience(() -> {
+                HttpHeaders headers = buildInternalHeaders();
+                if (userIdFromGatewayHeader != null) {
+                    headers.set(USER_ID_HEADER, String.valueOf(userIdFromGatewayHeader));
+                }
+                HttpEntity<ChatBookingRequestDto> entity = new HttpEntity<>(request, headers);
+                ResponseEntity<ChatBookingResponseDto> response = restTemplate.exchange(
+                        url,
+                        HttpMethod.POST,
+                        entity,
+                        ChatBookingResponseDto.class
+                );
+                return response.getBody();
+            });
+        } catch (Exception ex) {
+            throw new IllegalStateException("Không thể đặt phòng qua Core Business Service lúc này: " + ex.getMessage(), ex);
+        }
+    }
+
+    private boolean hasCause(Throwable t, Class<? extends Throwable> target) {
+        Throwable curr = t;
+        while (curr != null) {
+            if (target.isInstance(curr)) return true;
+            curr = curr.getCause();
+        }
+        return false;
+    }
+}
