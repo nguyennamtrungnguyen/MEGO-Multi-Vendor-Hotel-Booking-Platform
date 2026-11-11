@@ -166,7 +166,7 @@ export const HotelDetailPage = () => {
     setActiveNavTab(idStr);
     const el = document.getElementById(idStr);
     if (el) {
-      const yOffset = -140;
+      const yOffset = -180;
       const y = el.getBoundingClientRect().top + window.pageYOffset + yOffset;
       window.scrollTo({ top: y, behavior: "smooth" });
     }
