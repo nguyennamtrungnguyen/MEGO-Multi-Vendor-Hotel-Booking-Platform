@@ -1,8 +1,15 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.booking.internal.domain.BookingStatus;
+import com.mego.backend.booking.internal.entity.Booking;
+import com.mego.backend.booking.internal.repository.BookingRepository;
+import com.mego.backend.hotel.internal.entity.Hotel;
+import com.mego.backend.inventory.internal.entity.RoomType;
+import com.mego.backend.inventory.internal.repository.RoomTypeRepository;
 import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.partner.internal.dto.*;
 import com.mego.backend.promotion.internal.domain.VoucherScope;
+import com.mego.backend.promotion.internal.domain.VoucherType;
 import com.mego.backend.promotion.internal.entity.PromotionVoucher;
 import com.mego.backend.promotion.internal.repository.PromotionVoucherRepository;
 import com.mego.backend.shared.exception.BadRequestException;
@@ -13,24 +20,38 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+/**
+ * Khuyến mãi của khách sạn. Quy tắc kiểm tra giống mock frontend ({@code partnerPromotionApi.ts}),
+ * thống kê 30 ngày tính từ đơn có dùng mã của khách sạn.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class PartnerPromotionService {
 
+    static final Pattern CODE_PATTERN = Pattern.compile("^[A-Z0-9]{4,20}$");
+    static final int STATS_WINDOW_DAYS = 30;
+    private static final BigDecimal MIN_FIXED = new BigDecimal("10000");
+    private static final BigDecimal MAX_FIXED = new BigDecimal("50000000");
+
     private final PromotionVoucherRepository promotionVoucherRepository;
+    private final BookingRepository bookingRepository;
+    private final RoomTypeRepository roomTypeRepository;
     private final PartnerAuthHelper authHelper;
 
     /** Mã khuyến mãi thuộc khách sạn của đối tác; mã của sàn (PLATFORM) không sửa được ở đây → 404. */
     private PromotionVoucher ownedVoucher(Long id) {
         PromotionVoucher v = promotionVoucherRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PromotionVoucher", "id", id));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chương trình khuyến mãi."));
         authHelper.assertOwnsHotel(v.getHotelId());
         return v;
     }
@@ -46,79 +67,90 @@ public class PartnerPromotionService {
     @Transactional(readOnly = true)
     public PromotionStatsDto getPromotionStats(Long hotelId) {
         authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
-        authHelper.assertOwnsHotel(hotelId);
+        Hotel hotel = authHelper.requireOwnedHotel(hotelId);
         List<PromotionVoucher> list = promotionVoucherRepository.findByHotelIdOrderByCreatedAtDesc(hotelId);
-        int total = list.size();
-        int running = (int) list.stream().filter(v -> "RUNNING".equals(calculateStatus(v))).count();
-        int totalRedemptions = list.stream().mapToInt(PromotionVoucher::getUsedCount).sum();
+        LocalDate today = LocalDate.now();
+        Map<String, PromotionVoucher> byCode = new HashMap<>();
+        list.forEach(v -> byCode.put(v.getCode().toUpperCase(Locale.ROOT), v));
+
+        LocalDateTime since = today.minusDays(STATS_WINDOW_DAYS).atStartOfDay();
+        List<Booking> bookings = bookingRepository.findByHotelIdInOrderByCreatedAtDesc(PartnerAuthHelper.bookingHotelKeys(hotel)).stream()
+                .filter(b -> b.getVoucherCode() != null && byCode.containsKey(b.getVoucherCode().trim().toUpperCase(Locale.ROOT)))
+                .filter(b -> b.getStatus() != BookingStatus.CANCELLED)
+                .filter(b -> b.getCreatedAt() != null && !b.getCreatedAt().isBefore(since))
+                .toList();
+
+        BigDecimal discountGiven = BigDecimal.ZERO;
+        for (Booking b : bookings) {
+            discountGiven = discountGiven.add(discountByCode(b, byCode.get(b.getVoucherCode().trim().toUpperCase(Locale.ROOT))));
+        }
 
         return PromotionStatsDto.builder()
-                .total(total)
-                .running(running)
-                .totalRedemptions(totalRedemptions)
-                .bookingsWithCode(totalRedemptions)
-                .revenueWithCode(new BigDecimal("12500000"))
-                .discountGiven(new BigDecimal("1500000"))
+                .total(list.size())
+                .running((int) list.stream().filter(v -> "RUNNING".equals(calculateStatus(v, today))).count())
+                .totalRedemptions(list.stream().mapToInt(PromotionVoucher::getUsedCount).sum())
+                .bookingsWithCode(bookings.size())
+                .revenueWithCode(bookings.stream().map(Booking::getTotal).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .discountGiven(discountGiven)
                 .build();
+    }
+
+    /** Phần giảm do mã của khách sạn (không gồm ưu đãi hạng thành viên của MeGo): min(theo quy tắc mã, giảm thực tế của đơn). */
+    static BigDecimal discountByCode(Booking b, PromotionVoucher v) {
+        if (v == null) return BigDecimal.ZERO;
+        BigDecimal byRule;
+        if (v.getType() == VoucherType.PERCENT) {
+            BigDecimal roomAmount = Optional.ofNullable(b.getPricePerNight()).orElse(BigDecimal.ZERO)
+                    .multiply(BigDecimal.valueOf(Math.max(1, b.getNumberOfNights())))
+                    .multiply(BigDecimal.valueOf(Math.max(1, b.getNumberOfRooms())));
+            byRule = roomAmount.multiply(v.getValue()).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP);
+            if (v.getMaxDiscount() != null) byRule = byRule.min(v.getMaxDiscount());
+        } else {
+            byRule = Optional.ofNullable(v.getValue()).orElse(BigDecimal.ZERO);
+        }
+        BigDecimal actual = Optional.ofNullable(b.getDiscount()).orElse(BigDecimal.ZERO);
+        return byRule.min(actual).max(BigDecimal.ZERO);
     }
 
     @Transactional
     public PromotionDto createPromotion(Long hotelId, PromotionRequest req) {
         authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
         authHelper.assertOwnsHotel(hotelId);
-        if (promotionVoucherRepository.existsByHotelIdAndCode(hotelId, req.getCode())) {
-            throw new BadRequestException("Mã khuyến mãi " + req.getCode() + " đã tồn tại ở khách sạn này.");
-        }
+        Normalized data = normalize(req);
+        validate(data, null, LocalDate.now(), ownRoomTypeIds(hotelId), code -> promotionVoucherRepository.existsByHotelIdAndCode(hotelId, code));
 
         PromotionVoucher v = PromotionVoucher.builder()
                 .hotelId(hotelId)
                 .scope(VoucherScope.PARTNER)
-                .name(req.getName())
-                .code(req.getCode().toUpperCase())
-                .type(req.getType())
-                .value(req.getValue())
-                .maxDiscount(req.getMaxDiscount())
-                .minNights(req.getMinNights() > 0 ? req.getMinNights() : 1)
-                .minOrderAmount(req.getMinOrderAmount())
-                .startDate(LocalDate.parse(req.getStartDate()))
-                .endDate(LocalDate.parse(req.getEndDate()))
-                .weekdays(req.getWeekdays() != null ? new ArrayList<>(req.getWeekdays()) : List.of(1, 2, 3, 4, 5, 6, 7))
-                .roomTypeIds(req.getRoomTypeIds() != null ? new ArrayList<>(req.getRoomTypeIds()) : List.of())
-                .usageLimit(req.getUsageLimit())
                 .usedCount(0)
                 .active(true)
                 .build();
-
-        PromotionVoucher saved = promotionVoucherRepository.save(v);
-        return toDto(saved);
+        apply(v, data);
+        return toDto(promotionVoucherRepository.save(v));
     }
 
     @Transactional
     public PromotionDto updatePromotion(Long id, PromotionRequest req) {
         authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
         PromotionVoucher v = ownedVoucher(id);
-
-        v.setName(req.getName());
-        v.setCode(req.getCode().toUpperCase());
-        v.setType(req.getType());
-        v.setValue(req.getValue());
-        v.setMaxDiscount(req.getMaxDiscount());
-        v.setMinNights(req.getMinNights());
-        v.setMinOrderAmount(req.getMinOrderAmount());
-        v.setStartDate(LocalDate.parse(req.getStartDate()));
-        v.setEndDate(LocalDate.parse(req.getEndDate()));
-        if (req.getWeekdays() != null) v.setWeekdays(new ArrayList<>(req.getWeekdays()));
-        if (req.getRoomTypeIds() != null) v.setRoomTypeIds(new ArrayList<>(req.getRoomTypeIds()));
-        v.setUsageLimit(req.getUsageLimit());
-
-        promotionVoucherRepository.save(v);
-        return toDto(v);
+        LocalDate today = LocalDate.now();
+        if (v.getEndDate() != null && v.getEndDate().isBefore(today)) {
+            throw new BadRequestException("Chương trình đã kết thúc, không thể sửa.");
+        }
+        Normalized data = normalize(req);
+        validate(data, v, today, ownRoomTypeIds(v.getHotelId()),
+                code -> !code.equalsIgnoreCase(v.getCode()) && promotionVoucherRepository.existsByHotelIdAndCode(v.getHotelId(), code));
+        apply(v, data);
+        return toDto(promotionVoucherRepository.save(v));
     }
 
     @Transactional
     public PromotionDto setPromotionActive(Long id, boolean active) {
         authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
         PromotionVoucher v = ownedVoucher(id);
+        if (v.getEndDate() != null && v.getEndDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("Chương trình đã kết thúc.");
+        }
         v.setActive(active);
         promotionVoucherRepository.save(v);
         return toDto(v);
@@ -129,13 +161,105 @@ public class PartnerPromotionService {
         authHelper.requirePermission(PartnerPermission.PROMOTION_MANAGE);
         PromotionVoucher v = ownedVoucher(id);
         if (v.getUsedCount() > 0) {
-            throw new BadRequestException("Mã khuyến mãi đã có lượt sử dụng, không thể xóa.");
+            throw new BadRequestException("Mã đã có khách sử dụng nên không xóa được, hãy tạm dừng chương trình.");
         }
         promotionVoucherRepository.delete(v);
     }
 
-    private String calculateStatus(PromotionVoucher v) {
-        LocalDate today = LocalDate.now();
+    // ── Kiểm tra dữ liệu ──────────────────────────────────────────────────────
+
+    /** Dữ liệu đã chuẩn hóa từ request (cắt khoảng trắng, mã in hoa, bỏ trùng thứ / hạng phòng). */
+    record Normalized(String name, String code, VoucherType type, BigDecimal value, BigDecimal maxDiscount, int minNights,
+                      BigDecimal minOrderAmount, LocalDate startDate, LocalDate endDate, List<Integer> weekdays,
+                      List<Long> roomTypeIds, Integer usageLimit) {
+    }
+
+    static Normalized normalize(PromotionRequest req) {
+        if (req == null) throw new BadRequestException("Thiếu dữ liệu khuyến mãi.");
+        String name = req.getName() == null ? "" : req.getName().trim().replaceAll("\\s+", " ");
+        String code = req.getCode() == null ? "" : req.getCode().trim().toUpperCase(Locale.ROOT);
+        List<Integer> weekdays = req.getWeekdays() == null ? List.of() : req.getWeekdays().stream().filter(Objects::nonNull).distinct().sorted().toList();
+        List<Long> roomTypeIds = req.getRoomTypeIds() == null ? List.of() : req.getRoomTypeIds().stream().filter(Objects::nonNull).distinct().sorted().toList();
+        return new Normalized(name, code, req.getType(), req.getValue(), req.getMaxDiscount(), req.getMinNights(),
+                req.getMinOrderAmount(), parseDate(req.getStartDate(), "bắt đầu"), parseDate(req.getEndDate(), "kết thúc"),
+                weekdays, roomTypeIds, req.getUsageLimit());
+    }
+
+    /**
+     * Quy tắc như form frontend. {@code current} = mã đang sửa (null khi tạo mới);
+     * {@code codeTaken} trả true nếu mã đã có ở khách sạn (không tính chính nó).
+     */
+    static void validate(Normalized d, PromotionVoucher current, LocalDate today, Set<Long> ownRoomTypeIds,
+                         java.util.function.Predicate<String> codeTaken) {
+        if (d.name().length() < 3 || d.name().length() > 60) throw new BadRequestException("Tên chương trình từ 3 đến 60 ký tự.");
+        if (!CODE_PATTERN.matcher(d.code()).matches()) throw new BadRequestException("Mã gồm 4–20 chữ in hoa hoặc số, không dấu, không khoảng trắng.");
+        if (d.code().startsWith("MEGO")) throw new BadRequestException("Tiền tố MEGO dành cho mã của sàn.");
+        int used = current != null ? current.getUsedCount() : 0;
+        if (current != null && used > 0 && !current.getCode().equalsIgnoreCase(d.code())) {
+            throw new BadRequestException("Mã đã có khách sử dụng, không thể đổi.");
+        }
+        if (codeTaken.test(d.code())) throw new BadRequestException("Mã " + d.code() + " đã tồn tại ở khách sạn này.");
+        if (d.type() == null) throw new BadRequestException("Vui lòng chọn loại giảm giá.");
+        BigDecimal value = d.value();
+        if (d.type() == VoucherType.PERCENT) {
+            if (!isInteger(value) || value.compareTo(BigDecimal.ONE) < 0 || value.compareTo(new BigDecimal("90")) > 0) {
+                throw new BadRequestException("Phần trăm giảm từ 1 đến 90.");
+            }
+        } else if (!isInteger(value) || value.compareTo(MIN_FIXED) < 0 || value.compareTo(MAX_FIXED) > 0) {
+            throw new BadRequestException("Số tiền giảm từ 10.000 ₫ đến 50.000.000 ₫.");
+        }
+        if (d.maxDiscount() != null && (d.type() != VoucherType.PERCENT || d.maxDiscount().compareTo(MIN_FIXED) < 0)) {
+            throw new BadRequestException("Giảm tối đa chỉ áp dụng cho giảm theo %, tối thiểu 10.000 ₫.");
+        }
+        if (d.minOrderAmount() != null && d.minOrderAmount().signum() < 0) throw new BadRequestException("Giá trị đơn tối thiểu không âm.");
+        if (d.type() == VoucherType.FIXED_AMOUNT && d.minOrderAmount() != null && d.minOrderAmount().compareTo(value) <= 0) {
+            throw new BadRequestException("Đơn tối thiểu phải lớn hơn số tiền giảm.");
+        }
+        if (d.minNights() < 1 || d.minNights() > 30) throw new BadRequestException("Số đêm tối thiểu từ 1 đến 30.");
+        if (d.startDate().isAfter(d.endDate())) throw new BadRequestException("Ngày kết thúc phải sau ngày bắt đầu.");
+        if (d.endDate().isBefore(today)) throw new BadRequestException("Ngày kết thúc không được ở quá khứ.");
+        if (ChronoUnit.DAYS.between(d.startDate(), d.endDate()) + 1 > 366) throw new BadRequestException("Thời gian hiệu lực tối đa 366 ngày.");
+        if (d.weekdays().isEmpty()) throw new BadRequestException("Chọn ít nhất một thứ áp dụng.");
+        if (d.weekdays().stream().anyMatch(w -> w < 1 || w > 7)) throw new BadRequestException("Thứ áp dụng phải từ 1 (Thứ Hai) đến 7 (Chủ nhật).");
+        if (d.roomTypeIds().stream().anyMatch(id -> !ownRoomTypeIds.contains(id))) throw new BadRequestException("Hạng phòng không thuộc khách sạn.");
+        if (d.usageLimit() != null && d.usageLimit() < Math.max(1, used)) {
+            throw new BadRequestException(used > 0 ? "Giới hạn không nhỏ hơn số lượt đã dùng (" + used + ")." : "Giới hạn lượt dùng tối thiểu 1.");
+        }
+    }
+
+    private static void apply(PromotionVoucher v, Normalized d) {
+        v.setName(d.name());
+        v.setCode(d.code());
+        v.setType(d.type());
+        v.setValue(d.value());
+        v.setMaxDiscount(d.maxDiscount());
+        v.setMinNights(d.minNights());
+        v.setMinOrderAmount(d.minOrderAmount());
+        v.setStartDate(d.startDate());
+        v.setEndDate(d.endDate());
+        v.setWeekdays(new ArrayList<>(d.weekdays()));
+        v.setRoomTypeIds(new ArrayList<>(d.roomTypeIds()));
+        v.setUsageLimit(d.usageLimit());
+    }
+
+    private Set<Long> ownRoomTypeIds(Long hotelId) {
+        return roomTypeRepository.findByHotelId(hotelId).stream().map(RoomType::getId).collect(Collectors.toSet());
+    }
+
+    private static boolean isInteger(BigDecimal v) {
+        return v != null && v.stripTrailingZeros().scale() <= 0;
+    }
+
+    private static LocalDate parseDate(String value, String label) {
+        if (value == null || value.isBlank()) throw new BadRequestException("Vui lòng chọn ngày " + label + ".");
+        try {
+            return LocalDate.parse(value.trim());
+        } catch (DateTimeParseException e) {
+            throw new BadRequestException("Ngày " + label + " không hợp lệ (yyyy-MM-dd).");
+        }
+    }
+
+    static String calculateStatus(PromotionVoucher v, LocalDate today) {
         if (v.getEndDate().isBefore(today)) return "EXPIRED";
         if (v.getUsageLimit() != null && v.getUsedCount() >= v.getUsageLimit()) return "EXHAUSTED";
         if (!v.isActive()) return "PAUSED";
@@ -163,8 +287,7 @@ public class PartnerPromotionService {
                 .usedCount(v.getUsedCount())
                 .active(v.isActive())
                 .createdAt(v.getCreatedAt() != null ? v.getCreatedAt().toString() : LocalDateTime.now().toString())
-                .status(calculateStatus(v))
+                .status(calculateStatus(v, LocalDate.now()))
                 .build();
     }
 }
-

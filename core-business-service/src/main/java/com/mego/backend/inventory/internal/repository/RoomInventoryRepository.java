@@ -107,6 +107,23 @@ public interface RoomInventoryRepository extends JpaRepository<RoomInventory, Lo
             @Param("checkOut") LocalDate checkOut
     );
 
+    /** Các đêm từ {@code from} trở đi của một hạng phòng, có khóa (đổi tổng số phòng của hạng). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT ri FROM RoomInventory ri
+            WHERE ri.roomType.id = :roomTypeId
+              AND ri.date >= :from
+            ORDER BY ri.date ASC
+            """)
+    List<RoomInventory> findAndLockByRoomTypeIdAndDateFrom(
+            @Param("roomTypeId") Long roomTypeId,
+            @Param("from") LocalDate from
+    );
+
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("DELETE FROM RoomInventory ri WHERE ri.roomType.id = :roomTypeId")
+    int deleteByRoomTypeId(@Param("roomTypeId") Long roomTypeId);
+
     // -----------------------------------------------------------------------
     // Query kiểm tra đủ phòng trong TOÀN BỘ các đêm
     // -----------------------------------------------------------------------

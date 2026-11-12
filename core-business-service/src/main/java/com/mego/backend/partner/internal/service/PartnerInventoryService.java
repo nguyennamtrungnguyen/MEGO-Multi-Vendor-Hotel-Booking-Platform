@@ -35,8 +35,13 @@ public class PartnerInventoryService {
     public List<RoomInventoryDto> getInventory(Long hotelId, String fromStr, String toStr) {
         authHelper.requirePermission(PartnerPermission.RATE_VIEW);
         authHelper.assertOwnsHotel(hotelId);
-        LocalDate from = LocalDate.parse(fromStr);
-        LocalDate to = LocalDate.parse(toStr);
+        LocalDate from = parseDate(fromStr, "bắt đầu");
+        LocalDate to = parseDate(toStr, "kết thúc");
+        if (to.isBefore(from)) throw new BadRequestException("Khoảng ngày không hợp lệ.");
+        if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_BULK_DAYS) {
+            throw new BadRequestException("Chỉ xem tối đa " + MAX_BULK_DAYS + " ngày mỗi lần.");
+        }
+        LocalDate today = LocalDate.now();
         List<RoomType> roomTypes = roomTypeRepository.findByHotelId(hotelId);
         List<Long> typeIds = roomTypes.stream().map(RoomType::getId).collect(Collectors.toList());
         if (typeIds.isEmpty()) return List.of();
@@ -58,7 +63,6 @@ public class PartnerInventoryService {
                 if (ri != null) {
                     result.add(toDto(ri));
                 } else {
-                    // synthesize or persist default
                     RoomInventory newRi = RoomInventory.builder()
                             .roomType(rt)
                             .date(d)
@@ -68,8 +72,9 @@ public class PartnerInventoryService {
                             .price(null)
                             .closed(false)
                             .build();
-                    RoomInventory saved = roomInventoryRepository.save(newRi);
-                    result.add(toDto(saved));
+                    // Ngày đã qua chỉ để xem (ô bị khóa trên giao diện) → không ghi DB.
+                    // Ngày tới vẫn tạo dòng vì giao diện sửa từng ô theo id (PATCH /partner/inventory/{id}).
+                    result.add(toDto(d.isBefore(today) ? newRi : roomInventoryRepository.save(newRi)));
                 }
             }
         }

@@ -2,6 +2,9 @@ package com.mego.backend.partner.internal.service;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mego.backend.booking.internal.entity.Booking;
+import com.mego.backend.booking.internal.repository.BookingRepository;
+import com.mego.backend.hotel.internal.entity.Hotel;
 import com.mego.backend.partner.internal.dto.*;
 import com.mego.backend.partner.internal.entity.PartnerProfile;
 import com.mego.backend.partner.internal.entity.SupportTicket;
@@ -45,6 +48,7 @@ public class PartnerSupportService {
     private final TicketMessageRepository messageRepository;
     private final PartnerAuthHelper authHelper;
     private final FileStorageService fileStorageService;
+    private final BookingRepository bookingRepository;
 
     public SupportContactDto getContact() {
         return SupportContactDto.builder()
@@ -79,6 +83,7 @@ public class PartnerSupportService {
         String priority = req.getPriority() == null ? "" : req.getPriority().trim().toUpperCase();
         if (!SLA_MINUTES.containsKey(priority)) throw new BadRequestException("Mức ưu tiên không hợp lệ.");
         List<String> bookingCodes = normalizeBookingCodes(req.getRelatedBookingCodes());
+        assertBookingCodesOwned(bookingCodes, req.getHotelId());
 
         List<TicketAttachmentDto> attachments = storeAttachments(files);
 
@@ -204,6 +209,28 @@ public class PartnerSupportService {
         } catch (Exception e) {
             log.warn("[PartnerSupportService] attachments_json không đọc được: {}", e.getMessage());
             return List.of();
+        }
+    }
+
+    /**
+     * Mã đơn đính kèm phải là đơn của khách sạn thuộc đối tác (và đúng khách sạn của ticket nếu có chọn),
+     * để ticket không trỏ tới đơn của đối tác khác.
+     */
+    private void assertBookingCodesOwned(List<String> codes, Long hotelId) {
+        if (codes.isEmpty()) return;
+        List<Hotel> hotels = authHelper.getPartnerHotels().stream()
+                .filter(h -> hotelId == null || h.getId().equals(hotelId))
+                .toList();
+        Set<String> keys = hotels.stream()
+                .flatMap(h -> PartnerAuthHelper.bookingHotelKeys(h).stream())
+                .map(k -> k.toLowerCase())
+                .collect(Collectors.toSet());
+        for (String code : codes) {
+            Booking booking = bookingRepository.findByBookingCode(code).orElse(null);
+            if (booking == null || booking.getHotelId() == null || !keys.contains(booking.getHotelId().trim().toLowerCase())) {
+                throw new BadRequestException("Không tìm thấy đơn " + code
+                        + (hotelId != null ? " ở khách sạn đã chọn." : " thuộc khách sạn của bạn."));
+            }
         }
     }
 
