@@ -29,6 +29,7 @@ public class AdminPartnerService {
     private final PartnerProfileRepository partnerProfileRepository;
     private final AdminAuditLogService auditLogService;
     private final UserRepository userRepository;
+    private final com.mego.backend.partner.internal.service.PartnerHotelProvisioningService hotelProvisioningService;
 
     private static final String NOT_PROVIDED = "Chưa cung cấp";
 
@@ -103,6 +104,8 @@ public class AdminPartnerService {
                     p.setApprovalStatus(PartnerApprovalStatus.APPROVED);
                     p.setRejectReason(null);
                     partnerProfileRepository.save(p);
+                    // Đối tác mới chưa có khách sạn → tạo khách sạn nháp (chờ admin duyệt mở bán) để quản lý được ngay
+                    hotelProvisioningService.provisionDraftHotel(app, p);
                 });
                 // Admin đã thẩm định: kích hoạt tài khoản nếu đối tác chưa xác minh OTP
                 userRepository.findById(app.getUserId()).ifPresent(u -> {

@@ -5,6 +5,8 @@ import com.mego.backend.auth.internal.repository.UserRepository;
 import com.mego.backend.hotel.internal.entity.Hotel;
 import com.mego.backend.hotel.internal.repository.HotelRepository;
 import com.mego.backend.partner.internal.domain.PartnerApprovalStatus;
+import com.mego.backend.partner.internal.domain.PartnerPermission;
+import com.mego.backend.partner.internal.dto.PartnerMeDto;
 import com.mego.backend.partner.internal.entity.PartnerProfile;
 import com.mego.backend.partner.internal.entity.PartnerStaff;
 import com.mego.backend.partner.internal.repository.PartnerProfileRepository;
@@ -90,6 +92,65 @@ public class PartnerAuthHelper {
             throw new AccessDeniedException("Hồ sơ đối tác chưa được MeGo duyệt. Vui lòng theo dõi trạng thái hồ sơ.");
         }
         return profile;
+    }
+
+    /**
+     * Chủ cơ sở luôn qua; nhân viên phải được cấp {@code permission}, ngược lại 403.
+     * Gọi ở đầu các hàm service của partner (bổ sung cho kiểm tra quyền sở hữu dữ liệu).
+     */
+    public void requirePermission(PartnerPermission permission) {
+        User user = getCurrentUser();
+        if (partnerProfileRepository.findByUserId(user.getId()).isPresent()) return;
+        PartnerStaff staff = currentStaff(user)
+                .orElseThrow(() -> new AccessDeniedException("Tài khoản chưa gắn với hồ sơ đối tác nào."));
+        if (staff.getPermissions() == null || !staff.getPermissions().contains(permission.name())) {
+            throw new AccessDeniedException("Bạn chưa được cấp quyền \"" + permission.label()
+                    + "\". Vui lòng liên hệ chủ cơ sở.");
+        }
+    }
+
+    /** Thông tin người đang đăng nhập cho {@code GET /api/partner/me} (đọc PartnerProfile lazy của nhân viên → cần transaction). */
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public PartnerMeDto describeCurrentUser() {
+        User user = getCurrentUser();
+        Optional<PartnerProfile> owner = partnerProfileRepository.findByUserId(user.getId());
+        if (owner.isPresent()) {
+            return PartnerMeDto.builder()
+                    .userId(user.getId())
+                    .email(user.getEmail())
+                    .fullName(user.getFullName())
+                    .role("PARTNER")
+                    .owner(true)
+                    .partnerProfileId(owner.get().getId())
+                    .businessName(owner.get().getBusinessName())
+                    .approvalStatus(owner.get().getApprovalStatus() != null ? owner.get().getApprovalStatus().name() : null)
+                    .hotelId(null)
+                    .position(null)
+                    .permissions(java.util.Arrays.stream(PartnerPermission.values()).map(Enum::name).toList())
+                    .build();
+        }
+        PartnerStaff staff = currentStaff(user)
+                .orElseThrow(() -> new AccessDeniedException("Tài khoản chưa gắn với hồ sơ đối tác nào."));
+        PartnerProfile profile = staff.getPartnerProfile();
+        return PartnerMeDto.builder()
+                .userId(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .role("PARTNER_STAFF")
+                .owner(false)
+                .partnerProfileId(profile != null ? profile.getId() : null)
+                .businessName(profile != null ? profile.getBusinessName() : null)
+                .approvalStatus(profile != null && profile.getApprovalStatus() != null ? profile.getApprovalStatus().name() : null)
+                .hotelId(staff.getHotelId())
+                .position(staff.getPosition())
+                .permissions(staff.getPermissions() != null ? new ArrayList<>(staff.getPermissions()) : List.of())
+                .build();
+    }
+
+    /** Mọi khách sạn của một hồ sơ đối tác (ví, đối soát của admin): không lọc theo người đăng nhập. */
+    public List<Hotel> hotelsOfProfile(Long partnerProfileId) {
+        if (partnerProfileId == null) return List.of();
+        return hotelRepository.findByPartnerProfileId(partnerProfileId);
     }
 
     public boolean ownsHotel(Long hotelId) {

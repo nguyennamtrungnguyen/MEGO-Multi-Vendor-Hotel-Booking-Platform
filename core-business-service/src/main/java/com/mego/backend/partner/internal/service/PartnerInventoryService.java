@@ -1,5 +1,6 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.inventory.internal.entity.RoomInventory;
 import com.mego.backend.inventory.internal.entity.RoomType;
 import com.mego.backend.inventory.internal.repository.RoomInventoryRepository;
@@ -32,9 +33,15 @@ public class PartnerInventoryService {
 
     @Transactional
     public List<RoomInventoryDto> getInventory(Long hotelId, String fromStr, String toStr) {
+        authHelper.requirePermission(PartnerPermission.RATE_VIEW);
         authHelper.assertOwnsHotel(hotelId);
-        LocalDate from = LocalDate.parse(fromStr);
-        LocalDate to = LocalDate.parse(toStr);
+        LocalDate from = parseDate(fromStr, "bắt đầu");
+        LocalDate to = parseDate(toStr, "kết thúc");
+        if (to.isBefore(from)) throw new BadRequestException("Khoảng ngày không hợp lệ.");
+        if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_BULK_DAYS) {
+            throw new BadRequestException("Chỉ xem tối đa " + MAX_BULK_DAYS + " ngày mỗi lần.");
+        }
+        LocalDate today = LocalDate.now();
         List<RoomType> roomTypes = roomTypeRepository.findByHotelId(hotelId);
         List<Long> typeIds = roomTypes.stream().map(RoomType::getId).collect(Collectors.toList());
         if (typeIds.isEmpty()) return List.of();
@@ -56,7 +63,6 @@ public class PartnerInventoryService {
                 if (ri != null) {
                     result.add(toDto(ri));
                 } else {
-                    // synthesize or persist default
                     RoomInventory newRi = RoomInventory.builder()
                             .roomType(rt)
                             .date(d)
@@ -66,8 +72,9 @@ public class PartnerInventoryService {
                             .price(null)
                             .closed(false)
                             .build();
-                    RoomInventory saved = roomInventoryRepository.save(newRi);
-                    result.add(toDto(saved));
+                    // Ngày đã qua chỉ để xem (ô bị khóa trên giao diện) → không ghi DB.
+                    // Ngày tới vẫn tạo dòng vì giao diện sửa từng ô theo id (PATCH /partner/inventory/{id}).
+                    result.add(toDto(d.isBefore(today) ? newRi : roomInventoryRepository.save(newRi)));
                 }
             }
         }
@@ -80,6 +87,8 @@ public class PartnerInventoryService {
         RoomInventory ri = roomInventoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("RoomInventory", "id", id));
         authHelper.assertOwnsHotel(ri.getRoomType() != null ? ri.getRoomType().getHotelId() : null);
+        if (req.getPrice() != null) authHelper.requirePermission(PartnerPermission.RATE_EDIT);
+        if (req.getAvailableRooms() != null || req.getClosed() != null) authHelper.requirePermission(PartnerPermission.INVENTORY_STOP_SELL);
 
         if (req.getVersion() != null && ri.getVersion() != null && !req.getVersion().equals(ri.getVersion())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Dữ liệu vừa được cập nhật bởi người khác, vui lòng tải lại.");
@@ -121,6 +130,10 @@ public class PartnerInventoryService {
             throw new BadRequestException("Mỗi lần cập nhật tối đa " + MAX_BULK_DAYS + " ngày.");
         }
         validateBulkAdjust(req);
+        if (req.getPrice() != null && req.getPrice().getMode() != null) authHelper.requirePermission(PartnerPermission.RATE_EDIT);
+        if ((req.getAllotment() != null && req.getAllotment().getMode() != null) || req.getClosed() != null) {
+            authHelper.requirePermission(PartnerPermission.INVENTORY_STOP_SELL);
+        }
         Set<Integer> targetWeekdays = req.getWeekdays() != null ? new HashSet<>(req.getWeekdays()) : Set.of(1, 2, 3, 4, 5, 6, 7);
         LocalDate today = LocalDate.now();
 

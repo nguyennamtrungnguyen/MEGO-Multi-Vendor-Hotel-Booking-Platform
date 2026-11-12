@@ -28,6 +28,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
      */
     List<Booking> findByHotelIdInOrderByCreatedAtDesc(java.util.Collection<String> hotelIds);
 
+    /** Có đơn nào (mọi trạng thái) đặt hạng phòng này không; {@code room_type_id} lưu "5" hoặc "room-5". */
+    boolean existsByRoomTypeIdIn(java.util.Collection<String> roomTypeIds);
+
+    /** Có đơn còn hiệu lực (đã xác nhận / đang ở) được gán vào buồng này không. */
+    boolean existsByRoomIdAndStatusIn(Long roomId, java.util.Collection<com.mego.backend.booking.internal.domain.BookingStatus> statuses);
+
     /** Đơn chờ thanh toán chưa trả tiền đã quá hạn giữ chỗ (job dọn đơn hết hạn). */
     List<Booking> findByStatusAndPaymentStatusAndHoldUntilBefore(
             com.mego.backend.booking.internal.domain.BookingStatus status,

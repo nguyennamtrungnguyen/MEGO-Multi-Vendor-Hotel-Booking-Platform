@@ -18,6 +18,11 @@ public interface PartnerProfileRepository extends JpaRepository<PartnerProfile, 
     /** Tìm hồ sơ đối tác theo userId (quan hệ 1-1). */
     Optional<PartnerProfile> findByUserId(Long userId);
 
+    /** Khóa hồ sơ đối tác khi tạo lệnh rút tiền: hai lệnh song song của cùng đối tác chạy lần lượt, không rút vượt số dư. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("SELECT p FROM PartnerProfile p WHERE p.id = :id")
+    Optional<PartnerProfile> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);
+
     /** Kiểm tra user đã có hồ sơ đối tác chưa. */
     boolean existsByUserId(Long userId);
 

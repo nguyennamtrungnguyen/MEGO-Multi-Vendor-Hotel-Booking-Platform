@@ -34,6 +34,153 @@ public class CoreDataSeeder implements ApplicationRunner {
         } catch (Exception ex) {
             log.warn("[CoreDataSeeder] Bỏ qua đồng bộ dữ liệu mẫu: {}", ex.getMessage());
         }
+        // Các bước sửa / bổ sung dữ liệu mẫu chạy cả trên DB đã có dữ liệu; chạy lại nhiều lần không sao
+        runStep("sửa chủ sở hữu khách sạn mẫu", this::fixSeedHotelOwnership);
+        runStep("tạo phòng vật lý", this::seedPhysicalRoomsIfMissing);
+        runStep("tạo nhân viên mẫu", this::seedPartnerStaff);
+        runStep("tạo hồ sơ đăng ký mẫu", this::seedPartnerApplications);
+    }
+
+    private void runStep(String name, Runnable step) {
+        try {
+            step.run();
+        } catch (Exception ex) {
+            log.warn("[CoreDataSeeder] Bỏ qua bước {}: {}", name, ex.getMessage());
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Sửa / bổ sung dữ liệu mẫu cho luồng đối tác
+    // -----------------------------------------------------------------------
+
+    /** Chủ sở hữu đúng của các khách sạn mẫu (theo email đối tác, không dùng id viết cứng). */
+    private static final java.util.Map<String, String> SEED_HOTEL_OWNERS = java.util.Map.of(
+            "grand-sunrise-boutique-hotel-da-nang", "partner@sunrise-danang.vn",
+            "jw-marriott-phu-quoc", "partner@sunrise-danang.vn",
+            "vinpearl-resort-spa-nha-trang", "partner@sunrise-danang.vn",
+            "furama-resort-da-nang", "partner@mego.vn",
+            "intercontinental-danang-sun-peninsula", "partner@mego.vn",
+            "dalat-edensee-lake-resort", "partner@mego.vn",
+            "the-imperial-hotel-vung-tau", "partner@mego.vn",
+            "saigon-luxury-hotel-center", "partner@mego.vn");
+
+    /**
+     * Trước đây khách sạn mẫu gán partner_profile_id = 1/2/3 viết cứng: đối tác chưa được duyệt sở hữu 3 khách sạn
+     * đang bán và Grand Sunrise không thuộc tài khoản mang tên Grand Sunrise. Chỉ sửa khách sạn đang lệch.
+     */
+    private void fixSeedHotelOwnership() {
+        for (var entry : SEED_HOTEL_OWNERS.entrySet()) {
+            Long profileId = profileIdByEmail(entry.getValue());
+            if (profileId == null) continue;
+            int changed = jdbcTemplate.update(
+                    "UPDATE hotel_hotels SET partner_profile_id = ?, updated_at = NOW() WHERE slug = ? AND partner_profile_id <> ?",
+                    profileId, entry.getKey(), profileId);
+            if (changed > 0) {
+                log.info("[CoreDataSeeder] Chuyển khách sạn mẫu {} sang đối tác {}", entry.getKey(), entry.getValue());
+            }
+        }
+    }
+
+    /** Hạng phòng chưa có phòng vật lý → tạo đủ total_rooms phòng (số phòng = tầng x 100 + thứ tự) để check-in gán được phòng. */
+    private void seedPhysicalRoomsIfMissing() {
+        java.util.List<java.util.Map<String, Object>> types = jdbcTemplate.queryForList("""
+                SELECT rt.id, rt.hotel_id, rt.total_rooms
+                FROM inventory_room_types rt
+                WHERE NOT EXISTS (SELECT 1 FROM inventory_rooms r WHERE r.room_type_id = rt.id)
+                ORDER BY rt.hotel_id, rt.id
+                """);
+        int created = 0;
+        for (var t : types) {
+            Long typeId = ((Number) t.get("id")).longValue();
+            Long hotelId = ((Number) t.get("hotel_id")).longValue();
+            int total = Math.min(((Number) t.get("total_rooms")).intValue(), 99);
+            // Tầng = thứ tự hạng phòng trong khách sạn (hạng đầu tầng 1, hạng thứ hai tầng 2...)
+            Integer floor = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM inventory_room_types WHERE hotel_id = ? AND id <= ?", Integer.class, hotelId, typeId);
+            for (int i = 1; i <= total; i++) {
+                jdbcTemplate.update("""
+                        INSERT INTO inventory_rooms (room_type_id, room_number, floor, status, created_at, updated_at)
+                        VALUES (?, ?, ?, 'AVAILABLE', NOW(), NOW())
+                        """, typeId, String.valueOf(floor * 100 + i), floor);
+                created++;
+            }
+        }
+        if (created > 0) log.info("[CoreDataSeeder] Đã tạo {} phòng vật lý cho {} hạng phòng", created, types.size());
+    }
+
+    /** Nhân viên lễ tân mẫu của partner@mego.vn (đăng nhập được, quyền xem đơn + nhận/trả phòng). */
+    private void seedPartnerStaff() {
+        Long ownerProfileId = profileIdByEmail("partner@mego.vn");
+        if (ownerProfileId == null) return;
+        Long staffUserId = upsertUser("staff@mego.vn", "Staff@123", "Trần Thu Hà (Lễ tân)", "0905666777",
+                "PARTNER_STAFF", "ACTIVE", true, 0);
+        Integer exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM partner_staffs WHERE user_id = ?", Integer.class, staffUserId);
+        if (exists != null && exists > 0) return;
+        jdbcTemplate.update("""
+                INSERT INTO partner_staffs (partner_profile_id, user_id, position, hotel_id, created_at, updated_at)
+                VALUES (?, ?, 'FRONT_DESK', NULL, NOW(), NOW())
+                """, ownerProfileId, staffUserId);
+        Long staffId = jdbcTemplate.queryForObject("SELECT id FROM partner_staffs WHERE user_id = ?", Long.class, staffUserId);
+        for (String permission : new String[]{"BOOKING_VIEW", "BOOKING_CHECKIN_CHECKOUT"}) {
+            jdbcTemplate.update("INSERT INTO partner_staff_permissions (staff_id, permission) VALUES (?, ?)", staffId, permission);
+        }
+        log.info("[CoreDataSeeder] Đã tạo nhân viên mẫu staff@mego.vn");
+    }
+
+    /** Hồ sơ đăng ký cho đối tác chờ duyệt / bị từ chối để trang "Theo dõi trạng thái hồ sơ" có dữ liệu. */
+    private void seedPartnerApplications() {
+        seedApplication("partner.pending@mego.vn", "MG-VN-2026-SEED1", "Phạm Quốc Bảo", "Khu nghỉ dưỡng Lavender Đà Lạt",
+                "RESORT", 24, "4", "Hồ Tuyền Lâm, Phường 4, Đà Lạt", "0938111222", "ACB", "8899112233", "PHAM QUOC BAO",
+                "PENDING", null);
+        seedApplication("partner.rejected@mego.vn", "MG-VN-2026-SEED2", "Võ Thanh Tùng", "Homestay Biển Xanh",
+                "HOMESTAY", 8, "2", "120 Thùy Vân, TP. Vũng Tàu", "0977333444", "MB", "999988887777", "VO THANH TUNG",
+                "REJECTED", "Chưa bổ sung đầy đủ giấy chứng nhận đủ điều kiện PCCC và giấy phép kinh doanh lưu trú.");
+    }
+
+    private void seedApplication(String email, String code, String repName, String propertyName, String category, int totalRooms,
+                                 String stars, String address, String phone, String bank, String account, String holder,
+                                 String status, String rejectReason) {
+        Long userId = jdbcTemplate.query("SELECT id FROM auth_users WHERE email = ?",
+                rs -> rs.next() ? rs.getLong(1) : null, email);
+        if (userId == null) return;
+        Integer exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM partner_applications WHERE user_id = ? OR code = ?", Integer.class, userId, code);
+        if (exists != null && exists > 0) return;
+        String snapshot;
+        try {
+            snapshot = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(new java.util.LinkedHashMap<String, Object>() {{
+                put("representativeName", repName);
+                put("phone", phone);
+                put("email", email);
+                put("propertyName", propertyName);
+                put("starRating", stars);
+                put("hotelCategory", category);
+                put("address", address);
+                put("totalRooms", String.valueOf(totalRooms));
+                put("bankCode", bank);
+                put("accountNumber", account);
+                put("accountHolder", holder);
+                put("bankBranch", "");
+                put("payoutCycle", "MONTHLY");
+                put("acceptedTerms", true);
+            }});
+        } catch (Exception e) {
+            snapshot = "{}";
+        }
+        jdbcTemplate.update("""
+                INSERT INTO partner_applications
+                (code, user_id, representative_name, email, property_name, hotel_category, total_rooms, submitted_at, sla_due_at,
+                 status, reject_reason, form_snapshot, documents_json, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, NOW() - INTERVAL 2 DAY, NOW() - INTERVAL 1 DAY, ?, ?, ?, '[]', NOW(), NOW())
+                """, code, userId, repName, email, propertyName, category, totalRooms, status, rejectReason, snapshot);
+        log.info("[CoreDataSeeder] Đã tạo hồ sơ đăng ký mẫu {} cho {}", code, email);
+    }
+
+    private Long profileIdByEmail(String email) {
+        return jdbcTemplate.query("""
+                SELECT p.id FROM partner_profiles p JOIN auth_users u ON u.id = p.user_id WHERE u.email = ? LIMIT 1
+                """, rs -> rs.next() ? rs.getLong(1) : null, email);
     }
 
     private void dropLegacyHotelEmbeddingsTable() {

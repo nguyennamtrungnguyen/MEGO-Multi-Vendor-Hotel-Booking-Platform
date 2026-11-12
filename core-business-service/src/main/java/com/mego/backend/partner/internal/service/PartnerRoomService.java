@@ -1,5 +1,10 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.booking.internal.domain.BookingStatus;
+import com.mego.backend.booking.internal.repository.BookingRepository;
+import com.mego.backend.inventory.internal.entity.RoomInventory;
+import com.mego.backend.inventory.internal.repository.RoomInventoryRepository;
+import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.hotel.HotelChangedEvent;
 import com.mego.backend.inventory.internal.domain.RoomStatus;
 import com.mego.backend.inventory.internal.entity.Room;
@@ -17,6 +22,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -30,6 +38,8 @@ public class PartnerRoomService {
     private final RoomTypeRepository roomTypeRepository;
     private final RoomTypeImageRepository roomTypeImageRepository;
     private final RoomRepository roomRepository;
+    private final RoomInventoryRepository roomInventoryRepository;
+    private final BookingRepository bookingRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final PartnerAuthHelper authHelper;
 
@@ -57,7 +67,9 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomTypeDto createRoomType(Long hotelId, RoomTypeRequest req) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         authHelper.assertOwnsHotel(hotelId);
+        validateRoomType(req);
         RoomType rt = RoomType.builder()
                 .hotelId(hotelId)
                 .name(req.getName())
@@ -92,7 +104,10 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomTypeDto updateRoomType(Long roomTypeId, RoomTypeRequest req) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         RoomType rt = ownedRoomType(roomTypeId);
+        validateRoomType(req);
+        syncFutureInventory(rt, rt.getTotalRooms(), req.getTotalRooms());
 
         rt.setName(req.getName());
         rt.setDescription(req.getDescription());
@@ -130,6 +145,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomTypeDto setRoomTypeActive(Long roomTypeId, boolean active) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         RoomType rt = ownedRoomType(roomTypeId);
         rt.setActive(active);
         roomTypeRepository.save(rt);
@@ -139,10 +155,18 @@ public class PartnerRoomService {
 
     @Transactional
     public void deleteRoomType(Long roomTypeId) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         RoomType rt = ownedRoomType(roomTypeId);
         Long hotelId = rt.getHotelId();
+        // Đơn lưu room_type_id dạng "5" hoặc "room-5"; đã có đơn thì giữ hạng phòng để còn lịch sử, chỉ cho ngừng bán
+        if (bookingRepository.existsByRoomTypeIdIn(List.of(String.valueOf(roomTypeId), "room-" + roomTypeId))) {
+            throw new BadRequestException("Hạng phòng đã có đơn đặt nên không xóa được. Hãy chuyển sang ngừng bán.");
+        }
         List<Room> rooms = roomRepository.findByRoomTypeId(roomTypeId);
         roomRepository.deleteAll(rooms);
+        roomInventoryRepository.deleteByRoomTypeId(roomTypeId);
+        roomTypeImageRepository.deleteAll(roomTypeImageRepository.findByRoomTypeIdOrderBySortOrderAscIdAsc(roomTypeId));
+        rt.getImages().clear();
         roomTypeRepository.delete(rt);
         eventPublisher.publishEvent(new HotelChangedEvent(hotelId, HotelChangedEvent.ChangeType.UPDATED));
     }
@@ -165,6 +189,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomDto createRoom(Long roomTypeId, RoomRequest req) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         RoomType rt = ownedRoomType(roomTypeId);
 
         if (roomRepository.existsByRoomTypeIdAndRoomNumber(roomTypeId, req.getRoomNumber())) {
@@ -182,6 +207,7 @@ public class PartnerRoomService {
 
     @Transactional
     public RoomDto updateRoom(Long roomId, RoomRequest req) {
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
         Room r = ownedRoom(roomId);
 
         Long currentRtId = r.getRoomType() != null ? r.getRoomType().getId() : null;
@@ -200,7 +226,54 @@ public class PartnerRoomService {
 
     @Transactional
     public void deleteRoom(Long roomId) {
-        roomRepository.delete(ownedRoom(roomId));
+        authHelper.requirePermission(PartnerPermission.HOTEL_INFO_EDIT);
+        Room room = ownedRoom(roomId);
+        if (room.getStatus() == RoomStatus.OCCUPIED
+                || bookingRepository.existsByRoomIdAndStatusIn(roomId, List.of(BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN))) {
+            throw new BadRequestException("Buồng " + room.getRoomNumber() + " đang có khách hoặc đã được gán cho đơn, không xóa được.");
+        }
+        roomRepository.delete(room);
+    }
+
+    static final int MAX_TOTAL_ROOMS = 999;
+    private static final BigDecimal MIN_BASE_PRICE = new BigDecimal("50000");
+    private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    static void validateRoomType(RoomTypeRequest req) {
+        if (req == null) throw new BadRequestException("Thiếu dữ liệu hạng phòng.");
+        if (req.getName() == null || req.getName().trim().length() < 2) throw new BadRequestException("Tên hạng phòng tối thiểu 2 ký tự.");
+        if (req.getTotalRooms() < 1 || req.getTotalRooms() > MAX_TOTAL_ROOMS) {
+            throw new BadRequestException("Số phòng của hạng từ 1 đến " + MAX_TOTAL_ROOMS + ".");
+        }
+        if (req.getBasePrice() == null || req.getBasePrice().compareTo(MIN_BASE_PRICE) < 0) {
+            throw new BadRequestException("Giá cơ bản tối thiểu 50.000 ₫.");
+        }
+        if (req.getMaxAdults() < 1) throw new BadRequestException("Số người lớn tối đa phải từ 1.");
+        if (req.getMaxChildren() < 0) throw new BadRequestException("Số trẻ em tối đa không âm.");
+    }
+
+    /**
+     * Đổi tổng số phòng của hạng → cập nhật các đêm tồn kho từ hôm nay trở đi (trước đây chỉ đổi RoomType nên
+     * tồn kho cũ vẫn bán theo số cũ). Số phòng trống đổi theo chênh lệch; không cho giảm dưới số phòng đã bán,
+     * đang giữ hoặc đã khóa tay của bất kỳ đêm nào.
+     */
+    private void syncFutureInventory(RoomType rt, int oldTotal, int newTotal) {
+        if (oldTotal == newTotal) return;
+        List<RoomInventory> nights = roomInventoryRepository.findAndLockByRoomTypeIdAndDateFrom(rt.getId(), LocalDate.now());
+        for (RoomInventory n : nights) {
+            int committed = n.getTotalRooms() - n.getAvailableRooms();
+            if (newTotal < committed) {
+                throw new BadRequestException("Ngày " + n.getDate().format(VN_DATE) + " đã có " + committed
+                        + " phòng được bán, giữ chỗ hoặc khóa; không thể giảm còn " + newTotal + " phòng.");
+            }
+        }
+        for (RoomInventory n : nights) {
+            int committed = n.getTotalRooms() - n.getAvailableRooms();
+            n.setTotalRooms(newTotal);
+            n.setAvailableRooms(newTotal - committed);
+        }
+        roomInventoryRepository.saveAll(nights);
+        log.info("[PartnerRoom] Hạng phòng {}: tổng phòng {} → {}, cập nhật {} đêm tồn kho", rt.getId(), oldTotal, newTotal, nights.size());
     }
 
     private RoomTypeDto toRoomTypeDto(RoomType rt) {

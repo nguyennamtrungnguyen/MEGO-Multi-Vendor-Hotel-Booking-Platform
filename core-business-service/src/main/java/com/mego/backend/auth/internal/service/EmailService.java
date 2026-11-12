@@ -67,6 +67,48 @@ public class EmailService {
         }
     }
 
+    /**
+     * Gửi lời mời làm nhân viên đối tác kèm link đặt mật khẩu.
+     */
+    @Async
+    public void sendStaffInviteEmail(String toEmail, String inviteLink, String fullName, String partnerName, int validHours) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setTo(toEmail);
+            helper.setSubject("MeGo – Lời mời làm nhân viên " + (partnerName != null ? partnerName : "đối tác"));
+            helper.setText(buildStaffInviteEmailHtml(fullName, partnerName, inviteLink, validHours), true);
+
+            mailSender.send(message);
+            log.info("[EmailService] Đã gửi lời mời nhân viên tới: {}", toEmail);
+        } catch (MessagingException e) {
+            log.error("[EmailService] Gửi lời mời nhân viên thất bại tới {}: {}", toEmail, e.getMessage());
+        }
+    }
+
+    private String buildStaffInviteEmailHtml(String fullName, String partnerName, String inviteLink, int validHours) {
+        return """
+                <div style="font-family: Arial, sans-serif; max-width: 480px; margin: auto;
+                            border: 1px solid #e0e0e0; border-radius: 8px; padding: 32px;">
+                  <h2 style="color: #FF6B35; margin-bottom: 4px;">MeGo Partner</h2>
+                  <p style="color: #555;">Xin chào <strong>%s</strong>,</p>
+                  <p style="color: #555;"><strong>%s</strong> đã mời bạn làm nhân viên trên cổng đối tác MeGo.
+                     Hãy đặt mật khẩu để kích hoạt tài khoản và đăng nhập tại trang đối tác.</p>
+                  <div style="text-align: center; margin: 24px 0;">
+                    <a href="%s" style="background-color: #1677FF; color: white; padding: 12px 24px;
+                               text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                      Đặt mật khẩu &amp; kích hoạt
+                    </a>
+                  </div>
+                  <p style="color: #888; font-size: 13px;">⏱ Liên kết có hiệu lực trong <strong>%d giờ</strong>.
+                     Nếu bạn không biết về lời mời này, vui lòng bỏ qua email.</p>
+                  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;">
+                  <p style="color: #bbb; font-size: 11px; text-align: center;">© 2026 MeGo – Đặt phòng khách sạn trực tuyến</p>
+                </div>
+                """.formatted(fullName != null ? fullName : "bạn", partnerName != null ? partnerName : "Đối tác", inviteLink, validHours);
+    }
+
     private String buildResetPasswordEmailHtml(String fullName, String resetLink) {
         return """
                 <div style="font-family: Arial, sans-serif; max-width: 480px; margin: auto;
