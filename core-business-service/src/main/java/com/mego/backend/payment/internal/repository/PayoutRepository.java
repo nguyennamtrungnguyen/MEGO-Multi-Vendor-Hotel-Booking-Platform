@@ -9,5 +9,9 @@ import java.util.List;
 @Repository
 public interface PayoutRepository extends JpaRepository<Payout, Long> {
     List<Payout> findByPartnerProfileIdOrderByRequestedAtDesc(Long partnerProfileId);
+
+    List<Payout> findAllByOrderByRequestedAtDesc();
+
+    List<Payout> findByStatusOrderByRequestedAtAsc(com.mego.backend.payment.internal.domain.PayoutStatus status);
 }
 

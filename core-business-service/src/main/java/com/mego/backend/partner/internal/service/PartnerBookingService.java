@@ -411,7 +411,7 @@ public class PartnerBookingService {
                 .nights(b.getNumberOfNights() > 0 ? b.getNumberOfNights() : 1)
                 .channel(b.getChannel() != null ? b.getChannel() : "MEGO_WEB")
                 .status(b.getStatus().name())
-                .paymentMethod(b.getPaymentMethod() != null ? b.getPaymentMethod() : "PAY_AT_HOTEL")
+                .paymentMethod(PartnerLedgerService.paymentMethodCode(b))
                 .paymentStatus(b.getPaymentStatus() != null ? b.getPaymentStatus() : "PENDING")
                 .totalAmount(b.getTotal() != null ? b.getTotal() : BigDecimal.ZERO)
                 .paidAmount(b.getPaidAmount() != null ? b.getPaidAmount() : BigDecimal.ZERO)

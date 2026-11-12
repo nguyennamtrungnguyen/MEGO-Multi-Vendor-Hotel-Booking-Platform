@@ -147,6 +147,12 @@ public class PartnerAuthHelper {
                 .build();
     }
 
+    /** Mọi khách sạn của một hồ sơ đối tác (ví, đối soát của admin): không lọc theo người đăng nhập. */
+    public List<Hotel> hotelsOfProfile(Long partnerProfileId) {
+        if (partnerProfileId == null) return List.of();
+        return hotelRepository.findByPartnerProfileId(partnerProfileId);
+    }
+
     public boolean ownsHotel(Long hotelId) {
         if (hotelId == null) return false;
         return getPartnerHotels().stream().anyMatch(h -> h.getId().equals(hotelId));

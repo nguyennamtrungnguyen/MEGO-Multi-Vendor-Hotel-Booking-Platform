@@ -1,13 +1,12 @@
 package com.mego.backend.partner.internal.service;
 
+import com.mego.backend.hotel.internal.entity.Hotel;
+import com.mego.backend.inventory.internal.entity.RoomType;
+import com.mego.backend.inventory.internal.repository.RoomTypeRepository;
 import com.mego.backend.partner.internal.domain.PartnerPermission;
-import com.mego.backend.booking.internal.domain.BookingStatus;
-import com.mego.backend.booking.internal.entity.Booking;
-import com.mego.backend.booking.internal.entity.BookingSurcharge;
-import com.mego.backend.booking.internal.repository.BookingRepository;
-import com.mego.backend.booking.internal.repository.BookingSurchargeRepository;
 import com.mego.backend.partner.internal.dto.*;
 import com.mego.backend.partner.internal.entity.PartnerProfile;
+import com.mego.backend.partner.internal.repository.PartnerProfileRepository;
 import com.mego.backend.payment.internal.domain.PayoutStatus;
 import com.mego.backend.payment.internal.entity.Payout;
 import com.mego.backend.payment.internal.repository.PayoutRepository;
@@ -20,195 +19,277 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
+/**
+ * Doanh thu, ví và rút tiền của đối tác. Mọi con số tính từ sổ giao dịch {@link PartnerLedgerService}
+ * (từ đơn thật) và lệnh rút trong {@code payment_payouts}; không còn số viết cứng.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class PartnerFinanceService {
 
-    private final BookingRepository bookingRepository;
-    private final BookingSurchargeRepository surchargeRepository;
+    public static final BigDecimal MIN_PAYOUT = new BigDecimal("200000");
+    public static final BigDecimal DAILY_PAYOUT_LIMIT = new BigDecimal("500000000");
+    static final int MAX_REPORT_DAYS = 366;
+    private static final int MAX_NOTE_LENGTH = 200;
+    private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("dd/MM");
+    private static final DateTimeFormatter CODE_DATE = DateTimeFormatter.ofPattern("yyMMdd");
+
+    private final PartnerLedgerService ledgerService;
     private final PayoutRepository payoutRepository;
+    private final PartnerProfileRepository partnerProfileRepository;
+    private final RoomTypeRepository roomTypeRepository;
     private final PartnerAuthHelper authHelper;
+
+    // ── Báo cáo doanh thu ────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
     public RevenueReportDto getRevenueReport(Long hotelId, String fromStr, String toStr, Long roomTypeId, String paymentMethod) {
         authHelper.requirePermission(PartnerPermission.FINANCE_REPORT_VIEW);
+        Hotel hotel = authHelper.requireOwnedHotel(hotelId);
         PartnerProfile profile = authHelper.getCurrentPartnerProfile();
-        BigDecimal commRate = profile != null ? profile.getCommissionRate() : new BigDecimal("15.00");
+        LocalDate today = LocalDate.now();
 
-        List<Booking> bookings = bookingRepository.findByHotelIdInOrderByCreatedAtDesc(PartnerAuthHelper.bookingHotelKeys(authHelper.requireOwnedHotel(hotelId)));
-        List<RevenueTransactionDto> txs = new ArrayList<>();
+        LocalDate to = toStr == null || toStr.isBlank() ? today : parseDate(toStr);
+        LocalDate from = fromStr == null || fromStr.isBlank() ? to.minusDays(29) : parseDate(fromStr);
+        if (from.isAfter(to)) throw new BadRequestException("Khoảng thời gian không hợp lệ.");
+        long dayCount = ChronoUnit.DAYS.between(from, to) + 1;
+        if (dayCount > MAX_REPORT_DAYS) throw new BadRequestException("Chỉ xem tối đa " + MAX_REPORT_DAYS + " ngày mỗi lần.");
+        String method = paymentMethod == null || paymentMethod.isBlank() ? null : paymentMethod.trim().toUpperCase(Locale.ROOT);
 
-        BigDecimal totalGross = BigDecimal.ZERO;
-        BigDecimal totalSurcharges = BigDecimal.ZERO;
-        int completedStays = 0;
+        BigDecimal rate = commissionRate(profile);
+        Predicate<RevenueTransactionDto> matches = tx ->
+                (roomTypeId == null || roomTypeId.equals(tx.getRoomTypeId()))
+                        && (method == null || method.equals(tx.getPaymentMethod()));
+        List<RevenueTransactionDto> all = ledgerService.transactions(List.of(hotel), rate, today).stream().filter(matches).toList();
+        List<RevenueTransactionDto> txs = all.stream().filter(tx -> inRange(tx, from, to)).toList();
 
-        for (Booking b : bookings) {
-            if (b.getStatus() == BookingStatus.COMPLETED) {
-                completedStays++;
-                BigDecimal gross = b.getTotal() != null ? b.getTotal() : BigDecimal.ZERO;
-                totalGross = totalGross.add(gross);
+        LocalDate prevFrom = from.minusDays(dayCount);
+        LocalDate prevTo = from.minusDays(1);
+        BigDecimal previousGross = sum(all.stream().filter(tx -> inRange(tx, prevFrom, prevTo)).toList(), RevenueTransactionDto::getGrossAmount);
+        BigDecimal gross = sum(txs, RevenueTransactionDto::getGrossAmount);
 
-                List<BookingSurcharge> surcharges = surchargeRepository.findByBookingId(b.getId());
-                BigDecimal surTotal = surcharges.stream()
-                        .map(BookingSurcharge::getAmount)
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
-                totalSurcharges = totalSurcharges.add(surTotal);
+        List<RevenueTransactionDto> stays = txs.stream().filter(tx -> "STAY".equals(tx.getKind())).toList();
+        BigDecimal stayRevenue = sum(stays, RevenueTransactionDto::getGrossAmount);
+        long soldNights = stays.stream().mapToLong(RevenueTransactionDto::getNights).sum();
 
-                BigDecimal comm = gross.multiply(commRate).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP);
-                BigDecimal net = gross.add(surTotal).subtract(comm);
-
-                String date = b.getCheckOutDate() != null ? b.getCheckOutDate().toString() : LocalDate.now().toString();
-
-                Long rtid = null;
-                rtid = PartnerAuthHelper.parseNumericId(b.getRoomTypeId());
-
-                txs.add(RevenueTransactionDto.builder()
-                        .bookingId(b.getId())
-                        .bookingCode(b.getBookingCode())
-                        .guestName(b.getGuestName() != null ? b.getGuestName() : b.getContactName())
-                        .roomTypeId(rtid)
-                        .roomTypeName(b.getRoomName() != null ? b.getRoomName() : "Hạng phòng tiêu chuẩn")
-                        .kind("STAY")
-                        .recognizedOn(date)
-                        .nights(b.getNumberOfNights() > 0 ? b.getNumberOfNights() : 1)
-                        .paymentMethod(b.getPaymentMethod() != null ? b.getPaymentMethod() : "PAY_AT_HOTEL")
-                        .grossAmount(gross)
-                        .discountAmount(b.getDiscount() != null ? b.getDiscount() : BigDecimal.ZERO)
-                        .surchargeAmount(surTotal)
-                        .commissionAmount(comm)
-                        .netAmount(net)
-                        .collectedByMego(gross)
-                        .settlementStatus("SETTLED")
-                        .settlesOn(date)
-                        .build());
-            }
-        }
-
-        BigDecimal totalComm = totalGross.multiply(commRate).divide(new BigDecimal("100"), 0, RoundingMode.HALF_UP);
-        BigDecimal totalNet = totalGross.add(totalSurcharges).subtract(totalComm);
-
-        BigDecimal adr = completedStays > 0 ? totalGross.divide(new BigDecimal(completedStays), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO;
-        BigDecimal revpar = completedStays > 0 ? totalGross.divide(new BigDecimal(completedStays * 10), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+        List<RoomType> roomTypes = roomTypeRepository.findByHotelId(hotel.getId()).stream()
+                .filter(rt -> roomTypeId == null || roomTypeId.equals(rt.getId()))
+                .sorted(Comparator.comparing(RoomType::getId))
+                .toList();
+        long elapsedDays = from.isAfter(today) ? 0 : ChronoUnit.DAYS.between(from, to.isAfter(today) ? today : to) + 1;
+        long availableNights = roomTypes.stream().filter(RoomType::isActive).mapToLong(RoomType::getTotalRooms).sum() * elapsedDays;
 
         List<RevenueSeriesPoint> byDay = new ArrayList<>();
-        LocalDate today = LocalDate.now();
-        for (int i = 6; i >= 0; i--) {
-            LocalDate d = today.minusDays(i);
-            byDay.add(RevenueSeriesPoint.builder()
-                    .key(d.toString())
-                    .label(d.getDayOfMonth() + "/" + d.getMonthValue())
-                    .grossAmount(totalGross.divide(new BigDecimal("7"), 0, RoundingMode.HALF_UP))
-                    .commissionAmount(totalComm.divide(new BigDecimal("7"), 0, RoundingMode.HALF_UP))
-                    .netAmount(totalNet.divide(new BigDecimal("7"), 0, RoundingMode.HALF_UP))
-                    .bookings(Math.max(1, completedStays / 7))
-                    .build());
+        for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
+            LocalDate day = d;
+            byDay.add(point(day.toString(), day.format(DAY_MONTH), txs.stream().filter(tx -> tx.getRecognizedOn().equals(day.toString())).toList()));
         }
+        List<RevenueSeriesPoint> byWeek = new ArrayList<>();
+        for (LocalDate start = weekStart(from); !start.isAfter(to); start = start.plusWeeks(1)) {
+            LocalDate ws = start;
+            byWeek.add(point(ws.toString(), "Tuần " + (ws.isBefore(from) ? from : ws).format(DAY_MONTH),
+                    txs.stream().filter(tx -> weekStart(LocalDate.parse(tx.getRecognizedOn())).equals(ws)).toList()));
+        }
+        List<RevenueSeriesPoint> byRoomType = roomTypes.stream()
+                .map(rt -> point(String.valueOf(rt.getId()), rt.getName(), txs.stream().filter(tx -> rt.getId().equals(tx.getRoomTypeId())).toList()))
+                .toList();
 
         return RevenueReportDto.builder()
-                .from(fromStr)
-                .to(toStr)
-                .commissionRate(commRate)
-                .grossAmount(totalGross)
-                .commissionAmount(totalComm)
-                .netAmount(totalNet)
-                .surchargeAmount(totalSurcharges)
-                .completedStays(completedStays)
-                .adr(adr)
-                .revpar(revpar)
-                .occupancyPct(68.5)
-                .grossChangePct(12.4)
+                .from(from.toString())
+                .to(to.toString())
+                .commissionRate(rate)
+                .grossAmount(gross)
+                .commissionAmount(sum(txs, RevenueTransactionDto::getCommissionAmount))
+                .netAmount(sum(txs, RevenueTransactionDto::getNetAmount))
+                .surchargeAmount(sum(txs, RevenueTransactionDto::getSurchargeAmount))
+                .completedStays(stays.size())
+                .adr(soldNights > 0 ? stayRevenue.divide(BigDecimal.valueOf(soldNights), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO)
+                .revpar(availableNights > 0 ? stayRevenue.divide(BigDecimal.valueOf(availableNights), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO)
+                .occupancyPct(availableNights > 0 ? Math.min(100.0, Math.round(soldNights * 1000.0 / availableNights) / 10.0) : 0.0)
+                .grossChangePct(previousGross.signum() > 0
+                        ? gross.subtract(previousGross).multiply(BigDecimal.valueOf(1000)).divide(previousGross, 0, RoundingMode.HALF_UP).doubleValue() / 10.0
+                        : null)
                 .byDay(byDay)
-                .byWeek(List.of())
-                .byRoomType(List.of())
+                .byWeek(byWeek)
+                .byRoomType(byRoomType)
                 .transactions(txs)
                 .build();
     }
 
+    // ── Ví & rút tiền (chỉ chủ cơ sở: AppConfig chặn PARTNER_STAFF ở /wallet, /payouts/**) ──────────
+
     @Transactional(readOnly = true)
     public WalletSummaryDto getWalletSummary() {
         PartnerProfile profile = authHelper.getCurrentPartnerProfile();
-        BigDecimal commRate = profile != null ? profile.getCommissionRate() : new BigDecimal("15.00");
-
-        PayoutAccountDto acc = PayoutAccountDto.builder()
-                .bankName(profile != null ? profile.getBankName() : "Vietcombank")
-                .bankAccountNumber(profile != null ? profile.getBankAccountNumber() : "0041000888999")
-                .bankAccountHolder(profile != null ? profile.getBankAccountHolder() : "CONG TY CP NGHI DUONG BIEN DONG")
-                .commissionRate(commRate)
-                .build();
-
-        return WalletSummaryDto.builder()
-                .availableBalance(new BigDecimal("45600000"))
-                .pendingBalance(new BigDecimal("12400000"))
-                .inProgressPayouts(new BigDecimal("0"))
-                .paidThisMonth(new BigDecimal("25000000"))
-                .minPayout(new BigDecimal("200000"))
-                .dailyLimit(new BigDecimal("500000000"))
-                .requestedToday(BigDecimal.ZERO)
-                .account(acc)
-                .build();
+        return wallet(profile, LocalDate.now());
     }
 
     @Transactional(readOnly = true)
     public List<PayoutDto> listPayouts() {
         PartnerProfile profile = authHelper.getCurrentPartnerProfile();
-        List<Payout> payouts = payoutRepository.findByPartnerProfileIdOrderByRequestedAtDesc(profile.getId());
-        return payouts.stream().map(this::toPayoutDto).collect(Collectors.toList());
+        return payoutRepository.findByPartnerProfileIdOrderByRequestedAtDesc(profile.getId()).stream()
+                .map(PartnerFinanceService::toPayoutDto)
+                .collect(Collectors.toList());
     }
 
     @Transactional
     public PayoutDto requestPayout(PayoutRequest req) {
-        if (req.getAmount() == null || req.getAmount().compareTo(new BigDecimal("200000")) < 0) {
-            throw new BadRequestException("Số tiền rút tối thiểu 200.000 ₫.");
-        }
+        authHelper.requirePermission(PartnerPermission.FINANCE_PAYOUT);
+        Long profileId = authHelper.getCurrentPartnerProfile().getId();
+        // Khóa hồ sơ: hai lệnh rút song song của cùng đối tác chạy lần lượt nên không rút vượt số dư
+        PartnerProfile profile = partnerProfileRepository.findByIdForUpdate(profileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ đối tác."));
+        LocalDate today = LocalDate.now();
+        WalletSummaryDto wallet = wallet(profile, today);
 
-        PartnerProfile profile = authHelper.getCurrentPartnerProfile();
-        String code = "PO-" + System.currentTimeMillis() % 1000000;
+        BigDecimal amount = req == null ? null : req.getAmount();
+        String note = req == null || req.getNote() == null ? "" : req.getNote().trim();
+        validatePayout(amount, note, wallet);
 
-        Payout p = Payout.builder()
-                .code(code)
+        Payout saved = payoutRepository.save(Payout.builder()
+                .code("PO-TMP-" + UUID.randomUUID())
                 .partnerProfileId(profile.getId())
-                .amount(req.getAmount())
+                .amount(amount)
                 .status(PayoutStatus.PENDING)
                 .requestedAt(LocalDateTime.now())
                 .bankName(profile.getBankName())
                 .bankAccountMasked(mask(profile.getBankAccountNumber()))
                 .accountHolder(profile.getBankAccountHolder())
-                .note(req.getNote())
-                .build();
-
-        Payout saved = payoutRepository.save(p);
-        return toPayoutDto(saved);
+                .note(note.isEmpty() ? null : note)
+                .build());
+        // Mã theo id → không trùng (trước đây millis % 1e6 có thể trùng)
+        saved.setCode("PO-" + today.format(CODE_DATE) + "-" + String.format("%05d", saved.getId()));
+        log.info("[Payout] Đối tác {} tạo lệnh rút {} số tiền {}", profile.getId(), saved.getCode(), amount);
+        return toPayoutDto(payoutRepository.save(saved));
     }
 
     @Transactional
     public PayoutDto cancelPayout(Long payoutId) {
+        authHelper.requirePermission(PartnerPermission.FINANCE_PAYOUT);
         Payout p = payoutRepository.findById(payoutId)
-                .orElseThrow(() -> new ResourceNotFoundException("Payout", "id", payoutId));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lệnh rút tiền."));
         authHelper.assertSameProfile(p.getPartnerProfileId());
-
         if (p.getStatus() != PayoutStatus.PENDING) {
-            throw new BadRequestException("Chỉ có thể hủy lệnh rút đang ở trạng thái PENDING.");
+            throw new BadRequestException("Chỉ hủy được lệnh đang chờ duyệt.");
         }
-
         p.setStatus(PayoutStatus.REJECTED);
+        p.setProcessedAt(LocalDateTime.now());
         p.setRejectReason("Đối tác đã hủy lệnh.");
-        payoutRepository.save(p);
-        return toPayoutDto(p);
+        return toPayoutDto(payoutRepository.save(p));
     }
 
-    private String mask(String num) {
+    /** Kiểm lệnh rút theo số dư hiện tại (tách riêng để test). */
+    static void validatePayout(BigDecimal amount, String note, WalletSummaryDto wallet) {
+        PayoutAccountDto account = wallet.getAccount();
+        if (account == null || account.getBankAccountNumber() == null || account.getBankAccountNumber().isBlank()) {
+            throw new BadRequestException("Chưa có tài khoản ngân hàng nhận tiền trong hồ sơ đối tác.");
+        }
+        if (amount == null || amount.stripTrailingZeros().scale() > 0 || amount.compareTo(MIN_PAYOUT) < 0) {
+            throw new BadRequestException("Số tiền rút tối thiểu 200.000 ₫ và là số nguyên.");
+        }
+        if (amount.compareTo(wallet.getAvailableBalance()) > 0) {
+            throw new BadRequestException("Số tiền rút vượt số dư khả dụng.");
+        }
+        if (wallet.getRequestedToday().add(amount).compareTo(DAILY_PAYOUT_LIMIT) > 0) {
+            throw new BadRequestException("Vượt hạn mức rút trong ngày (500.000.000 ₫).");
+        }
+        if (note != null && note.length() > MAX_NOTE_LENGTH) {
+            throw new BadRequestException("Ghi chú tối đa " + MAX_NOTE_LENGTH + " ký tự.");
+        }
+    }
+
+    /** Ví của đối tác: giao dịch mọi khách sạn + lệnh rút. Dùng chung cho admin (đối soát). */
+    @Transactional(readOnly = true)
+    public WalletSummaryDto wallet(PartnerProfile profile, LocalDate today) {
+        BigDecimal rate = commissionRate(profile);
+        List<Hotel> hotels = authHelper.hotelsOfProfile(profile.getId());
+        List<RevenueTransactionDto> txs = ledgerService.transactions(hotels, rate, today);
+        List<Payout> payouts = payoutRepository.findByPartnerProfileIdOrderByRequestedAtDesc(profile.getId());
+        return summarize(txs, payouts, profile, today);
+    }
+
+    static WalletSummaryDto summarize(List<RevenueTransactionDto> txs, List<Payout> payouts, PartnerProfile profile, LocalDate today) {
+        BigDecimal settled = sum(txs.stream().filter(tx -> "SETTLED".equals(tx.getSettlementStatus())).toList(), PartnerLedgerService::walletDelta);
+        BigDecimal pending = sum(txs.stream().filter(tx -> "PENDING".equals(tx.getSettlementStatus())).toList(), PartnerLedgerService::walletDelta);
+        List<Payout> active = payouts.stream().filter(p -> p.getStatus() != PayoutStatus.REJECTED).toList();
+        String month = today.toString().substring(0, 7);
+
+        return WalletSummaryDto.builder()
+                .availableBalance(settled.subtract(sum(active, Payout::getAmount)))
+                .pendingBalance(pending)
+                .inProgressPayouts(sum(active.stream().filter(p -> p.getStatus() == PayoutStatus.PENDING || p.getStatus() == PayoutStatus.APPROVED).toList(), Payout::getAmount))
+                .paidThisMonth(sum(active.stream().filter(p -> p.getStatus() == PayoutStatus.PAID
+                        && p.getProcessedAt() != null && p.getProcessedAt().toString().startsWith(month)).toList(), Payout::getAmount))
+                .minPayout(MIN_PAYOUT)
+                .dailyLimit(DAILY_PAYOUT_LIMIT)
+                .requestedToday(sum(active.stream().filter(p -> p.getRequestedAt() != null && p.getRequestedAt().toLocalDate().equals(today)).toList(), Payout::getAmount))
+                .account(PayoutAccountDto.builder()
+                        .bankName(profile.getBankName())
+                        .bankAccountNumber(profile.getBankAccountNumber())
+                        .bankAccountHolder(profile.getBankAccountHolder())
+                        .commissionRate(commissionRate(profile))
+                        .build())
+                .build();
+    }
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    static BigDecimal commissionRate(PartnerProfile profile) {
+        return profile != null && profile.getCommissionRate() != null ? profile.getCommissionRate() : new BigDecimal("15.00");
+    }
+
+    private static boolean inRange(RevenueTransactionDto tx, LocalDate from, LocalDate to) {
+        LocalDate d = LocalDate.parse(tx.getRecognizedOn());
+        return !d.isBefore(from) && !d.isAfter(to);
+    }
+
+    private static LocalDate weekStart(LocalDate d) {
+        return d.with(DayOfWeek.MONDAY);
+    }
+
+    private static RevenueSeriesPoint point(String key, String label, List<RevenueTransactionDto> items) {
+        BigDecimal gross = sum(items, RevenueTransactionDto::getGrossAmount);
+        BigDecimal commission = sum(items, RevenueTransactionDto::getCommissionAmount);
+        return RevenueSeriesPoint.builder()
+                .key(key)
+                .label(label)
+                .grossAmount(gross)
+                .commissionAmount(commission)
+                .netAmount(gross.subtract(commission))
+                .bookings(items.size())
+                .build();
+    }
+
+    static <T> BigDecimal sum(Collection<T> items, Function<T, BigDecimal> pick) {
+        return items.stream().map(pick).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static LocalDate parseDate(String value) {
+        try {
+            return LocalDate.parse(value.trim());
+        } catch (DateTimeParseException e) {
+            throw new BadRequestException("Ngày không hợp lệ (định dạng yyyy-MM-dd): " + value);
+        }
+    }
+
+    static String mask(String num) {
         if (num == null || num.length() < 4) return "****";
         return "****" + num.substring(num.length() - 4);
     }
 
-    private PayoutDto toPayoutDto(Payout p) {
+    public static PayoutDto toPayoutDto(Payout p) {
         return PayoutDto.builder()
                 .id(p.getId())
                 .code(p.getCode())
@@ -225,4 +306,3 @@ public class PartnerFinanceService {
                 .build();
     }
 }
-

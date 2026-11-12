@@ -318,10 +318,17 @@ public class CustomerService {
         }
 
         booking.setPaymentMethod(paymentMethod != null ? paymentMethod : "Thẻ ngân hàng");
-        boolean isPayAtHotel = paymentMethod != null && paymentMethod.toLowerCase().contains("kh");
-        boolean isBankTransfer = paymentMethod != null && paymentMethod.toLowerCase().contains("chuy");
+        String method = paymentMethod != null ? paymentMethod.toLowerCase() : "";
+        // Kiểm chuyển khoản trước: "chuyển khoản" chứa "kh" nên kiểm "kh" trước sẽ nhầm thành trả tại khách sạn
+        boolean isBankTransfer = method.contains("chuy") || method.contains("transfer");
+        boolean isPayAtHotel = !isBankTransfer && (method.contains("khách sạn") || method.contains("khach san") || method.contains("pay_at_hotel"));
+        booking.setPayAtHotel(isPayAtHotel);
 
         booking.setPaymentStatus(isPayAtHotel || isBankTransfer ? "PENDING" : "PAID");
+        if ("PAID".equals(booking.getPaymentStatus())) {
+            // Doanh thu / no-show của đối tác cần biết khách đã trả bao nhiêu qua MeGo
+            booking.setPaidAmount(booking.getTotal());
+        }
         booking.setStatus(isPayAtHotel || "PAID".equals(booking.getPaymentStatus()) ? BookingStatus.CONFIRMED : BookingStatus.PENDING_PAYMENT);
         if (isBankTransfer) {
             // Chờ đối soát chuyển khoản: giữ phòng thêm, tránh job hết hạn nhả phòng
