@@ -59,7 +59,6 @@ export const HotelDetailPage = () => {
   const checkIn = searchParams.get("checkIn") || formatIsoDate(defaultCheckInDate);
   const checkOut = searchParams.get("checkOut") || formatIsoDate(defaultCheckOutDate);
   const guests = parseInt(searchParams.get("guests") || "2", 10) || 2;
-  const rooms = parseInt(searchParams.get("rooms") || "1", 10) || 1;
 
   // Calculate nights
   const nightsCount = useMemo(() => {
@@ -77,6 +76,20 @@ export const HotelDetailPage = () => {
   // 3. User interaction state
   const [isFavorite, setIsFavorite] = useState(false);
   const [activeNavTab, setActiveNavTab] = useState<string>("overview");
+  const [selectedRooms, setSelectedRooms] = useState<
+    Array<{ room: HotelRoom; quantity: number }>
+  >([]);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const selectedRoom =
+    selectedRooms.find(({ room }) => room.id === activeRoomId)?.room ?? null;
+  const selectedQuantity =
+    selectedRooms.find(({ room }) => room.id === activeRoomId)?.quantity ?? 1;
+  const selectedQuantities = Object.fromEntries(
+    selectedRooms.map(({ room, quantity }) => [room.id, quantity]),
+  );
+  const rooms = selectedRoom
+    ? selectedQuantity
+    : parseInt(searchParams.get("rooms") || "0", 10) || 0;
 
   // Title & Scroll to top
   useEffect(() => {
@@ -144,7 +157,7 @@ export const HotelDetailPage = () => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("checkIn", newCheckIn);
     nextParams.set("checkOut", newCheckOut);
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams, { replace: true, preventScrollReset: true });
   };
 
   const handleCheckInChange = (newIn: string) => {
@@ -166,13 +179,18 @@ export const HotelDetailPage = () => {
   const handleGuestsChange = (val: number) => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("guests", val.toString());
-    setSearchParams(nextParams, { replace: true });
+    setSearchParams(nextParams, { replace: true, preventScrollReset: true });
   };
 
   const handleRoomsChange = (val: number) => {
+    if (selectedRoom) {
+      handleSelectRoom(selectedRoom, val);
+      return;
+    }
+
     const nextParams = new URLSearchParams(searchParams);
-    nextParams.set("rooms", val.toString());
-    setSearchParams(nextParams, { replace: true });
+    nextParams.set("rooms", Math.max(0, val).toString());
+    setSearchParams(nextParams, { replace: true, preventScrollReset: true });
   };
 
   // Scroll to section helpers
@@ -187,6 +205,32 @@ export const HotelDetailPage = () => {
   };
 
   // Chuyển thông tin khách sạn/phòng đã chọn sang form checkout.
+  const handleSelectRoom = (room: HotelRoom, quantity: number) => {
+    const maxRooms = Math.max(0, room.availableRooms);
+    const nextQuantity = Math.min(maxRooms, Math.max(0, quantity));
+    const remaining = selectedRooms.filter(
+      (selection) => selection.room.id !== room.id,
+    );
+    const nextSelectedRooms =
+      nextQuantity > 0 ? [...remaining, { room, quantity: nextQuantity }] : remaining;
+    setSelectedRooms(nextSelectedRooms);
+    setActiveRoomId((activeId) =>
+      nextQuantity > 0
+        ? room.id
+        : activeId === room.id
+          ? remaining[remaining.length - 1]?.room.id ?? null
+          : activeId,
+    );
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set(
+      "rooms",
+      nextSelectedRooms
+        .reduce((total, selection) => total + selection.quantity, 0)
+        .toString(),
+    );
+    setSearchParams(nextParams, { replace: true, preventScrollReset: true });
+  };
+
   const handleOpenBooking = (room: HotelRoom, quantity: number) => {
     if (!isAuthenticated) {
       toast.info("Vui lòng đăng nhập để tiếp tục đặt phòng.", {
@@ -359,7 +403,9 @@ export const HotelDetailPage = () => {
               rooms={hotel.rooms || []}
               nightsCount={nightsCount}
               checkInDate={checkIn}
-              onBookNow={handleOpenBooking}
+              selectedRoomId={activeRoomId ?? undefined}
+              selectedQuantities={selectedQuantities}
+              onSelectRoom={handleSelectRoom}
             />
 
             {/* Hotel Policies Section */}
@@ -393,9 +439,18 @@ export const HotelDetailPage = () => {
           {/* ── Right Column (~32%): Sticky Booking Summary Card ── */}
           <div className="hidden lg:block sticky top-[176px]">
             <BookingSummaryCard
-              startingPrice={hotel.pricePerNight}
-              originalPrice={hotel.originalPrice}
-              discountPercent={hotel.discountPercent}
+              startingPrice={selectedRoom?.pricePerNight ?? hotel.pricePerNight}
+              selectedRoom={selectedRoom}
+              selectedRooms={selectedRooms}
+              selectedQuantity={selectedQuantity}
+              originalPrice={selectedRoom?.originalPrice ?? hotel.originalPrice}
+              discountPercent={
+                selectedRoom?.originalPrice && selectedRoom.originalPrice > selectedRoom.pricePerNight
+                  ? Math.round((1 - selectedRoom.pricePerNight / selectedRoom.originalPrice) * 100)
+                  : selectedRoom
+                    ? undefined
+                    : hotel.discountPercent
+              }
               checkIn={checkIn}
               checkOut={checkOut}
               guests={guests}
@@ -406,6 +461,7 @@ export const HotelDetailPage = () => {
               onGuestsChange={handleGuestsChange}
               onRoomsChange={handleRoomsChange}
               onScrollToRooms={() => scrollToSection("rooms-section")}
+              onBookNow={handleOpenBooking}
             />
           </div>
         </div>
@@ -417,18 +473,29 @@ export const HotelDetailPage = () => {
           <span className="text-[11px] text-slate-400 block font-medium">Giá mỗi đêm từ</span>
           <div className="flex items-baseline gap-1">
             <span className="text-xl font-extrabold text-[#1677FF]">
-              {hotel.pricePerNight.toLocaleString("vi-VN")}₫
+              {(selectedRoom?.pricePerNight ?? hotel.pricePerNight).toLocaleString("vi-VN")}₫
             </span>
             <span className="text-[11px] text-slate-500">/ đêm</span>
           </div>
+          {selectedRoom && (
+            <span className="block max-w-48 truncate text-[10px] font-medium text-slate-500">
+              {selectedRooms.length > 1
+                ? `${selectedRooms.length} loại phòng · ${selectedRooms.reduce((count, item) => count + item.quantity, 0)} phòng`
+                : `${selectedRoom.name} · ${selectedQuantity} phòng`}
+            </span>
+          )}
         </div>
 
         <button
           type="button"
-          onClick={() => scrollToSection("rooms-section")}
+          onClick={() =>
+            selectedRoom
+              ? handleOpenBooking(selectedRoom, selectedQuantity)
+              : scrollToSection("rooms-section")
+          }
           className="px-6 py-2.5 rounded-xl bg-[#1677FF] hover:bg-blue-600 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition-all text-center"
         >
-          Chọn phòng ngay
+          {selectedRoom ? "Đặt ngay" : "Chọn phòng ngay"}
         </button>
       </div>
 

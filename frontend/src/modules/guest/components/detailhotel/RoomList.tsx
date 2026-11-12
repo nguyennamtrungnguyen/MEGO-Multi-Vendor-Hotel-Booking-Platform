@@ -8,7 +8,9 @@ interface RoomListProps {
   rooms?: HotelRoom[];
   nightsCount: number;
   checkInDate: string;
-  onBookNow: (room: HotelRoom, quantity: number) => void;
+  selectedRoomId?: string;
+  selectedQuantities: Record<string, number>;
+  onSelectRoom: (room: HotelRoom, quantity: number) => void;
 }
 
 type RoomFilterTab = "all" | "breakfast" | "cancellation" | "family";
@@ -18,7 +20,9 @@ export const RoomList = ({
   rooms = [],
   nightsCount,
   checkInDate,
-  onBookNow,
+  selectedRoomId,
+  selectedQuantities,
+  onSelectRoom,
 }: RoomListProps) => {
   const [activeTab, setActiveTab] = useState<RoomFilterTab>("all");
 
@@ -94,7 +98,9 @@ export const RoomList = ({
               hotelId={hotelId}
               room={room}
               nightsCount={nightsCount}
-              onBookNow={onBookNow}
+              selectedRoomId={selectedRoomId}
+              selectedQuantities={selectedQuantities}
+              onSelectRoom={onSelectRoom}
             />
           ))}
         </div>
