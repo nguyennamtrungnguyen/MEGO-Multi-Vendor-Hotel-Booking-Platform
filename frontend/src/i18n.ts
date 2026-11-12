@@ -65,10 +65,9 @@ const resources = {
           submit: "Đăng nhập ngay",
           submitting: "Đang xác thực...",
           noAccount: "Chưa có tài khoản MeGo?",
-          registerNow: "Đăng ký thành viên ngay",
+          registerNow: "Đăng ký ngay",
           errorPrefix: "⚠️ Lỗi:",
           success: "Đăng nhập thành công!",
-          securityNote: "Kết nối được mã hóa bảo mật SSL 256-bit",
           validation: {
             emailRequired: "Vui lòng nhập địa chỉ email",
             emailInvalid: "Định dạng email không hợp lệ (ví dụ: name@example.com)",
