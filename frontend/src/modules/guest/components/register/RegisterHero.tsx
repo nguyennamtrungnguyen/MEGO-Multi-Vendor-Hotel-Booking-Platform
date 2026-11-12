@@ -21,8 +21,9 @@ export const RegisterHero: React.FC = () => {
 
       {/* ── Top Brand Header & Reward Badge ── */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border border-white/25 shadow-sm">
-          <span className="text-xl font-black text-white">MeGo</span>
+        <div className="inline-flex items-center bg-white/20 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border border-white/25 shadow-sm">
+          <span className="text-xl font-black text-blue-400">Me</span>
+          <span className="text-xl font-black text-white">Go</span>
         </div>
 
         <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 shadow-md">
@@ -104,21 +105,17 @@ export const RegisterHero: React.FC = () => {
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-white">Bảo mật chuẩn quốc tế SSL</span>
+              <span className="text-xs font-bold text-white">MEGO – Đồng hành cùng mọi chuyến đi</span>
               <div className="flex items-center text-amber-300 gap-0.5 ml-1">
                 <Star className="w-3 h-3 fill-amber-300" />
                 <span className="text-white text-xs font-bold">4.9/5</span>
               </div>
             </div>
             <p className="text-[11px] text-slate-200 mt-0.5">
-              Thông tin của bạn được mã hóa an toàn 256-bit
+              Đặt phòng dễ dàng, bảo mật thông tin và tận hưởng hành trình trọn vẹn.
             </p>
           </div>
         </div>
-
-        <span className="hidden sm:inline-block px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white/20 text-white">
-          500,000+ Hội viên
-        </span>
       </div>
     </div>
   );

@@ -12,7 +12,6 @@ import {
   ChevronRight,
   ArrowLeft,
   Check,
-  ShieldCheck,
 } from "../../../../components/common/Icons";
 import { SocialLoginButtons } from "./SocialLoginButtons";
 import { useAppDispatch } from "../../../../stores/store";
@@ -648,12 +647,6 @@ export const LoginForm: React.FC<LoginFormProps> = ({
           </Link>
         </div>
       )}
-
-      {/* ── Security Footer Note ── */}
-      <div className="pt-2 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
-        <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-        <span>{t("auth.login.securityNote")}</span>
-      </div>
     </div>
   );
 };

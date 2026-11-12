@@ -5,9 +5,6 @@ const SupportPage = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="bg-white rounded-2xl border border-gray-200 p-8 shadow-xs">
-        <span className="text-xs bg-blue-50 text-[#1677FF] px-3 py-1 rounded-full font-medium">
-          Route: /support
-        </span>
         <h1 className="text-2xl font-bold text-gray-900 mt-3">
           Trung tâm hỗ trợ khách hàng MeGo
         </h1>
