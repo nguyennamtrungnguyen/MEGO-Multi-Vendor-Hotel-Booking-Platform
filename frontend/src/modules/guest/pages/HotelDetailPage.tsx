@@ -89,6 +89,11 @@ export const HotelDetailPage = () => {
 
   useEffect(() => {
     if (!hotel) return;
+    if (!isAuthenticated) {
+      setIsFavorite(false);
+      return;
+    }
+
     void customerApiMethods
       .getWishlist()
       .then((wishlist) => {
@@ -97,10 +102,19 @@ export const HotelDetailPage = () => {
       .catch(() => {
         setIsFavorite(false);
       });
-  }, [hotel]);
+  }, [hotel, isAuthenticated]);
 
   const handleToggleFavorite = async () => {
     if (!hotel) return;
+    if (!isAuthenticated) {
+      toast.info("Vui lòng đăng nhập để lưu khách sạn yêu thích.", {
+        position: "top-right",
+      });
+      const redirectUrl = location.pathname + location.search;
+      navigate(`/login?redirect=${encodeURIComponent(redirectUrl)}`);
+      return;
+    }
+
     const wishlist = await customerApiMethods.getWishlist();
     const existing = wishlist.find((item) => item.hotelId === hotel.id);
     if (existing) {
