@@ -28,16 +28,25 @@
   --color-accent-light: var(--brand-accent-light);
   --color-accent-subtle: var(--brand-accent-bg);
 
-  /* Surface & Canvas Tokens (bg-canvas, bg-surface, bg-surface-subtle, bg-surface-muted) */
+  /* Surface & Canvas Tokens (bg-canvas, bg-page, bg-surface, bg-surface-subtle, bg-surface-secondary, bg-surface-elevated, bg-surface-hover, bg-surface-muted, bg-muted, bg-input) */
   --color-canvas: var(--bg-page);
+  --color-page: var(--bg-page);
+  --color-background: var(--bg-page);
   --color-surface: var(--bg-surface);
   --color-surface-subtle: var(--bg-surface-secondary);
+  --color-surface-secondary: var(--bg-surface-secondary);
+  --color-surface-elevated: var(--bg-surface-elevated);
+  --color-surface-hover: var(--bg-surface-hover);
   --color-surface-muted: var(--bg-muted);
+  --color-muted: var(--text-muted);
+  --color-input: var(--bg-input);
 
-  /* Typography Ink Tokens (text-ink, text-ink-secondary, text-ink-muted) */
+  /* Typography Ink Tokens (text-ink, text-ink-secondary, text-ink-muted, text-secondary, text-placeholder) */
   --color-ink: var(--text-primary);
   --color-ink-secondary: var(--text-secondary);
   --color-ink-muted: var(--text-muted);
+  --color-secondary: var(--text-secondary);
+  --color-placeholder: var(--text-placeholder);
 
   /* Border Tokens (border-subtle, border-divider) */
   --color-subtle: var(--border-default);
@@ -51,44 +60,44 @@
   --color-status-error: var(--status-error);
   --color-status-error-bg: var(--status-error-bg);
 
-  /* Legacy alias tokens mapped to Luxury Palette so existing classes automatically harmonize */
-  --color-mego-primary: #0F223D;
-  --color-mego-primary-hover: #1E3A5F;
-  --color-mego-blue: #0F223D;
-  --color-mego-bg: #FAF8F5;
-  --color-mego-surface: #FFFFFF;
-  --color-mego-text-primary: #141C2B;
-  --color-mego-text-secondary: #4A5568;
-  --color-mego-tertiary: #1F6F54;
-  --color-mego-tertiary-light: #EBF5F0;
-  --color-mego-outline: #E6E1DA;
+  /* Legacy alias tokens mapped to CSS variables so Light & Dark mode automatically harmonize */
+  --color-mego-primary: var(--brand-primary);
+  --color-mego-primary-hover: var(--brand-primary-hover);
+  --color-mego-blue: var(--brand-primary);
+  --color-mego-bg: var(--bg-page);
+  --color-mego-surface: var(--bg-surface);
+  --color-mego-text-primary: var(--text-primary);
+  --color-mego-text-secondary: var(--text-secondary);
+  --color-mego-tertiary: var(--status-success);
+  --color-mego-tertiary-light: var(--status-success-bg);
+  --color-mego-outline: var(--border-default);
 
-  --color-primary-container: #1E3A5F;
-  --color-surface-tint: #0F223D;
-  --color-surface-container-lowest: #FFFFFF;
-  --color-surface-container-low: #F3EFEA;
-  --color-surface-container: #EAE4DC;
-  --color-surface-container-high: #E0D9CE;
-  --color-surface-bright: #FAF8F5;
-  --color-tertiary: #96733C;
-  --color-tertiary-fixed: #F9F4EB;
-  --color-on-tertiary-fixed: #2C200E;
+  --color-primary-container: var(--brand-primary-hover);
+  --color-surface-tint: var(--brand-primary);
+  --color-surface-container-lowest: var(--bg-surface);
+  --color-surface-container-low: var(--bg-surface-secondary);
+  --color-surface-container: var(--bg-muted);
+  --color-surface-container-high: var(--bg-surface-hover);
+  --color-surface-bright: var(--bg-page);
+  --color-tertiary: var(--brand-accent);
+  --color-tertiary-fixed: var(--brand-accent-bg);
+  --color-on-tertiary-fixed: var(--text-primary);
   --color-on-primary: #FFFFFF;
   --color-on-primary-container: #FAF8F5;
-  --color-error: #A83232;
-  --color-error-container: #FCEEED;
+  --color-error: var(--status-error);
+  --color-error-container: var(--status-error-bg);
   --color-on-error: #FFFFFF;
-  --color-on-surface: #141C2B;
-  --color-on-surface-variant: #4A5568;
-  --color-outline: #7B8494;
-  --color-outline-variant: #E6E1DA;
-  --color-inverse-surface: #141C2B;
-  --color-inverse-on-surface: #FAF8F5;
-  --color-on-background: #141C2B;
-  --color-secondary-fixed: #EDF2F8;
-  --color-on-secondary-fixed: #0F223D;
-  --color-primary-fixed: #EDF2F8;
-  --color-on-primary-fixed: #091526;
+  --color-on-surface: var(--text-primary);
+  --color-on-surface-variant: var(--text-secondary);
+  --color-outline: var(--text-muted);
+  --color-outline-variant: var(--border-default);
+  --color-inverse-surface: var(--text-primary);
+  --color-inverse-on-surface: var(--bg-page);
+  --color-on-background: var(--text-primary);
+  --color-secondary-fixed: var(--brand-primary-bg);
+  --color-on-secondary-fixed: var(--text-primary);
+  --color-primary-fixed: var(--brand-primary-bg);
+  --color-on-primary-fixed: var(--text-primary);
 
   /* Unified Luxury Shadows */
   --shadow-card: 0 4px 20px -2px rgb(20 28 43 / 0.05), 0 1px 3px -1px rgb(20 28 43 / 0.03);
@@ -194,10 +203,10 @@
   --bg-muted: #182338;
   --bg-input: #182338;
 
-  --text-primary: #F4F1EA;
-  --text-secondary: #B0B8C5;
-  --text-muted: #7E899B;
-  --text-placeholder: #596579;
+  --text-primary: #F8FAFC;
+  --text-secondary: #CBD5E1;
+  --text-muted: #94A3B8;
+  --text-placeholder: #64748B;
   --text-on-primary: #FFFFFF;
 
   --border-default: #26344D;
@@ -290,28 +299,138 @@
   box-shadow: var(--header-shadow) !important;
 }
 
-/* ── Section backgrounds ── */
+/* ── Section & Card backgrounds ── */
 .dark .bg-white,
-.dark .bg-white\/95 {
+.dark .bg-white\/95,
+.dark .bg-white\/90,
+.dark .bg-white\/80 {
   background-color: var(--bg-surface) !important;
 }
 .dark .bg-gray-50,
-.dark .bg-gray-50\/70 {
+.dark .bg-gray-50\/70,
+.dark .bg-gray-50\/80,
+.dark .bg-slate-50,
+.dark .bg-slate-50\/40,
+.dark .bg-slate-50\/50,
+.dark .bg-slate-50\/60,
+.dark .bg-slate-50\/70,
+.dark .bg-slate-50\/80,
+.dark .bg-slate-50\/90,
+.dark .bg-\[\#fafbff\],
+.dark .bg-\[\#fbfcff\],
+.dark .bg-\[\#f7f9ff\],
+.dark .bg-\[\#f4f7ff\],
+.dark .bg-\[\#f3f5fb\],
+.dark .bg-\[\#F3F6FA\] {
   background-color: var(--bg-surface-secondary) !important;
 }
-.dark .bg-gray-100 {
+.dark .bg-gray-100,
+.dark .bg-gray-100\/70,
+.dark .bg-gray-100\/80,
+.dark .bg-slate-100,
+.dark .bg-slate-100\/70,
+.dark .bg-\[\#eef1fc\],
+.dark .bg-\[\#eef2fc\],
+.dark .bg-\[\#eef3ff\],
+.dark .bg-\[\#eaf0f8\],
+.dark .bg-\[\#f0f4ff\],
+.dark .bg-\[\#F0F3FF\],
+.dark .bg-\[\#F0F6FF\],
+.dark .bg-\[\#f1f5ff\],
+.dark .bg-\[\#e4eaf6\],
+.dark .bg-\[\#EDF2F8\] {
   background-color: var(--bg-muted) !important;
 }
-/* Trang chủ & Auth: section backgrounds */
+.dark .bg-\[\#eaf2ff\],
+.dark .bg-\[\#edf3ff\],
+.dark .bg-\[\#E7EEFF\],
+.dark .bg-\[\#dce9ff\],
+.dark .bg-\[\#D8E3FB\],
+.dark .bg-blue-50,
+.dark .bg-blue-50\/20,
+.dark .bg-blue-50\/30,
+.dark .bg-blue-50\/40,
+.dark .bg-blue-50\/50,
+.dark .bg-blue-50\/60,
+.dark .bg-blue-50\/70,
+.dark .bg-blue-50\/80,
+.dark .bg-blue-50\/90,
+.dark .bg-blue-100,
+.dark .bg-blue-100\/70,
+.dark .bg-blue-100\/80,
+.dark .bg-indigo-50,
+.dark .bg-indigo-50\/60,
+.dark .bg-indigo-50\/90,
+.dark .bg-indigo-100,
+.dark .bg-indigo-100\/70,
+.dark .bg-sky-50,
+.dark .bg-sky-100,
+.dark .bg-cyan-50,
+.dark .bg-cyan-100,
+.dark .bg-purple-50,
+.dark .bg-violet-50,
+.dark .bg-pink-50 {
+  background-color: var(--brand-primary-bg) !important;
+}
+.dark .bg-slate-200,
+.dark .bg-slate-200\/90 {
+  background-color: var(--border-default) !important;
+}
+.dark .bg-\[\#dff8f5\],
+.dark .bg-\[\#e0f7f4\],
+.dark .bg-\[\#e3f8f1\],
+.dark .bg-\[\#e7f8f2\],
+.dark .bg-\[\#e9fbf7\],
+.dark .bg-\[\#EBF5F0\],
+.dark .bg-emerald-50,
+.dark .bg-emerald-50\/60,
+.dark .bg-emerald-100,
+.dark .bg-green-50,
+.dark .bg-green-50\/50,
+.dark .bg-teal-50\/60 {
+  background-color: var(--status-success-bg) !important;
+}
+.dark .bg-\[\#F9F4EB\],
+.dark .bg-\[\#FDF4E7\],
+.dark .bg-\[\#fff0ad\],
+.dark .bg-\[\#fff4d6\],
+.dark .bg-\[\#f7dda0\],
+.dark .bg-amber-50\/20,
+.dark .bg-amber-50\/60,
+.dark .bg-amber-100,
+.dark .bg-orange-50 {
+  background-color: var(--brand-accent-bg) !important;
+}
+.dark .bg-\[\#FCEEED\],
+.dark .bg-red-50,
+.dark .bg-red-50\/20,
+.dark .bg-red-50\/30,
+.dark .bg-red-50\/40,
+.dark .bg-red-50\/70,
+.dark .bg-red-50\/90,
+.dark .bg-red-100,
+.dark .bg-rose-50,
+.dark .bg-rose-50\/20,
+.dark .bg-rose-50\/30,
+.dark .bg-rose-50\/40,
+.dark .bg-rose-50\/50,
+.dark .bg-rose-100 {
+  background-color: var(--status-error-bg) !important;
+}
+/* Trang chủ, Customer, Guest & Auth: page canvas backgrounds */
 .dark .bg-\[\#F4F6FC\],
+.dark .bg-\[\#F6F8FC\],
+.dark .bg-\[\#f7f8fd\],
 .dark .bg-\[\#F8FAFC\],
 .dark .bg-\[\#F9F9FF\],
 .dark .bg-\[#F9F9FF\],
+.dark .bg-\[\#f9f9ff\],
 .dark .bg-\[\#FAF8F5\] {
   background-color: var(--bg-page) !important;
 }
 .dark .min-h-screen {
   background-color: var(--bg-page);
+  color: var(--text-primary);
 }
 .dark .bg-\[\#111C2D\] { background-color: var(--bg-page) !important; }
 
@@ -324,49 +443,136 @@
   border-color: var(--card-border) !important;
 }
 
-/* ── Text colors (Gray, Slate, Hex) ── */
+/* ── Text colors (Gray, Slate, Navy & Custom Hex) ── */
+.dark .text-primary,
+.dark .text-black,
+.dark .text-gray-950,
 .dark .text-gray-900,
 .dark .text-gray-800,
 .dark .text-slate-950,
 .dark .text-slate-900,
 .dark .text-slate-800,
+.dark .text-neutral-900,
+.dark .text-neutral-800,
+.dark .text-zinc-900,
+.dark .text-zinc-800,
+.dark .text-\[\#0F223D\],
 .dark .text-\[\#111C2D\],
 .dark .text-\[\#141C2B\],
-.dark .text-\[\#2C3E50\] {
+.dark .text-\[\#17233c\],
+.dark .text-\[\#26344f\],
+.dark .text-\[\#263b68\],
+.dark .text-\[\#2C3E50\],
+.dark .text-\[\#31527f\],
+.dark .text-\[\#33415c\],
+.dark .text-\[\#3f596d\] {
   color: var(--text-primary) !important;
 }
+.dark .text-secondary,
 .dark .text-gray-700,
 .dark .text-gray-600,
 .dark .text-slate-700,
-.dark .text-slate-600 {
+.dark .text-slate-600,
+.dark .text-neutral-700,
+.dark .text-neutral-600,
+.dark .text-\[\#5070ad\],
+.dark .text-\[\#52617d\],
+.dark .text-\[\#527a7b\],
+.dark .text-\[\#56627c\] {
   color: var(--text-secondary) !important;
 }
+.dark .text-muted,
 .dark .text-gray-500,
 .dark .text-gray-400,
 .dark .text-slate-500,
 .dark .text-slate-400,
-.dark .text-\[\#64748B\] {
+.dark .text-\[\#64748B\],
+.dark .text-\[\#737d95\],
+.dark .text-\[\#7381a2\] {
   color: var(--text-muted) !important;
 }
-.dark .text-amber-800 {
+
+/* ── Colored Accent Text in Dark Mode (Ensure High Contrast) ── */
+.dark .text-\[\#0039B3\],
+.dark .text-\[\#004CCD\],
+.dark .text-\[\#0F62FE\],
+.dark .text-\[\#1055D4\],
+.dark .text-\[\#1255bd\],
+.dark .text-\[\#1677FF\],
+.dark .text-\[\#1769ed\],
+.dark .text-blue-900,
+.dark .text-blue-800,
+.dark .text-blue-700,
+.dark .text-blue-600,
+.dark .text-indigo-950,
+.dark .text-indigo-800,
+.dark .text-indigo-700,
+.dark .text-sky-800,
+.dark .text-cyan-900,
+.dark .text-cyan-800,
+.dark .text-cyan-700 {
+  color: #60a5fa !important;
+}
+.dark .text-\[\#007d70\],
+.dark .text-\[\#008f7b\],
+.dark .text-\[\#00A389\],
+.dark .text-\[\#134D3A\],
+.dark .text-\[\#176b61\],
+.dark .text-\[\#1F6F54\],
+.dark .text-\[\#43847d\],
+.dark .text-emerald-800,
+.dark .text-emerald-700,
+.dark .text-green-700,
+.dark .text-teal-800,
+.dark .text-teal-700 {
+  color: #34d399 !important;
+}
+.dark .text-\[\#44270a\],
+.dark .text-\[\#704612\],
+.dark .text-\[\#7A4506\],
+.dark .text-\[\#a47716\],
+.dark .text-\[\#B45309\],
+.dark .text-amber-900,
+.dark .text-amber-800,
+.dark .text-amber-700,
+.dark .text-orange-700 {
   color: #fcd34d !important;
 }
 .dark .text-amber-600,
 .dark .text-amber-500 {
   color: #fbbf24 !important;
 }
+.dark .text-\[\#A83232\],
+.dark .text-\[\#c93650\],
+.dark .text-\[\#ed4d65\],
+.dark .text-red-900,
+.dark .text-red-700,
+.dark .text-rose-900,
+.dark .text-rose-800,
+.dark .text-rose-700,
+.dark .text-rose-600 {
+  color: #fb7185 !important;
+}
 
 /* ── Border colors ── */
 .dark .border-gray-100,
 .dark .border-gray-200\/60,
 .dark .border-indigo-50,
+.dark .border-indigo-100,
 .dark .border-indigo-200,
+.dark .border-purple-100,
+.dark .border-sky-100,
+.dark .border-blue-100,
+.dark .border-blue-100\/60,
+.dark .border-blue-100\/80,
 .dark .border-blue-200,
+.dark .border-slate-50,
 .dark .border-slate-100,
 .dark .border-slate-200,
+.dark .border-slate-200\/60,
 .dark .border-slate-200\/80,
 .dark .border-slate-200\/90 {
-  border-color: var(--border-light) !important;
+  border-color: var(--border-default) !important;
 }
 .dark .border-gray-200 {
   border-color: var(--border-default) !important;
@@ -377,8 +583,35 @@
 .dark .border-\[#E5E7EB\],
 .dark .border-\[#E2E8F0\],
 .dark .border-\[#E6E1DA\],
+.dark .border-\[\#b8c2d9\],
+.dark .border-\[\#b8d1ff\],
+.dark .border-\[\#CAD9EB\],
+.dark .border-\[\#d8e3f8\],
+.dark .border-\[\#dbe4f8\],
+.dark .border-\[\#dce6fb\],
+.dark .border-\[\#e4eaf6\],
+.dark .border-\[\#e5eaf5\],
+.dark .border-\[\#e6ebf5\],
+.dark .border-\[\#e8edf6\],
+.dark .border-\[\#eef1f7\],
+.dark .border-\[\#EFECE6\],
 .dark .border-white\/80 {
   border-color: var(--header-border) !important;
+}
+.dark .border-\[\#8adfd0\],
+.dark .border-\[\#BFE0D2\],
+.dark .border-emerald-100,
+.dark .border-emerald-200 {
+  border-color: var(--status-success-border) !important;
+}
+.dark .border-\[\#E6D5B8\],
+.dark .border-\[\#F3D5A8\],
+.dark .border-amber-200 {
+  border-color: var(--brand-accent-border) !important;
+}
+.dark .border-rose-200,
+.dark .border-red-200 {
+  border-color: var(--status-error-border) !important;
 }
 .dark .divide-gray-100 > * + * {
   border-color: var(--border-light) !important;
@@ -543,4 +776,73 @@
 .dark [style*="background-color: #FAF8F5"],
 .dark [style*="background-color: #F8FAFC"] {
   background-color: var(--bg-page) !important;
+}
+
+/* ── MUI (@mui/material) Dark Mode Overrides ── */
+.dark .MuiPaper-root:not(.MuiAlert-root) {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-default) !important;
+}
+.dark .MuiOutlinedInput-root,
+.dark .MuiInputBase-root {
+  background-color: var(--bg-input) !important;
+  color: var(--text-primary) !important;
+}
+.dark .MuiInputBase-input {
+  color: var(--text-primary) !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+}
+.dark .MuiInputBase-input::placeholder {
+  color: var(--text-placeholder) !important;
+  -webkit-text-fill-color: var(--text-placeholder) !important;
+  opacity: 1 !important;
+}
+.dark .MuiInputLabel-root,
+.dark .MuiFormLabel-root {
+  color: var(--text-secondary) !important;
+}
+.dark .MuiInputLabel-root.Mui-focused,
+.dark .MuiFormLabel-root.Mui-focused {
+  color: var(--brand-accent) !important;
+}
+.dark .MuiOutlinedInput-notchedOutline {
+  border-color: var(--border-default) !important;
+}
+.dark .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline {
+  border-color: var(--text-secondary) !important;
+}
+.dark .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: var(--brand-accent) !important;
+}
+.dark .MuiFormHelperText-root {
+  color: var(--text-muted) !important;
+}
+.dark .MuiFormControlLabel-label,
+.dark .MuiTypography-root {
+  color: inherit;
+}
+.dark .MuiTab-root {
+  color: var(--text-secondary) !important;
+}
+.dark .MuiTab-root.Mui-selected {
+  color: var(--brand-accent) !important;
+}
+.dark .MuiChip-root {
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+.dark .MuiDivider-root {
+  border-color: var(--border-default) !important;
+}
+.dark .MuiTableCell-root {
+  color: var(--text-primary) !important;
+  border-color: var(--border-default) !important;
+}
+.dark .MuiMenuItem-root {
+  color: var(--text-primary) !important;
+}
+.dark .MuiMenuItem-root:hover,
+.dark .MuiMenuItem-root.Mui-selected {
+  background-color: var(--bg-surface-hover) !important;
 }

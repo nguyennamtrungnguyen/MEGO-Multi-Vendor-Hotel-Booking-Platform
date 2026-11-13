@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useSearchParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import { useAppSelector } from "../../../stores/store";
@@ -11,7 +11,6 @@ import {
   RoomPolicies,
   RoomBookingBar,
 } from "../components/roomdetail";
-import { BookingModal } from "../components/detailhotel/BookingModal";
 import { HotelsService } from "../../../services/hotels.service";
 import { trackViewRoom } from "../../../services/trackingService";
 import { ShieldAlert, ArrowLeft } from "../../../components/common/Icons";
@@ -57,22 +56,8 @@ export const RoomDetailPage: React.FC = () => {
   const checkOut = searchParams.get("checkOut") || formatIsoDate(defaultCheckOutDate);
   const guests = parseInt(searchParams.get("guests") || "2", 10) || 2;
 
-  // Nights count calculation
-  const nightsCount = useMemo(() => {
-    try {
-      const start = new Date(checkIn);
-      const end = new Date(checkOut);
-      const diffTime = end.getTime() - start.getTime();
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      return diffDays > 0 ? diffDays : 1;
-    } catch {
-      return 1;
-    }
-  }, [checkIn, checkOut]);
-
   // Booking quantity
   const [quantity, setQuantity] = useState<number>(1);
-  const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
 
   // Mandatory Authentication check before booking
   const handleBookingClick = () => {
@@ -84,7 +69,31 @@ export const RoomDetailPage: React.FC = () => {
       navigate(`/login?redirect=${encodeURIComponent(redirectUrl)}`);
       return;
     }
-    setIsBookingModalOpen(true);
+    if (!data?.hotel || !data?.room) return;
+
+    const params = new URLSearchParams({
+      hotelId: data.hotel.id,
+      roomTypeId: data.room.id,
+      checkIn,
+      checkOut,
+      rooms: String(quantity),
+      guests: String(guests),
+    });
+
+    navigate(`/customer/bookingform?${params.toString()}`, {
+      state: {
+        hotelId: data.hotel.id,
+        hotelName: data.hotel.name,
+        hotelImageUrl: data.hotel.coverImage,
+        roomTypeId: data.room.id,
+        roomName: data.room.name,
+        roomPricePerNight: data.room.pricePerNight,
+        checkIn,
+        checkOut,
+        rooms: quantity,
+        guests,
+      },
+    });
   };
 
   // Set page document title
@@ -186,19 +195,6 @@ export const RoomDetailPage: React.FC = () => {
         quantity={quantity}
         onQuantityChange={setQuantity}
         onBookNow={handleBookingClick}
-      />
-
-      {/* ── 4. Booking Confirmation Modal ── */}
-      <BookingModal
-        isOpen={isBookingModalOpen}
-        onClose={() => setIsBookingModalOpen(false)}
-        hotelName={hotel.name}
-        room={room}
-        quantity={quantity}
-        checkIn={checkIn}
-        checkOut={checkOut}
-        nightsCount={nightsCount}
-        guestsCount={guests}
       />
     </div>
   );
