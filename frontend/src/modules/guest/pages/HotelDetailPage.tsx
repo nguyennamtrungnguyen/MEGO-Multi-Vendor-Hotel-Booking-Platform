@@ -17,7 +17,7 @@ import {
 } from "../components/detailhotel";
 import { HotelsService } from "../../../services/hotels.service";
 import { trackViewHotel } from "../../../services/trackingService";
-import type { HotelRoom } from "../../../types/hotel";
+import type { HotelItem, HotelRoom } from "../../../types/accommodation";
 import { customerApiMethods } from "../../customer/services/customerApi";
 import type { WishlistHotel } from "../../customer/types/customer.types";
 
@@ -29,18 +29,34 @@ export const HotelDetailPage = () => {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
   // 1. Get Hotel Data
-  const [hotel, setHotel] = useState(() => HotelsService.getHotelById(id || ""));
+  const [hotel, setHotel] = useState<HotelItem | null>(null);
+  const [isHotelLoading, setIsHotelLoading] = useState(true);
+  const [hotelLoadError, setHotelLoadError] = useState("");
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      setIsHotelLoading(false);
+      return;
+    }
     let isMounted = true;
+    setIsHotelLoading(true);
+    setHotelLoadError("");
     HotelsService.fetchHotelById(id)
       .then((data) => {
         if (isMounted && data) {
           setHotel(data);
         }
       })
-      .catch((err) => console.warn("[HotelDetailPage] Fetch hotel error:", err));
+      .catch((err) => {
+        console.warn("[HotelDetailPage] Fetch hotel error:", err);
+        if (isMounted) {
+          setHotel(null);
+          setHotelLoadError("Không thể tải thông tin khách sạn. Vui lòng thử lại.");
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsHotelLoading(false);
+      });
 
     return () => {
       isMounted = false;
@@ -204,6 +220,19 @@ export const HotelDetailPage = () => {
     }
   };
 
+  const handleChooseRoom = () => {
+    if (!isAuthenticated) {
+      toast.info("Vui lòng đăng nhập để chọn phòng.", {
+        position: "top-right",
+      });
+      const redirectUrl = location.pathname + location.search;
+      navigate(`/login?redirect=${encodeURIComponent(redirectUrl)}`);
+      return;
+    }
+
+    scrollToSection("rooms-section");
+  };
+
   // Chuyển thông tin khách sạn/phòng đã chọn sang form checkout.
   const handleSelectRoom = (room: HotelRoom, quantity: number) => {
     const maxRooms = Math.max(0, room.availableRooms);
@@ -232,6 +261,8 @@ export const HotelDetailPage = () => {
   };
 
   const handleOpenBooking = (room: HotelRoom, quantity: number) => {
+    if (!hotel) return;
+
     if (!isAuthenticated) {
       toast.info("Vui lòng đăng nhập để tiếp tục đặt phòng.", {
         position: "top-right",
@@ -258,6 +289,14 @@ export const HotelDetailPage = () => {
   };
 
   // 4. Hotel Not Found State
+  if (!hotel && isHotelLoading) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+        <p className="text-sm text-slate-500">Đang tải thông tin khách sạn...</p>
+      </div>
+    );
+  }
+
   if (!hotel) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex flex-col items-center justify-center p-6 text-center">
@@ -268,8 +307,7 @@ export const HotelDetailPage = () => {
           Không tìm thấy khách sạn
         </h1>
         <p className="text-slate-500 text-sm max-w-md mb-6 leading-relaxed">
-          Khách sạn bạn đang tìm kiếm không tồn tại hoặc đã ngừng phục vụ trên
-          hệ thống MeGo.
+          {hotelLoadError || "Khách sạn bạn đang tìm kiếm không tồn tại hoặc đã ngừng phục vụ trên hệ thống MeGo."}
         </p>
         <Link
           to="/hotels"
@@ -460,7 +498,7 @@ export const HotelDetailPage = () => {
               onCheckOutChange={handleCheckOutChange}
               onGuestsChange={handleGuestsChange}
               onRoomsChange={handleRoomsChange}
-              onScrollToRooms={() => scrollToSection("rooms-section")}
+              onScrollToRooms={handleChooseRoom}
               onBookNow={handleOpenBooking}
             />
           </div>
@@ -491,7 +529,7 @@ export const HotelDetailPage = () => {
           onClick={() =>
             selectedRoom
               ? handleOpenBooking(selectedRoom, selectedQuantity)
-              : scrollToSection("rooms-section")
+              : handleChooseRoom()
           }
           className="px-6 py-2.5 rounded-xl bg-[#1677FF] hover:bg-blue-600 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition-all text-center"
         >

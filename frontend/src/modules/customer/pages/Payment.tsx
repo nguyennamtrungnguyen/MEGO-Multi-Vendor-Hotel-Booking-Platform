@@ -5,7 +5,6 @@ import CheckIcon from "@mui/icons-material/Check";
 import { customerApiMethods } from "../services/customerApi";
 import type { CustomerBooking, CustomerData } from "../types/customer.types";
 import type { RoomSelection } from "../types/customer.types";
-import { MOCK_HOTELS } from "../../../data/hotels";
 import BookingSummary from "../components/BookingSummary";
 import BookingHoldTimer from "../components/BookingHoldTimer";
 import { useBookingHold } from "../components/useBookingHold";
@@ -88,15 +87,7 @@ export default function Payment() {
         </Button>
       </main>
     );
-  const hotelPolicy = MOCK_HOTELS.find(
-    (hotel) =>
-      hotel.id === booking.hotelId ||
-      hotel.name === booking.hotelName ||
-      booking.hotelName.includes(hotel.name) ||
-      hotel.name.includes(booking.hotelName),
-  );
-  const canPayAtHotel =
-    booking.payAtHotel || Boolean(hotelPolicy?.policies.payAtHotel);
+  const canPayAtHotel = booking.payAtHotel;
   const paymentDisabled =
     method === "Thanh toán tại khách sạn" && !canPayAtHotel;
   return (

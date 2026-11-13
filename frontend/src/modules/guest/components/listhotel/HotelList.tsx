@@ -11,7 +11,7 @@ import {
 } from "../../../../components/common/Icons";
 import { HotelCard } from "./HotelCard";
 import { HotelCardSkeleton } from "./HotelCardSkeleton";
-import type { HotelItem } from "../../../../types/hotel";
+import type { HotelItem } from "../../../../types/accommodation";
 
 interface HotelListProps {
   hotels: HotelItem[];

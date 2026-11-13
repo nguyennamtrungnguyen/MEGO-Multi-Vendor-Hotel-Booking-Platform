@@ -6,7 +6,7 @@ import {
   Compass,
   Eye,
 } from "../../../../components/common/Icons";
-import type { RoomImageItem } from "../../../../types/hotel";
+import type { RoomImageItem } from "../../../../types/accommodation";
 
 interface RoomGalleryProps {
   roomName: string;

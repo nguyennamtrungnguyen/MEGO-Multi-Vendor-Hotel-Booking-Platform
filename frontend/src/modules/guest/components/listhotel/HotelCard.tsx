@@ -9,7 +9,7 @@ import {
   ChevronRight,
   Sparkles,
 } from "../../../../components/common/Icons";
-import type { HotelItem } from "../../../../types/hotel";
+import type { HotelItem } from "../../../../types/accommodation";
 import { customerApiMethods } from "../../../customer/services/customerApi";
 import type { WishlistHotel } from "../../../customer/types/customer.types";
 import { useAppSelector } from "../../../../stores/store";

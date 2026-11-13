@@ -7,7 +7,7 @@ import {
 } from "../../../../components/common/Icons";
 import { toast } from "react-toastify";
 import { useAppSelector } from "../../../../stores/store";
-import type { HotelRoom, BookingGuestInfo } from "../../../../types/hotel";
+import type { HotelRoom, BookingGuestInfo } from "../../../../types/accommodation";
 
 interface BookingModalProps {
   isOpen: boolean;

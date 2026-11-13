@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Star, ThumbsUp, Sparkles, ChevronRight } from "../../../../components/common/Icons";
-import type { HotelReview } from "../../../../types/hotel";
+import type { HotelReview } from "../../../../types/accommodation";
 import apiClient from "../../../../services/apiClient";
 
 interface HotelReviewsProps {

@@ -1,6 +1,6 @@
 import React from "react";
 import DiscountedHotelCard from "./DiscountedHotelCard";
-import type { HotelItem } from "../../../../types/hotel";
+import type { HotelItem } from "../../../../types/accommodation";
 
 interface DiscountedHotelsSectionProps {
   hotels: HotelItem[];

@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { RoomCard } from "./RoomCard";
 import { BedDouble, Check } from "../../../../components/common/Icons";
-import type { HotelRoom } from "../../../../types/hotel";
+import type { HotelRoom } from "../../../../types/accommodation";
 
 interface RoomListProps {
   hotelId?: string;

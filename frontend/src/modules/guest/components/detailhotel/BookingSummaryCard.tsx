@@ -1,5 +1,3 @@
-import { useLocation, useNavigate } from "react-router-dom";
-import { toast } from "react-toastify";
 import {
   Calendar,
   Users,
@@ -8,8 +6,7 @@ import {
   Phone,
   ChevronRight,
 } from "../../../../components/common/Icons";
-import { useAppSelector } from "../../../../stores/store";
-import type { HotelRoom } from "../../../../types/hotel";
+import type { HotelRoom } from "../../../../types/accommodation";
 
 interface SelectedRoom {
   room: HotelRoom;
@@ -54,9 +51,6 @@ export const BookingSummaryCard = ({
   onScrollToRooms,
   onBookNow,
 }: BookingSummaryCardProps) => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
   const pricePerNight = selectedRoom?.pricePerNight ?? startingPrice;
   const selectedRoomCount = selectedRooms.reduce(
     (total, selection) => total + selection.quantity,
@@ -222,23 +216,11 @@ export const BookingSummaryCard = ({
       {/* ── 4. Primary CTA Button ── */}
       <button
         type="button"
-        onClick={() => {
-          if (selectedRoom) {
-            onBookNow(selectedRoom, selectedQuantity);
-            return;
-          }
-
-          if (!isAuthenticated) {
-            toast.info("Vui lòng đăng nhập để chọn phòng.", {
-              position: "top-right",
-            });
-            const redirectUrl = location.pathname + location.search;
-            navigate(`/login?redirect=${encodeURIComponent(redirectUrl)}`);
-            return;
-          }
-
-          onScrollToRooms();
-        }}
+        onClick={() =>
+          selectedRoom
+            ? onBookNow(selectedRoom, selectedQuantity)
+            : onScrollToRooms()
+        }
         className="w-full py-3.5 px-4 rounded-xl bg-[#1677FF] hover:bg-blue-600 active:scale-95 text-white font-bold text-sm shadow-md shadow-blue-500/20 transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
       >
         <span>{selectedRoom ? "Đặt ngay loại đang chọn" : "Chọn phòng trống"}</span>

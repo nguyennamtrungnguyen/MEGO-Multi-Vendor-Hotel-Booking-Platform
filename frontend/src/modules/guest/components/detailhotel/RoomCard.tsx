@@ -9,7 +9,7 @@ import {
   ChevronRight,
   Eye,
 } from "../../../../components/common/Icons";
-import type { HotelRoom } from "../../../../types/hotel";
+import type { HotelRoom } from "../../../../types/accommodation";
 
 interface RoomCardProps {
   hotelId?: string;

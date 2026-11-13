@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { MOCK_HOTELS } from "../../../../data/hotels";
+import { HotelsService } from "../../../../services/hotels.service";
 import { PLATFORM_VOUCHERS } from "./offersData";
 import type { OfferCategoryId, OfferSortOption } from "./types";
+import type { HotelItem } from "../../../../types/accommodation";
 import TopNotificationBar from "./TopNotificationBar";
 import OffersHero from "./OffersHero";
 import OfferCategoryTabs from "./OfferCategoryTabs";
@@ -18,6 +19,9 @@ import OfferEmptyState from "./OfferEmptyState";
 export const OffersPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [hotels, setHotels] = useState<HotelItem[]>([]);
+  const [isHotelsLoading, setIsHotelsLoading] = useState(true);
+  const [hotelsError, setHotelsError] = useState("");
 
   const vouchersRef = useRef<HTMLDivElement>(null);
   const clubRef = useRef<HTMLDivElement>(null);
@@ -27,6 +31,25 @@ export const OffersPage: React.FC = () => {
   // Set document title
   useEffect(() => {
     document.title = "Ưu đãi Mùa Hè Rực Rỡ | MeGo Deals";
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    HotelsService.fetchFeaturedHotels()
+      .then((items) => {
+        if (active) setHotels(items);
+      })
+      .catch((err) => {
+        console.error("[OffersPage] Fetch featured hotels error:", err);
+        if (active) setHotelsError("Không thể tải danh sách khách sạn ưu đãi.");
+      })
+      .finally(() => {
+        if (active) setIsHotelsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // 1. Extract Filter State from URL Query Params
@@ -105,7 +128,7 @@ export const OffersPage: React.FC = () => {
 
   // 3. Filter Discounted Hotels
   const filteredHotels = useMemo(() => {
-    let result = [...MOCK_HOTELS];
+    let result = [...hotels];
 
     // Only hotels with discounts or promotion badges
     result = result.filter((h) => (h.discountPercent && h.discountPercent > 0) || h.badge);
@@ -152,7 +175,7 @@ export const OffersPage: React.FC = () => {
     });
 
     return result;
-  }, [activeDestination, activeDealType, activeSort]);
+  }, [hotels, activeDestination, activeDealType, activeSort]);
 
   return (
     <div className="w-full min-h-screen bg-background font-sans text-on-surface antialiased overflow-x-clip">
@@ -198,7 +221,13 @@ export const OffersPage: React.FC = () => {
 
         {/* 7. Discounted Hotels Section */}
         <div ref={hotelsRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 py-8">
-          {filteredHotels.length === 0 && !isLoading ? (
+          {isHotelsLoading ? (
+            <OfferSkeleton />
+          ) : hotelsError ? (
+            <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+              {hotelsError}
+            </p>
+          ) : filteredHotels.length === 0 && !isLoading ? (
             <OfferEmptyState onResetFilters={handleResetFilters} />
           ) : (
             <DiscountedHotelsSection hotels={filteredHotels} />

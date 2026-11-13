@@ -90,12 +90,12 @@ export interface HotelItem {
 export interface HotelFilterState {
   minPrice?: number;
   maxPrice?: number;
-  priceRange?: string; // e.g. "under-500k" | "500k-1m" | "1m-2m" | "over-2m"
+  priceRange?: string;
   stars: number[];
-  ratingThreshold?: number; // 4.5, 4.0, 3.5, 3.0
+  ratingThreshold?: number;
   amenities: string[];
   propertyTypes: PropertyType[];
-  policies: string[]; // "free-cancellation", "pay-at-hotel", "breakfast"
+  policies: string[];
 }
 
 export interface HotelSearchParams {
@@ -127,7 +127,7 @@ export interface HotelReview {
   ratingText: string;
   stayDate: string;
   roomType: string;
-  travelerType: string; // "Cặp đôi" | "Gia đình" | "Nhóm bạn" | "Công tác"
+  travelerType: string;
   comment: string;
   likes: number;
 }
