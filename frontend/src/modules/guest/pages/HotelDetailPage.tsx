@@ -220,13 +220,15 @@ export const HotelDetailPage = () => {
     }
   };
 
+  const redirectToLogin = (message: string) => {
+    toast.info(message, { position: "top-right" });
+    const redirectUrl = location.pathname + location.search;
+    navigate(`/login?redirect=${encodeURIComponent(redirectUrl)}`);
+  };
+
   const handleChooseRoom = () => {
     if (!isAuthenticated) {
-      toast.info("Vui lòng đăng nhập để chọn phòng.", {
-        position: "top-right",
-      });
-      const redirectUrl = location.pathname + location.search;
-      navigate(`/login?redirect=${encodeURIComponent(redirectUrl)}`);
+      redirectToLogin("Vui lòng đăng nhập để chọn phòng.");
       return;
     }
 
@@ -235,6 +237,11 @@ export const HotelDetailPage = () => {
 
   // Chuyển thông tin khách sạn/phòng đã chọn sang form checkout.
   const handleSelectRoom = (room: HotelRoom, quantity: number) => {
+    if (!isAuthenticated) {
+      redirectToLogin("Vui lòng đăng nhập để chọn phòng.");
+      return;
+    }
+
     const maxRooms = Math.max(0, room.availableRooms);
     const nextQuantity = Math.min(maxRooms, Math.max(0, quantity));
     const remaining = selectedRooms.filter(
@@ -264,11 +271,7 @@ export const HotelDetailPage = () => {
     if (!hotel) return;
 
     if (!isAuthenticated) {
-      toast.info("Vui lòng đăng nhập để tiếp tục đặt phòng.", {
-        position: "top-right",
-      });
-      const redirectUrl = location.pathname + location.search;
-      navigate(`/login?redirect=${encodeURIComponent(redirectUrl)}`);
+      redirectToLogin("Vui lòng đăng nhập để tiếp tục đặt phòng.");
       return;
     }
 
@@ -481,7 +484,7 @@ export const HotelDetailPage = () => {
               selectedRoom={selectedRoom}
               selectedRooms={selectedRooms}
               selectedQuantity={selectedQuantity}
-              originalPrice={selectedRoom?.originalPrice ?? hotel.originalPrice}
+              originalPrice={selectedRoom ? selectedRoom.originalPrice ?? undefined : hotel.originalPrice}
               discountPercent={
                 selectedRoom?.originalPrice && selectedRoom.originalPrice > selectedRoom.pricePerNight
                   ? Math.round((1 - selectedRoom.pricePerNight / selectedRoom.originalPrice) * 100)

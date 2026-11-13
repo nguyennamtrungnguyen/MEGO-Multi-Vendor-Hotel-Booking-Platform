@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   BedDouble,
@@ -7,7 +6,6 @@ import {
   Coffee,
   CheckCircle2,
   ChevronRight,
-  Eye,
 } from "../../../../components/common/Icons";
 import type { HotelRoom } from "../../../../types/accommodation";
 
@@ -29,9 +27,8 @@ export const RoomCard = ({
   onSelectRoom,
 }: RoomCardProps) => {
   const [searchParams] = useSearchParams();
-  const [localQuantity, setLocalQuantity] = useState<number>(0);
   const isSelected = selectedQuantities[room.id] !== undefined;
-  const quantity = selectedQuantities[room.id] ?? localQuantity;
+  const quantity = selectedQuantities[room.id] ?? 0;
   const maxAvailable = Math.max(0, room.availableRooms);
   const isSoldOut = maxAvailable <= 0;
 
@@ -41,9 +38,20 @@ export const RoomCard = ({
       }`
     : "#";
 
+  const roomImage = room.imageUrl ? (
+    <img
+      src={room.imageUrl}
+      alt={room.name}
+      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+    />
+  ) : (
+    <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
+      Chưa có ảnh phòng
+    </div>
+  );
+
   const totalPrice = room.pricePerNight * nightsCount * quantity;
   const changeQuantity = (nextQuantity: number) => {
-    setLocalQuantity(nextQuantity);
     onSelectRoom(room, nextQuantity);
   };
 
@@ -58,19 +66,9 @@ export const RoomCard = ({
       {/* ── 1. Room Image & Status ── */}
       <div className="w-full md:w-64 lg:w-72 shrink-0 rounded-2xl overflow-hidden aspect-[16/11] md:aspect-auto h-52 bg-slate-100 relative">
         {hotelId ? (
-          <Link to={roomDetailLink} className="block w-full h-full">
-            <img
-              src={room.imageUrl}
-              alt={room.name}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            />
-          </Link>
+          <Link to={roomDetailLink} className="block h-full w-full">{roomImage}</Link>
         ) : (
-          <img
-            src={room.imageUrl}
-            alt={room.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-          />
+          roomImage
         )}
         {/* Availability Badge */}
         <div className="absolute top-2.5 left-2.5 pointer-events-none">
@@ -118,7 +116,7 @@ export const RoomCard = ({
           <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-slate-500 mb-3.5">
             <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
               <BedDouble className="w-4 h-4 text-slate-400" />
-              {room.bedType}
+              {room.bedType || "Chưa cập nhật"}
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
               <Users className="w-4 h-4 text-slate-400" />
@@ -126,38 +124,32 @@ export const RoomCard = ({
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
               <Maximize2 className="w-4 h-4 text-slate-400" />
-              {room.areaM2} m²
+              {room.areaM2 != null ? `${room.areaM2} m²` : "Chưa cập nhật"}
             </span>
-            <span className="inline-flex items-center gap-1.5 text-blue-600 font-medium">
-              <Eye className="w-4 h-4 text-blue-400" />
-              Hướng nhìn thoáng đãng
-            </span>
+            {room.view && (
+              <span className="inline-flex items-center gap-1.5 text-blue-600 font-medium">
+                {room.view}
+              </span>
+            )}
           </div>
 
           {/* Included Policies Checklist */}
-          <div className="space-y-1.5 text-xs mb-3">
-            {room.breakfastIncluded ? (
-              <div className="flex items-center gap-2 text-blue-600 font-semibold">
-                <Coffee className="w-3.5 h-3.5 shrink-0" />
-                <span>Bao gồm bữa sáng buffet miễn phí mỗi ngày</span>
-              </div>
-            ) : (
-              <div className="text-slate-400">
-                • Bữa sáng có phụ thu tại nhà hàng
-              </div>
-            )}
-
-            {room.freeCancellation ? (
-              <div className="flex items-center gap-2 text-emerald-600 font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>Hủy phòng miễn phí trước 24h</span>
-              </div>
-            ) : (
-              <div className="text-slate-500">
-                • Chính sách hủy phòng có điều kiện
-              </div>
-            )}
-          </div>
+          {(room.breakfastIncluded || room.freeCancellation) && (
+            <div className="space-y-1.5 text-xs mb-3">
+              {room.breakfastIncluded && (
+                <div className="flex items-center gap-2 text-blue-600 font-semibold">
+                  <Coffee className="w-3.5 h-3.5 shrink-0" />
+                  <span>Bao gồm bữa sáng buffet miễn phí mỗi ngày</span>
+                </div>
+              )}
+              {room.freeCancellation && (
+                <div className="flex items-center gap-2 text-emerald-600 font-semibold">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>Hủy phòng miễn phí trước 24h</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Room Amenities Chips */}
           <div className="flex flex-wrap gap-1.5">

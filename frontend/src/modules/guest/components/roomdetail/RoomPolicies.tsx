@@ -17,6 +17,8 @@ export const RoomPolicies: React.FC<RoomPoliciesProps> = ({
   breakfastIncluded,
   freeCancellation,
 }) => {
+  if (!perks.length && !breakfastIncluded && !freeCancellation) return null;
+
   const getPerkIcon = (text: string) => {
     const lower = text.toLowerCase();
     if (lower.includes("sáng") || lower.includes("buffet"))

@@ -28,10 +28,10 @@ export interface RoomAmenityGroup {
 export interface HotelRoom {
   id: string;
   name: string;
-  bedType: string;
+  bedType: string | null;
   maxGuests: number;
-  areaM2: number;
-  originalPrice?: number;
+  areaM2: number | null;
+  originalPrice?: number | null;
   pricePerNight: number;
   imageUrl: string;
   amenities: string[];
@@ -39,12 +39,12 @@ export interface HotelRoom {
   breakfastIncluded: boolean;
   availableRooms: number;
   subTitle?: string;
-  badge?: string;
-  view?: string;
+  badge?: string | null;
+  view?: string | null;
   images?: RoomImageItem[];
   amenityGroups?: RoomAmenityGroup[];
   perks?: string[];
-  rating?: number;
+  rating?: number | null;
 }
 
 export interface HotelItem {

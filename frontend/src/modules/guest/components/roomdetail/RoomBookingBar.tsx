@@ -2,7 +2,7 @@ import React from "react";
 import { ChevronRight } from "../../../../components/common/Icons";
 
 interface RoomBookingBarProps {
-  originalPrice?: number;
+  originalPrice?: number | null;
   pricePerNight: number;
   availableRooms: number;
   quantity: number;

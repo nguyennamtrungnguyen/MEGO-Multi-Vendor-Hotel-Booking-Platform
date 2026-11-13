@@ -47,6 +47,7 @@ export const FeaturedHotelsSection: React.FC = () => {
     selectedCity === "Tất cả"
       ? hotels
       : hotels.filter((h) => h.city === selectedCity);
+  const displayedHotels = filteredHotels.slice(0, 9);
 
   return (
     <section
@@ -102,7 +103,7 @@ export const FeaturedHotelsSection: React.FC = () => {
 
         {/* Hotels Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-          {filteredHotels.map((hotel) => (
+          {displayedHotels.map((hotel) => (
             <HotelCard key={hotel.id} hotel={hotel} />
           ))}
         </div>

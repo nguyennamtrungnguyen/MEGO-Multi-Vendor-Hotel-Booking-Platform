@@ -1,13 +1,16 @@
 package com.mego.backend.hotel.internal.service;
 
 import com.mego.backend.hotel.internal.domain.ApprovalStatus;
+import com.mego.backend.hotel.internal.domain.AmenityScope;
 import com.mego.backend.hotel.internal.dto.*;
 import com.mego.backend.hotel.internal.entity.*;
 import com.mego.backend.hotel.internal.repository.*;
 import com.mego.backend.inventory.internal.entity.RoomType;
-import com.mego.backend.inventory.internal.repository.RoomTypeImageRepository;
+import com.mego.backend.inventory.internal.entity.RoomTypeImage;
 import com.mego.backend.inventory.internal.repository.RoomTypeRepository;
+import com.mego.backend.inventory.internal.repository.RoomTypeImageRepository;
 import com.mego.backend.shared.dto.PageResultDto;
+import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -238,8 +241,15 @@ public class HotelGuestService {
 
         // Nạp chi tiết các loại phòng (rooms)
         List<RoomType> roomTypes = roomTypeRepository.findByHotelIdAndActiveTrue(hotel.getId());
+        Map<Long, List<HotelRoomDto.RoomImageItemDto>> imagesByRoomTypeId = getRoomImagesByTypeId(roomTypes);
+        Map<Long, List<Amenity>> amenitiesByRoomTypeId = getRoomAmenitiesByTypeId(roomTypes);
         List<HotelRoomDto> roomDtos = roomTypes.stream()
-                .map(rt -> mapRoomTypeToDto(hotel, rt))
+                .map(rt -> mapRoomTypeToDto(
+                        hotel,
+                        rt,
+                        imagesByRoomTypeId.getOrDefault(rt.getId(), List.of()),
+                        amenitiesByRoomTypeId.getOrDefault(rt.getId(), List.of())
+                ))
                 .collect(Collectors.toList());
 
         dto.setRooms(roomDtos);
@@ -253,17 +263,24 @@ public class HotelGuestService {
 
         List<RoomType> roomTypes = roomTypeRepository.findByHotelIdAndActiveTrue(hotel.getId());
         if (roomTypes.isEmpty()) {
-            throw new IllegalArgumentException("Khách sạn hiện chưa có phòng khả dụng.");
+            throw new ResourceNotFoundException("Khách sạn hiện chưa có phòng khả dụng.");
         }
 
-        // Tìm room theo id hoặc roomId mã hóa trong description (roomId|url)
-        RoomType matchedRoom = roomTypes.stream().filter(rt -> {
-            if (String.valueOf(rt.getId()).equals(roomId)) return true;
-            if (rt.getDescription() != null && rt.getDescription().contains(roomId)) return true;
-            return false;
-        }).findFirst().orElse(roomTypes.get(0));
+        RoomType matchedRoom = roomTypes.stream()
+                .filter(rt -> String.valueOf(rt.getId()).equals(roomId)
+                        || getPublicRoomId(rt).equals(roomId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Loại phòng", "id", roomId));
 
-        HotelRoomDto roomDto = mapRoomTypeToDto(hotel, matchedRoom);
+        Map<Long, List<HotelRoomDto.RoomImageItemDto>> roomImages =
+                getRoomImagesByTypeId(List.of(matchedRoom));
+        Map<Long, List<Amenity>> roomAmenities = getRoomAmenitiesByTypeId(List.of(matchedRoom));
+        HotelRoomDto roomDto = mapRoomTypeToDto(
+                hotel,
+                matchedRoom,
+                roomImages.getOrDefault(matchedRoom.getId(), List.of()),
+                roomAmenities.getOrDefault(matchedRoom.getId(), List.of())
+        );
 
         Map<String, Object> result = new HashMap<>();
         result.put("hotel", hotelDto);
@@ -410,65 +427,160 @@ public class HotelGuestService {
                 .build();
     }
 
-    private HotelRoomDto mapRoomTypeToDto(Hotel hotel, RoomType rt) {
-        String frontendRoomId = "room-" + rt.getId();
-        String imageUrl = "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80";
-
-        // Tách chuỗi format [roomId|imageUrl] nếu có trong description
-        if (rt.getDescription() != null && rt.getDescription().contains("|")) {
-            String[] parts = rt.getDescription().split("\\|");
-            if (parts.length >= 2) {
-                frontendRoomId = parts[0];
-                imageUrl = parts[1];
-            }
+    private Map<Long, List<HotelRoomDto.RoomImageItemDto>> getRoomImagesByTypeId(List<RoomType> roomTypes) {
+        List<RoomType> validRoomTypes = roomTypes == null
+                ? List.of()
+                : roomTypes.stream().filter(Objects::nonNull).toList();
+        List<Long> roomTypeIds = validRoomTypes.stream()
+                .map(RoomType::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (roomTypeIds.isEmpty()) {
+            return Map.of();
         }
 
-        BigDecimal origPrice = rt.getBasePrice().multiply(BigDecimal.valueOf(1.3)).setScale(0, RoundingMode.HALF_UP);
+        Map<Long, String> roomNamesById = validRoomTypes.stream()
+                .filter(rt -> rt.getId() != null)
+                .collect(Collectors.toMap(
+                        RoomType::getId,
+                        rt -> Objects.toString(rt.getName(), ""),
+                        (first, ignored) -> first
+                ));
+        Map<Long, List<HotelRoomDto.RoomImageItemDto>> imagesByRoomTypeId = new HashMap<>();
+        for (RoomTypeImage image : roomTypeImageRepository.findOrderedByRoomTypeIds(roomTypeIds)) {
+            if (image == null
+                    || image.getRoomType() == null
+                    || image.getRoomType().getId() == null
+                    || image.getUrl() == null
+                    || image.getUrl().isBlank()) {
+                continue;
+            }
 
-        // Images gallery
-        List<HotelRoomDto.RoomImageItemDto> roomImages = new ArrayList<>();
-        roomImages.add(new HotelRoomDto.RoomImageItemDto(imageUrl, "Phòng ngủ chính"));
-        roomImages.add(new HotelRoomDto.RoomImageItemDto("https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80", "Ban công view biển"));
-        roomImages.add(new HotelRoomDto.RoomImageItemDto("https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=1200&q=80", "Bồn tắm đá tự nhiên"));
-        roomImages.add(new HotelRoomDto.RoomImageItemDto("https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80", "Phòng khách & Bar"));
+            Long roomTypeId = image.getRoomType().getId();
+            imagesByRoomTypeId.computeIfAbsent(roomTypeId, ignored -> new ArrayList<>())
+                    .add(new HotelRoomDto.RoomImageItemDto(
+                            image.getUrl(),
+                            roomNamesById.getOrDefault(roomTypeId, "")
+                    ));
+        }
+        return imagesByRoomTypeId;
+    }
 
-        List<HotelRoomDto.RoomAmenityGroupDto> amenityGroups = List.of(
-                new HotelRoomDto.RoomAmenityGroupDto("Phòng tắm & Thư giãn", "bath",
-                        List.of("Bồn tắm nằm view đẹp", "Vòi sen tắm đứng áp lực lớn", "Áo choàng lông dệt cao cấp", "Máy sấy tóc chuyên dụng")),
-                new HotelRoomDto.RoomAmenityGroupDto("Công nghệ & Giải trí", "tv",
-                        List.of("Smart TV 55\" 4K sắc nét", "Loa Bluetooth", "Wi-Fi tốc độ cao 500Mbps riêng biệt")),
-                new HotelRoomDto.RoomAmenityGroupDto("Ẩm thực & Đồ uống", "coffee",
-                        List.of("Máy pha cà phê và viên nén", "Minibar bổ sung miễn phí", "Nước khoáng cao cấp")),
-                new HotelRoomDto.RoomAmenityGroupDto("Dịch vụ đặc quyền", "sparkles",
-                        List.of("Dọn phòng tiêu chuẩn 5 sao", "Dịch vụ giặt ủi", "Bàn làm việc và đèn đọc sách"))
-        );
+    private Map<Long, List<Amenity>> getRoomAmenitiesByTypeId(List<RoomType> roomTypes) {
+        List<Long> roomTypeIds = roomTypes == null
+                ? List.of()
+                : roomTypes.stream()
+                        .filter(Objects::nonNull)
+                        .map(RoomType::getId)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList();
+        if (roomTypeIds.isEmpty()) {
+            return Map.of();
+        }
 
-        List<String> perks = List.of(
-                "Bữa sáng buffet thượng hạng miễn phí hàng ngày (2 khách)",
-                "Miễn phí hủy phòng trước 24 giờ nhận phòng",
-                "Đặc quyền MeGo Club: Tích lũy 150 điểm thưởng + Welcome drink tại sảnh",
-                "Quy định: Không hút thuốc trong phòng"
-        );
+        Map<Long, Set<Long>> amenityIdsByRoomTypeId = new HashMap<>();
+        Set<Long> amenityIds = new HashSet<>();
+        for (Object[] row : roomTypeRepository.findAmenityIdsByRoomTypeIds(roomTypeIds)) {
+            if (row == null || row.length < 2 || !(row[0] instanceof Number) || !(row[1] instanceof Number)) {
+                continue;
+            }
+            Long roomTypeId = ((Number) row[0]).longValue();
+            Long amenityId = ((Number) row[1]).longValue();
+            amenityIdsByRoomTypeId.computeIfAbsent(roomTypeId, ignored -> new LinkedHashSet<>()).add(amenityId);
+            amenityIds.add(amenityId);
+        }
+        if (amenityIds.isEmpty()) {
+            return Map.of();
+        }
+
+        Map<Long, Amenity> amenitiesById = amenityRepository
+                .findByIdInAndScope(amenityIds, AmenityScope.ROOM)
+                .stream()
+                .collect(Collectors.toMap(Amenity::getId, amenity -> amenity));
+        Map<Long, List<Amenity>> amenitiesByRoomTypeId = new HashMap<>();
+        amenityIdsByRoomTypeId.forEach((roomTypeId, ids) -> {
+            List<Amenity> amenities = ids.stream()
+                    .map(amenitiesById::get)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toList());
+            if (!amenities.isEmpty()) {
+                amenitiesByRoomTypeId.put(roomTypeId, amenities);
+            }
+        });
+        return amenitiesByRoomTypeId;
+    }
+
+    private String getPublicRoomId(RoomType rt) {
+        String description = rt.getDescription();
+        if (description != null) {
+            int separatorIndex = description.indexOf('|');
+            if (separatorIndex > 0) {
+                String publicId = description.substring(0, separatorIndex).trim();
+                if (!publicId.isBlank()) {
+                    return publicId;
+                }
+            }
+        }
+        return "room-" + rt.getId();
+    }
+
+    private HotelRoomDto mapRoomTypeToDto(
+            Hotel hotel,
+            RoomType rt,
+            List<HotelRoomDto.RoomImageItemDto> roomImages,
+            List<Amenity> roomAmenities
+    ) {
+        List<HotelRoomDto.RoomImageItemDto> safeRoomImages = roomImages == null
+                ? List.of()
+                : roomImages.stream()
+                        .filter(Objects::nonNull)
+                        .filter(image -> image.getUrl() != null && !image.getUrl().isBlank())
+                        .collect(Collectors.toList());
+        String imageUrl = safeRoomImages.isEmpty() ? "" : safeRoomImages.get(0).getUrl();
+
+        List<Amenity> safeRoomAmenities = roomAmenities == null
+                ? List.of()
+                : roomAmenities.stream().filter(Objects::nonNull).toList();
+        List<String> amenities = safeRoomAmenities.stream()
+                .map(Amenity::getName)
+                .filter(Objects::nonNull)
+                .toList();
+        Map<String, List<Amenity>> amenitiesByCategory = safeRoomAmenities.stream()
+                .collect(Collectors.groupingBy(
+                        amenity -> amenity.getCategory() == null || amenity.getCategory().isBlank()
+                                ? "Tiện nghi phòng"
+                                : amenity.getCategory(),
+                        LinkedHashMap::new,
+                        Collectors.toList()
+                ));
+        List<HotelRoomDto.RoomAmenityGroupDto> amenityGroups = amenitiesByCategory.entrySet().stream()
+                .map(entry -> new HotelRoomDto.RoomAmenityGroupDto(
+                        entry.getKey(),
+                        entry.getValue().get(0).getIcon(),
+                        entry.getValue().stream().map(Amenity::getName).filter(Objects::nonNull).toList()
+                ))
+                .toList();
 
         return HotelRoomDto.builder()
-                .id(frontendRoomId)
+                .id(getPublicRoomId(rt))
                 .name(rt.getName())
-                .bedType(rt.getBedType() != null ? rt.getBedType() : "1 Giường đôi King")
+                .bedType(rt.getBedType())
                 .maxGuests(rt.getMaxAdults() + rt.getMaxChildren())
-                .areaM2(rt.getAreaM2() != null ? rt.getAreaM2() : BigDecimal.valueOf(35))
-                .originalPrice(origPrice)
+                .areaM2(rt.getAreaM2())
+                .originalPrice(null)
                 .pricePerNight(rt.getBasePrice())
                 .imageUrl(imageUrl)
-                .amenities(List.of("Ban công riêng", "Wi-Fi 500Mbps", "Minibar", "Máy sấy tóc", "Smart TV"))
-                .freeCancellation(true)
-                .breakfastIncluded(true)
-                .availableRooms(rt.getTotalRooms() > 0 ? rt.getTotalRooms() : 5)
-                .badge("Ưu đãi tốt nhất")
-                .view(rt.getName().toLowerCase().contains("biển") || rt.getName().toLowerCase().contains("ocean") ? "Biển trực diện" : "Thành phố panorama")
-                .rating(hotel.getAvgRating() != null ? hotel.getAvgRating().doubleValue() : 9.4)
-                .images(roomImages)
+                .amenities(amenities)
+                .freeCancellation(false)
+                .breakfastIncluded(false)
+                .availableRooms(rt.getTotalRooms())
+                .badge(null)
+                .view(null)
+                .rating(hotel.getAvgRating() != null ? hotel.getAvgRating().doubleValue() : null)
+                .images(safeRoomImages)
                 .amenityGroups(amenityGroups)
-                .perks(perks)
+                .perks(List.of())
                 .build();
     }
 
@@ -494,8 +606,7 @@ public class HotelGuestService {
                 getDefaultCoverImage(slug),
                 "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=80",
                 "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80",
-                "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1200&q=80",
-                "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80"
+                "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1200&q=80"
         );
     }
 }
