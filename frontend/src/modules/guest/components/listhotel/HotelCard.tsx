@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "react-toastify";
 import {
   Heart,
   MapPin,
@@ -11,6 +12,7 @@ import {
 import type { HotelItem } from "../../../../types/hotel";
 import { customerApiMethods } from "../../../customer/services/customerApi";
 import type { WishlistHotel } from "../../../customer/types/customer.types";
+import { useAppSelector } from "../../../../stores/store";
 
 interface HotelCardProps {
   hotel: HotelItem;
@@ -18,9 +20,17 @@ interface HotelCardProps {
 
 export const HotelCard = ({ hotel }: HotelCardProps) => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
   const [isFavorite, setIsFavorite] = useState(false);
+  const detailLink = `/hotels/${hotel.id}${searchParams.toString() ? `?${searchParams.toString()}` : ""}`;
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      setIsFavorite(false);
+      return;
+    }
+
     let active = true;
     void customerApiMethods.getWishlist().then((wishlist) => {
       if (active) {
@@ -30,9 +40,17 @@ export const HotelCard = ({ hotel }: HotelCardProps) => {
     return () => {
       active = false;
     };
-  }, [hotel.id]);
+  }, [hotel.id, isAuthenticated]);
 
   const handleToggleFavorite = async () => {
+    if (!isAuthenticated) {
+      toast.info("Vui lòng đăng nhập để lưu khách sạn yêu thích.", {
+        position: "top-right",
+      });
+      navigate(`/login?redirect=${encodeURIComponent(detailLink)}`);
+      return;
+    }
+
     const wishlist = await customerApiMethods.getWishlist();
     const existing = wishlist.find((item) => item.hotelId === hotel.id);
     if (existing) {
@@ -55,8 +73,6 @@ export const HotelCard = ({ hotel }: HotelCardProps) => {
     await customerApiMethods.addWishlist(wishlistHotel);
     setIsFavorite(true);
   };
-
-  const detailLink = `/hotels/${hotel.id}${searchParams.toString() ? `?${searchParams.toString()}` : ""}`;
 
   const ratingLabel =
     hotel.rating >= 9.0

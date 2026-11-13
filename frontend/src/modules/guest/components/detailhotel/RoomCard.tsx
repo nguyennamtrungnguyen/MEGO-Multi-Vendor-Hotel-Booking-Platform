@@ -15,18 +15,24 @@ interface RoomCardProps {
   hotelId?: string;
   room: HotelRoom;
   nightsCount: number;
-  onBookNow: (room: HotelRoom, quantity: number) => void;
+  selectedRoomId?: string;
+  selectedQuantities: Record<string, number>;
+  onSelectRoom: (room: HotelRoom, quantity: number) => void;
 }
 
 export const RoomCard = ({
   hotelId,
   room,
   nightsCount,
-  onBookNow,
+  selectedRoomId,
+  selectedQuantities,
+  onSelectRoom,
 }: RoomCardProps) => {
   const [searchParams] = useSearchParams();
-  const [quantity, setQuantity] = useState<number>(1);
-  const maxAvailable = room.availableRooms || 3;
+  const [localQuantity, setLocalQuantity] = useState<number>(0);
+  const isSelected = selectedQuantities[room.id] !== undefined;
+  const quantity = selectedQuantities[room.id] ?? localQuantity;
+  const maxAvailable = Math.max(0, room.availableRooms);
   const isSoldOut = maxAvailable <= 0;
 
   const roomDetailLink = hotelId
@@ -36,9 +42,19 @@ export const RoomCard = ({
     : "#";
 
   const totalPrice = room.pricePerNight * nightsCount * quantity;
+  const changeQuantity = (nextQuantity: number) => {
+    setLocalQuantity(nextQuantity);
+    onSelectRoom(room, nextQuantity);
+  };
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/90 hover:border-blue-400 p-5 sm:p-6 transition-all duration-300 shadow-xs flex flex-col md:flex-row gap-5 group">
+    <div className={`bg-white rounded-3xl border p-5 sm:p-6 transition-all duration-300 shadow-xs flex flex-col md:flex-row gap-5 group ${
+      selectedRoomId === room.id
+        ? "border-[#1677FF] ring-2 ring-blue-100"
+        : isSelected
+          ? "border-blue-200"
+          : "border-slate-200/90 hover:border-blue-400"
+    }`}>
       {/* ── 1. Room Image & Status ── */}
       <div className="w-full md:w-64 lg:w-72 shrink-0 rounded-2xl overflow-hidden aspect-[16/11] md:aspect-auto h-52 bg-slate-100 relative">
         {hotelId ? (
@@ -156,7 +172,7 @@ export const RoomCard = ({
           </div>
         </div>
 
-        {/* ── 3. Bottom Price, Room Quantity Selector & CTA ── */}
+        {/* ── 3. Bottom Price & Room Quantity Selector ── */}
         <div className="pt-4 mt-3 border-t border-slate-100 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
           {/* Price Calculation */}
           <div>
@@ -186,14 +202,14 @@ export const RoomCard = ({
             </span>
           </div>
 
-          {/* Quantity Selector + CTA */}
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+          {/* Quantity Selector */}
+          <div className="flex items-center w-full sm:w-auto justify-end">
             {!isSoldOut && (
               <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
                 <button
                   type="button"
-                  onClick={() => setQuantity((prev) => Math.max(1, prev - 1))}
-                  disabled={quantity <= 1}
+                  onClick={() => changeQuantity(Math.max(0, quantity - 1))}
+                  disabled={quantity <= 0}
                   className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 disabled:opacity-40 text-sm font-bold"
                 >
                   -
@@ -203,7 +219,7 @@ export const RoomCard = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setQuantity((prev) => Math.min(maxAvailable, prev + 1))}
+                  onClick={() => changeQuantity(Math.min(maxAvailable, quantity + 1))}
                   disabled={quantity >= maxAvailable}
                   className="px-2.5 py-1 text-slate-600 hover:bg-slate-200 disabled:opacity-40 text-sm font-bold"
                 >
@@ -211,15 +227,6 @@ export const RoomCard = ({
                 </button>
               </div>
             )}
-            <button
-              type="button"
-              disabled={isSoldOut}
-              onClick={() => onBookNow(room, quantity)}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-6 py-2.5 rounded-xl bg-[#1677FF] hover:bg-blue-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-500/20 active:scale-95 transition-all text-center"
-            >
-              <span>{isSoldOut ? "Hết phòng" : "Đặt ngay"}</span>
-              {!isSoldOut && <ChevronRight className="w-4 h-4" />}
-            </button>
           </div>
         </div>
       </div>

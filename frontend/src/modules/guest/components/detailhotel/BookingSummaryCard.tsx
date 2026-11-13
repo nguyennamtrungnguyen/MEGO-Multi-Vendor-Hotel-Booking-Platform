@@ -6,9 +6,18 @@ import {
   Phone,
   ChevronRight,
 } from "../../../../components/common/Icons";
+import type { HotelRoom } from "../../../../types/hotel";
+
+interface SelectedRoom {
+  room: HotelRoom;
+  quantity: number;
+}
 
 interface BookingSummaryCardProps {
   startingPrice: number;
+  selectedRoom: HotelRoom | null;
+  selectedRooms: SelectedRoom[];
+  selectedQuantity: number;
   originalPrice?: number;
   discountPercent?: number;
   checkIn: string;
@@ -21,10 +30,14 @@ interface BookingSummaryCardProps {
   onGuestsChange: (val: number) => void;
   onRoomsChange: (val: number) => void;
   onScrollToRooms: () => void;
+  onBookNow: (room: HotelRoom, quantity: number) => void;
 }
 
 export const BookingSummaryCard = ({
   startingPrice,
+  selectedRoom,
+  selectedRooms,
+  selectedQuantity,
   originalPrice,
   discountPercent,
   checkIn,
@@ -35,10 +48,22 @@ export const BookingSummaryCard = ({
   onCheckInChange,
   onCheckOutChange,
   onGuestsChange,
-  onRoomsChange,
   onScrollToRooms,
+  onBookNow,
 }: BookingSummaryCardProps) => {
- const estimatedTotal = startingPrice * nightsCount * rooms;
+  const pricePerNight = selectedRoom?.pricePerNight ?? startingPrice;
+  const selectedRoomCount = selectedRooms.reduce(
+    (total, selection) => total + selection.quantity,
+    0,
+  );
+  const roomCount = selectedRooms.length ? selectedRoomCount : rooms;
+  const estimatedTotal = selectedRooms.length > 0
+    ? selectedRooms.reduce(
+        (total, selection) =>
+          total + selection.room.pricePerNight * nightsCount * selection.quantity,
+        0,
+      )
+    : pricePerNight * nightsCount * roomCount;
   return (
     <aside className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-5">
       {/* ── 1. Top Price Block ── */}
@@ -63,6 +88,11 @@ export const BookingSummaryCard = ({
           </span>
           <span className="text-xs text-slate-500">/ đêm</span>
         </div>
+        {selectedRoom && (
+          <p className="mt-1 text-xs font-semibold text-slate-600">
+            Đang đặt: {selectedRoom.name} ({selectedQuantity} phòng)
+          </p>
+        )}
         <p className="text-[10px] text-slate-400 mt-1">
           Đã bao gồm thuế GTGT và phí dịch vụ
         </p>
@@ -131,37 +161,6 @@ export const BookingSummaryCard = ({
       </button>
     </div>
   </div>
-
-  {/* Số phòng */}
-  <div className="flex items-center justify-between gap-3 text-xs">
-    <span className="text-slate-500 flex items-center gap-1">
-      <Users className="w-3.5 h-3.5 text-slate-400" />
-      Số phòng
-    </span>
-
-    <div className="flex items-center gap-3">
-      <button
-        type="button"
-        onClick={() => onRoomsChange(Math.max(1, rooms - 1))}
-        disabled={rooms <= 1}
-        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center font-bold disabled:opacity-30 hover:bg-slate-100"
-      >
-        -
-      </button>
-
-      <span className="w-4 text-center font-bold text-slate-800">
-        {rooms}
-      </span>
-
-      <button
-        type="button"
-        onClick={() => onRoomsChange(rooms + 1)}
-        className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center font-bold hover:bg-slate-100"
-      >
-        +
-      </button>
-    </div>
-  </div>
 </div>
       </div>
 
@@ -172,6 +171,10 @@ export const BookingSummaryCard = ({
           <span className="font-semibold text-slate-900">{nightsCount} đêm</span>
         </div>
         <div className="flex justify-between text-slate-600">
+          <span>Tổng số phòng đã chọn:</span>
+          <span className="font-semibold text-slate-900">{roomCount}</span>
+        </div>
+        <div className="flex justify-between text-slate-600">
           <span>Tạm tính ước lượng:</span>
           <span className="font-bold text-[#1677FF] text-sm">
             {estimatedTotal.toLocaleString("vi-VN")}₫
@@ -179,13 +182,48 @@ export const BookingSummaryCard = ({
         </div>
       </div>
 
+      {selectedRooms.length > 0 && (
+        <div className="space-y-2 border-t border-slate-100 pt-4">
+          <p className="text-xs font-bold text-slate-700">Các phòng đã chọn</p>
+          {selectedRooms.map(({ room, quantity }) => (
+            <div
+              key={room.id}
+              className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-slate-800">
+                  {room.name} × {quantity}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {(room.pricePerNight * nightsCount * quantity).toLocaleString("vi-VN")}₫
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onBookNow(room, quantity)}
+                className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#1677FF] ring-1 ring-slate-200 hover:bg-blue-50"
+              >
+                Đặt loại này
+              </button>
+            </div>
+          ))}
+          <p className="text-[10px] leading-relaxed text-slate-500">
+            Mỗi loại phòng được đặt và thanh toán thành đơn riêng.
+          </p>
+        </div>
+      )}
+
       {/* ── 4. Primary CTA Button ── */}
       <button
         type="button"
-        onClick={onScrollToRooms}
+        onClick={() =>
+          selectedRoom
+            ? onBookNow(selectedRoom, selectedQuantity)
+            : onScrollToRooms()
+        }
         className="w-full py-3.5 px-4 rounded-xl bg-[#1677FF] hover:bg-blue-600 active:scale-95 text-white font-bold text-sm shadow-md shadow-blue-500/20 transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
       >
-        <span>Chọn phòng trống & Đặt ngay</span>
+        <span>{selectedRoom ? "Đặt ngay loại đang chọn" : "Chọn phòng trống"}</span>
         <ChevronRight className="w-4 h-4" />
       </button>
 

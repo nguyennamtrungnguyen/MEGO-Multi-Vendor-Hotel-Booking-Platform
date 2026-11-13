@@ -24,10 +24,6 @@ export const LoginHero: React.FC = () => {
           <Award className="w-3.5 h-3.5 text-amber-300" />
           <span>50,000+ Khách sạn & Resort cao cấp</span>
         </span>
-
-        <span className="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-950 shadow-sm">
-          Ưu đãi mùa hè 2026
-        </span>
       </div>
 
       {/* ── Middle Narrative & Benefits ── */}

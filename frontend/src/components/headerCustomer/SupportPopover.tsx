@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
 import { SUPPORT_INFO } from "./headerData";
 
 interface SupportPopoverProps {
@@ -131,20 +130,7 @@ export const SupportPopover: React.FC<SupportPopoverProps> = ({ className = "" }
             </a>
           </div>
 
-          <div
-            className="mt-3 pt-2.5 border-t"
-            style={{ borderColor: "var(--border-light)" }}
-          >
-            <Link
-              to="/support"
-              onClick={() => setIsOpen(false)}
-              className="block w-full py-1.5 text-center text-[12.5px] font-semibold rounded-lg transition-colors
-                text-[#1677FF] hover:text-blue-700 hover:bg-blue-50/50
-                dark:text-[var(--brand-primary)] dark:hover:bg-[var(--brand-primary-bg)]"
-            >
-              Xem trang Câu hỏi thường gặp &amp; Trợ giúp &rarr;
-            </Link>
-          </div>
+         
         </div>
       )}
     </div>

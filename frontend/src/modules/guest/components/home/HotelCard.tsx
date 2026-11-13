@@ -112,13 +112,6 @@ export const HotelCard: React.FC<HotelCardProps> = ({ hotel }) => {
             </div>
             <span className="text-[10px] text-gray-400 block">Đã bao gồm thuế & phí</span>
           </div>
-
-          <Link
-            to={`/hotels/${hotel.id}`}
-            className="px-4 py-2 text-xs font-bold text-white bg-[#1677FF] hover:bg-blue-700 active:scale-95 rounded-xl shadow-xs transition-all"
-          >
-            Đặt ngay
-          </Link>
         </div>
       </div>
     </div>
