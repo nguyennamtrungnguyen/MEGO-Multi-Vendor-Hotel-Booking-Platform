@@ -13,15 +13,18 @@ import { HotelsService } from "../../../services/hotels.service";
 import { trackSearchHotel } from "../../../services/trackingService";
 import type {
   HotelFilterState,
+  HotelItem,
   HotelSearchParams,
+  PaginatedResult,
   PropertyType,
   SortCriteria,
-} from "../../../types/hotel";
+} from "../../../types/accommodation";
 
 export const HotelsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   // AI Vector Search states
   const initialAiQuery = searchParams.get("aiQuery") || "";
@@ -125,9 +128,13 @@ export const HotelsPage = () => {
     [destination, keyword, checkIn, checkOut, guests, rooms, sort, page, viewMode]
   );
 
-  const [searchResult, setSearchResult] = useState(() =>
-    HotelsService.getHotels(searchParamsObject, filters)
-  );
+  const [searchResult, setSearchResult] = useState<PaginatedResult<HotelItem>>({
+    items: [],
+    total: 0,
+    page: 1,
+    totalPages: 0,
+    limit: 6,
+  });
 
   // Helper
   const updateUrlParams = (updater: (p: URLSearchParams) => void) => {
@@ -148,6 +155,7 @@ export const HotelsPage = () => {
 
     try {
       const vectorResults = await HotelsService.searchByVector(queryText, 15);
+      setLoadError("");
       if (vectorResults && vectorResults.length > 0) {
         setSearchResult({
           items: vectorResults,
@@ -168,6 +176,7 @@ export const HotelsPage = () => {
       }
     } catch (err) {
       console.error("[HotelsPage] AI Search error:", err);
+      setLoadError("Không thể tìm kiếm khách sạn. Vui lòng thử lại.");
     } finally {
       setIsAiLoading(false);
     }
@@ -178,8 +187,20 @@ export const HotelsPage = () => {
     setAiQuery("");
     updateUrlParams((p) => p.delete("aiQuery"));
     setIsLoading(true);
+    setLoadError("");
     HotelsService.fetchHotels(searchParamsObject, filters)
       .then((res) => setSearchResult(res))
+      .catch((err) => {
+        console.error("[HotelsPage] Fetch hotels error:", err);
+        setSearchResult({
+          items: [],
+          total: 0,
+          page: 1,
+          totalPages: 0,
+          limit: 6,
+        });
+        setLoadError("Không thể tải danh sách khách sạn. Vui lòng thử lại.");
+      })
       .finally(() => setIsLoading(false));
   };
 
@@ -194,19 +215,29 @@ export const HotelsPage = () => {
 
     if (!isAiSearchActive) {
       setIsLoading(true);
+      setLoadError("");
       HotelsService.fetchHotels(searchParamsObject, filters)
         .then((res) => {
           if (isMounted) {
             setSearchResult(res);
-            setIsLoading(false);
+            setLoadError("");
           }
         })
         .catch((err) => {
-          console.error(err);
+          console.error("[HotelsPage] Fetch hotels error:", err);
           if (isMounted) {
-            setSearchResult(HotelsService.getHotels(searchParamsObject, filters));
-            setIsLoading(false);
+            setSearchResult({
+              items: [],
+              total: 0,
+              page: 1,
+              totalPages: 0,
+              limit: 6,
+            });
+            setLoadError("Không thể tải danh sách khách sạn. Vui lòng thử lại.");
           }
+        })
+        .finally(() => {
+          if (isMounted) setIsLoading(false);
         });
     }
 
@@ -454,6 +485,11 @@ export const HotelsPage = () => {
             )}
 
             {/* List / Map of Hotels */}
+            {loadError && (
+              <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                {loadError}
+              </p>
+            )}
             <HotelList
               hotels={searchResult.items}
               isLoading={isLoading || isAiLoading}

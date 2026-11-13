@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { MapPin, Star, ChevronRight } from "../../../../components/common/Icons";
-import type { HotelItem } from "../../../../types/hotel";
+import type { HotelItem } from "../../../../types/accommodation";
 
 interface DiscountedHotelCardProps {
   hotel: HotelItem;

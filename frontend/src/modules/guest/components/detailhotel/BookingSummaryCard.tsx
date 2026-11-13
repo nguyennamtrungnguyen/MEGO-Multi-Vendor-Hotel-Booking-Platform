@@ -6,7 +6,7 @@ import {
   Phone,
   ChevronRight,
 } from "../../../../components/common/Icons";
-import type { HotelRoom } from "../../../../types/hotel";
+import type { HotelRoom } from "../../../../types/accommodation";
 
 interface SelectedRoom {
   room: HotelRoom;

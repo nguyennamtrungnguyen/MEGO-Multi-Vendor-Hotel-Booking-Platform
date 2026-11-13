@@ -1,20 +1,19 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import HotelCard from "./HotelCard";
-import { FEATURED_HOTELS_DATA } from "../../data/homeData";
 import { HotelsService } from "../../../../services/hotels.service";
 import type { FeaturedHotel } from "../../types/homeTypes";
-import type { HotelItem } from "../../../../types/hotel";
+import type { HotelItem } from "../../../../types/accommodation";
 
 export const FeaturedHotelsSection: React.FC = () => {
   const [selectedCity, setSelectedCity] = useState<string>("Tất cả");
-  const [hotels, setHotels] = useState<FeaturedHotel[]>(FEATURED_HOTELS_DATA);
+  const [hotels, setHotels] = useState<FeaturedHotel[]>([]);
 
   useEffect(() => {
     let isMounted = true;
     HotelsService.fetchFeaturedHotels(selectedCity)
       .then((data: HotelItem[]) => {
-        if (isMounted && data && data.length > 0) {
+        if (isMounted) {
           const mapped: FeaturedHotel[] = data.map((h) => ({
             id: h.id,
             name: h.name,
@@ -22,12 +21,12 @@ export const FeaturedHotelsSection: React.FC = () => {
             area: h.district || h.address,
             rating: h.rating,
             reviewCount: h.reviewCount,
-            ratingText: h.ratingText || "Xuất sắc",
+            ratingText: h.ratingText,
             imageUrl: h.coverImage || (h.images && h.images[0]) || "",
             amenities: h.amenities || [],
             originalPrice: h.originalPrice,
             salePrice: h.pricePerNight,
-            discountPercent: h.discountPercent || 25,
+            discountPercent: h.discountPercent,
             isPopular: h.isPopular,
             badge: h.badge,
             distanceToBeach: h.distanceToBeach,

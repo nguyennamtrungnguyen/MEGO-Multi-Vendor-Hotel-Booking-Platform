@@ -3,7 +3,7 @@ import {
   Star,
   Sparkles,
 } from "../../../../components/common/Icons";
-import type { HotelItem } from "../../../../types/hotel";
+import type { HotelItem } from "../../../../types/accommodation";
 
 interface HotelHeaderInfoProps {
   hotel: HotelItem;

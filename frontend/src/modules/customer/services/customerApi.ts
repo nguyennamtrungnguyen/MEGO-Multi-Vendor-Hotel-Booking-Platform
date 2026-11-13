@@ -1,5 +1,4 @@
 import apiClient, { rethrowClientError } from "../../../services/apiClient";
-import { MOCK_HOTELS } from "../../../data/hotels";
 import type { BookingSelection, CustomerBooking, CustomerData, CustomerProfile, RoomSelection, SavedPaymentMethod, WishlistHotel } from "../types/customer.types";
 import { importCustomerData, readCustomerData, updateCustomerData, exportCustomerData, resetCustomerData as resetStore } from "./customerStore";
 
@@ -27,7 +26,7 @@ export const getRoomSelection = async (selection: Pick<BookingSelection, "hotelI
     const res = await apiClient.get<any>(`/hotels/${encodeURIComponent(selection.hotelId)}`);
     if (res.data) {
       const hotel = res.data;
-      const room = hotel.rooms?.find((item: any) => item.id === selection.roomTypeId) || hotel.rooms?.[0];
+      const room = hotel.rooms?.find((item: any) => item.id === selection.roomTypeId);
       if (room) {
         return {
           hotelId: hotel.id,
@@ -37,32 +36,17 @@ export const getRoomSelection = async (selection: Pick<BookingSelection, "hotelI
           roomTypeId: room.id,
           roomName: room.name,
           pricePerNight: room.pricePerNight,
-          availableRooms: room.availableRooms || 5,
+          availableRooms: room.availableRooms ?? 0,
           freeCancellation: room.freeCancellation,
-          payAtHotel: hotel.policies?.payAtHotel ?? true,
+          payAtHotel: hotel.policies?.payAtHotel ?? false,
         };
       }
     }
   } catch (e) {
-    console.warn("[customerApi] Fallback getRoomSelection to mock:", e);
+    console.warn("[customerApi] Failed to load room selection:", e);
   }
 
-  await delay();
-  const hotel = MOCK_HOTELS.find((item) => item.id === selection.hotelId || item.slug === selection.hotelId);
-  const room = hotel?.rooms?.find((item) => item.id === selection.roomTypeId);
-  if (!hotel || !room) return null;
-  return {
-    hotelId: hotel.id,
-    hotelName: hotel.name,
-    hotelAddress: hotel.address,
-    hotelImageUrl: hotel.coverImage,
-    roomTypeId: room.id,
-    roomName: room.name,
-    pricePerNight: room.pricePerNight,
-    availableRooms: room.availableRooms,
-    freeCancellation: room.freeCancellation,
-    payAtHotel: hotel.policies.payAtHotel,
-  };
+  return null;
 };
 
 export const fetchBookingDraft = async (bookingId: string): Promise<BookingDraftPayload> => {

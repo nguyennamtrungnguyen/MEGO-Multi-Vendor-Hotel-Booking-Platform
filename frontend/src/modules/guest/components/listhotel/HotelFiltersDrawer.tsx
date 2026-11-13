@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { X, RotateCcw } from "../../../../components/common/Icons";
 import { HotelFilters } from "./HotelFilters";
-import type { HotelFilterState } from "../../../../types/hotel";
+import type { HotelFilterState } from "../../../../types/accommodation";
 
 interface HotelFiltersDrawerProps {
   isOpen: boolean;

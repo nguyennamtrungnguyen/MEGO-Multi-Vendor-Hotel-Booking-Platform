@@ -1,5 +1,5 @@
 import { List, MapPin, SlidersHorizontal } from "../../../../components/common/Icons";
-import type { SortCriteria } from "../../../../types/hotel";
+import type { SortCriteria } from "../../../../types/accommodation";
 
 interface HotelSortBarProps {
   total: number;

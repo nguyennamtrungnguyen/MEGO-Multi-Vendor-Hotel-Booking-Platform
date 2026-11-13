@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { SlidersHorizontal, MapPin } from "../../../../components/common/Icons";
-import type { HotelFilterState, PropertyType } from "../../../../types/hotel";
+import type { HotelFilterState, PropertyType } from "../../../../types/accommodation";
 
 interface HotelFiltersProps {
   filters: HotelFilterState;

@@ -23,20 +23,34 @@ export const RoomDetailPage: React.FC = () => {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
   // Load hotel and room data
-  const [data, setData] = useState(() =>
-    HotelsService.getRoomById(hotelId || "", roomId || "")
-  );
+  const [data, setData] = useState<Awaited<ReturnType<typeof HotelsService.fetchRoomById>>>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    if (!hotelId || !roomId) return;
+    if (!hotelId || !roomId) {
+      setIsLoading(false);
+      return;
+    }
     let isMounted = true;
+    setIsLoading(true);
+    setLoadError("");
     HotelsService.fetchRoomById(hotelId, roomId)
       .then((res) => {
         if (isMounted && res) {
           setData(res);
         }
       })
-      .catch((err) => console.warn("[RoomDetailPage] Fetch room error:", err));
+      .catch((err) => {
+        console.warn("[RoomDetailPage] Fetch room error:", err);
+        if (isMounted) {
+          setData(null);
+          setLoadError("Không thể tải thông tin phòng. Vui lòng thử lại.");
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false);
+      });
 
     return () => {
       isMounted = false;
@@ -111,6 +125,14 @@ export const RoomDetailPage: React.FC = () => {
   }, [data]);
 
   // Room not found state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#F6F8FC] flex items-center justify-center">
+        <p className="text-sm text-slate-500">Đang tải thông tin phòng...</p>
+      </div>
+    );
+  }
+
   if (!data || !data.room) {
     return (
       <div className="min-h-screen bg-[#F6F8FC] flex flex-col items-center justify-center p-6 text-center">
@@ -121,7 +143,7 @@ export const RoomDetailPage: React.FC = () => {
           Không tìm thấy phòng này
         </h1>
         <p className="text-slate-500 text-sm max-w-md mb-6 leading-relaxed">
-          Hạng phòng bạn đang tìm kiếm không tồn tại hoặc đã hết phòng trong thời gian đã chọn.
+          {loadError || "Hạng phòng bạn đang tìm kiếm không tồn tại hoặc đã hết phòng trong thời gian đã chọn."}
         </p>
         <Link
           to={`/hotels/${hotelId || ""}`}

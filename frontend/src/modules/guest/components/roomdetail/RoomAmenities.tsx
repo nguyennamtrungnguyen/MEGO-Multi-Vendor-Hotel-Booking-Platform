@@ -5,7 +5,7 @@ import {
   Coffee,
   Sparkles,
 } from "../../../../components/common/Icons";
-import type { RoomAmenityGroup } from "../../../../types/hotel";
+import type { RoomAmenityGroup } from "../../../../types/accommodation";
 
 interface RoomAmenitiesProps {
   groups: RoomAmenityGroup[];
