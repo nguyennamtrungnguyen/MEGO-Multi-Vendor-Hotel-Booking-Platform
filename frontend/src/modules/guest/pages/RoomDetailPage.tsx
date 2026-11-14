@@ -166,7 +166,7 @@ export const RoomDetailPage: React.FC = () => {
           hotelId={hotel.id}
           hotelName={hotel.name}
           roomName={room.name}
-          badge={room.badge}
+          badge={room.badge ?? undefined}
           stars={hotel.stars}
           rating={room.rating || hotel.rating}
           searchQuery={searchParams.toString()}
@@ -179,11 +179,12 @@ export const RoomDetailPage: React.FC = () => {
             {/* Gallery with 360 badge, counter, thumbs, and lightbox */}
             <RoomGallery
               roomName={room.name}
+              imageUrl={room.imageUrl}
               images={room.images || []}
             />
 
             {/* Quality Guarantee Card */}
-            <RoomQualityGuarantee signatureBadge={room.badge} />
+            <RoomQualityGuarantee signatureBadge={room.badge ?? undefined} />
           </div>
 
           {/* ── Cột phải: Thông số + Tiện nghi + Chính sách ── */}
@@ -197,7 +198,9 @@ export const RoomDetailPage: React.FC = () => {
             />
 
             {/* Luxury Amenities by Sub-groups */}
-            <RoomAmenities groups={room.amenityGroups || []} />
+            {room.amenityGroups?.length ? (
+              <RoomAmenities groups={room.amenityGroups} />
+            ) : null}
 
             {/* Policies and Exclusive Perks */}
             <RoomPolicies

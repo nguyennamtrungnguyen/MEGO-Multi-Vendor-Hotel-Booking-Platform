@@ -497,25 +497,53 @@ public class CoreDataSeeder implements ApplicationRunner {
                 INSERT INTO inventory_room_types
                 (hotel_id, name, description, area_m2, max_adults, max_children, bed_type, base_price, total_rooms, active, created_at, updated_at)
                 VALUES
-                (?, 'Deluxe Giường Đôi Hướng Phố', 'room-sunrise-deluxe-city|https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80', 32.00, 2, 1, '1 Giường đôi Queen', 1450000.00, 10, true, NOW(), NOW()),
-                (?, 'Premier Hướng Biển Mỹ Khê', 'room-sunrise-premier-ocean|https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80', 45.00, 3, 1, '1 Giường King hoặc 2 Giường đơn', 1950000.00, 8, true, NOW(), NOW()),
-                (?, 'Deluxe Hướng Vườn Nhiệt Đới', 'room-furama-deluxe-garden|https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80', 43.00, 2, 2, '1 Giường đôi King hoặc 2 Giường đơn', 3350000.00, 12, true, NOW(), NOW()),
-                (?, 'Ocean Suite Hướng Biển Trực Diện', 'room-furama-ocean-suite|https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80', 85.00, 3, 2, '1 Giường đôi Super King', 4950000.00, 6, true, NOW(), NOW()),
-                (?, 'Classic Resort Ocean View', 'room-intercon-resort-classic|https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=600&q=80', 70.00, 2, 2, '1 Giường King', 7800000.00, 8, true, NOW(), NOW()),
-                (?, 'Heaven Penthouse Biệt Lập Sơn Trà', 'room-intercon-heaven-penthouse|https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80', 170.00, 4, 2, '2 Giường King lớn + Hồ bơi vô cực riêng', 14500000.00, 4, true, NOW(), NOW()),
-                (?, 'Emerald Bay View Room', 'room-jw-emerald-bay-view|https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80', 54.00, 2, 2, '1 Giường King', 4890000.00, 10, true, NOW(), NOW()),
-                (?, 'Turquoise Suite Bãi Khem', 'room-jw-turquoise-suite|https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80', 90.00, 3, 2, '1 Giường King cỡ lớn + 1 Sofa bed', 7900000.00, 6, true, NOW(), NOW()),
-                (?, 'Deluxe Hướng Biển', 'room-vinpearl-deluxe-ocean|https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80', 45.00, 2, 2, '1 Giường đôi King hoặc 2 Giường đơn', 2690000.00, 15, true, NOW(), NOW()),
-                (?, 'Villa Biển Đảo 2 Phòng Ngủ', 'room-vinpearl-ocean-villa|https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80', 120.00, 4, 2, '2 Giường King lớn', 5200000.00, 6, true, NOW(), NOW()),
-                (?, 'Mimosa Deluxe Garden View', 'room-edensee-mimosa-deluxe|https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=600&q=80', 40.00, 2, 1, '1 Giường King', 2190000.00, 10, true, NOW(), NOW()),
-                (?, 'Camellia Suite Ven Hồ Tuyền Lâm', 'room-edensee-lake-suite|https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80', 70.00, 3, 2, '1 Giường King + Ban công ngắm hồ', 3350000.00, 6, true, NOW(), NOW()),
-                (?, 'Deluxe Hướng Phố', 'room-imperial-deluxe|https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=600&q=80', 40.00, 2, 1, '1 Giường đôi Queen', 1850000.00, 12, true, NOW(), NOW()),
-                (?, 'Grand Suite Hướng Biển Hoàng Gia', 'room-imperial-ocean-suite|https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80', 72.00, 3, 2, '1 Giường đôi King siêu lớn', 2950000.00, 6, true, NOW(), NOW()),
-                (?, 'Deluxe Trung Tâm Sài Gòn', 'room-saigon-deluxe|https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80', 34.00, 2, 1, '1 Giường đôi Queen', 1250000.00, 12, true, NOW(), NOW()),
-                (?, 'Executive Suite Ngắm Phố Đi Bộ', 'room-saigon-executive-suite|https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80', 58.00, 3, 2, '1 Giường King + Phòng khách riêng biệt', 1890000.00, 8, true, NOW(), NOW())
+                (?, 'Deluxe Giường Đôi Hướng Phố', 'room-sunrise-deluxe-city', 32.00, 2, 1, '1 Giường đôi Queen', 1450000.00, 10, true, NOW(), NOW()),
+                (?, 'Premier Hướng Biển Mỹ Khê', 'room-sunrise-premier-ocean', 45.00, 3, 1, '1 Giường King hoặc 2 Giường đơn', 1950000.00, 8, true, NOW(), NOW()),
+                (?, 'Deluxe Hướng Vườn Nhiệt Đới', 'room-furama-deluxe-garden', 43.00, 2, 2, '1 Giường đôi King hoặc 2 Giường đơn', 3350000.00, 12, true, NOW(), NOW()),
+                (?, 'Ocean Suite Hướng Biển Trực Diện', 'room-furama-ocean-suite', 85.00, 3, 2, '1 Giường đôi Super King', 4950000.00, 6, true, NOW(), NOW()),
+                (?, 'Classic Resort Ocean View', 'room-intercon-resort-classic', 70.00, 2, 2, '1 Giường King', 7800000.00, 8, true, NOW(), NOW()),
+                (?, 'Heaven Penthouse Biệt Lập Sơn Trà', 'room-intercon-heaven-penthouse', 170.00, 4, 2, '2 Giường King lớn + Hồ bơi vô cực riêng', 14500000.00, 4, true, NOW(), NOW()),
+                (?, 'Emerald Bay View Room', 'room-jw-emerald-bay-view', 54.00, 2, 2, '1 Giường King', 4890000.00, 10, true, NOW(), NOW()),
+                (?, 'Turquoise Suite Bãi Khem', 'room-jw-turquoise-suite', 90.00, 3, 2, '1 Giường King cỡ lớn + 1 Sofa bed', 7900000.00, 6, true, NOW(), NOW()),
+                (?, 'Deluxe Hướng Biển', 'room-vinpearl-deluxe-ocean', 45.00, 2, 2, '1 Giường đôi King hoặc 2 Giường đơn', 2690000.00, 15, true, NOW(), NOW()),
+                (?, 'Villa Biển Đảo 2 Phòng Ngủ', 'room-vinpearl-ocean-villa', 120.00, 4, 2, '2 Giường King lớn', 5200000.00, 6, true, NOW(), NOW()),
+                (?, 'Mimosa Deluxe Garden View', 'room-edensee-mimosa-deluxe', 40.00, 2, 1, '1 Giường King', 2190000.00, 10, true, NOW(), NOW()),
+                (?, 'Camellia Suite Ven Hồ Tuyền Lâm', 'room-edensee-lake-suite', 70.00, 3, 2, '1 Giường King + Ban công ngắm hồ', 3350000.00, 6, true, NOW(), NOW()),
+                (?, 'Deluxe Hướng Phố', 'room-imperial-deluxe', 40.00, 2, 1, '1 Giường đôi Queen', 1850000.00, 12, true, NOW(), NOW()),
+                (?, 'Grand Suite Hướng Biển Hoàng Gia', 'room-imperial-ocean-suite', 72.00, 3, 2, '1 Giường đôi King siêu lớn', 2950000.00, 6, true, NOW(), NOW()),
+                (?, 'Deluxe Trung Tâm Sài Gòn', 'room-saigon-deluxe', 34.00, 2, 1, '1 Giường đôi Queen', 1250000.00, 12, true, NOW(), NOW()),
+                (?, 'Executive Suite Ngắm Phố Đi Bộ', 'room-saigon-executive-suite', 58.00, 3, 2, '1 Giường King + Phòng khách riêng biệt', 1890000.00, 8, true, NOW(), NOW())
                 """,
                 sunriseId, sunriseId, furamaId, furamaId, interconId, interconId, jwId, jwId,
                 vinpearlId, vinpearlId, edenseeId, edenseeId, imperialId, imperialId, saigonId, saigonId);
+
+        String[][] roomTypeImages = {
+                {"room-sunrise-deluxe-city", "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80"},
+                {"room-sunrise-premier-ocean", "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80"},
+                {"room-furama-deluxe-garden", "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80"},
+                {"room-furama-ocean-suite", "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80"},
+                {"room-intercon-resort-classic", "https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=600&q=80"},
+                {"room-intercon-heaven-penthouse", "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80"},
+                {"room-jw-emerald-bay-view", "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80"},
+                {"room-jw-turquoise-suite", "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80"},
+                {"room-vinpearl-deluxe-ocean", "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80"},
+                {"room-vinpearl-ocean-villa", "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80"},
+                {"room-edensee-mimosa-deluxe", "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=600&q=80"},
+                {"room-edensee-lake-suite", "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=600&q=80"},
+                {"room-imperial-deluxe", "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=600&q=80"},
+                {"room-imperial-ocean-suite", "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80"},
+                {"room-saigon-deluxe", "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=600&q=80"},
+                {"room-saigon-executive-suite", "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80"}
+        };
+        for (String[] roomTypeImage : roomTypeImages) {
+            jdbcTemplate.update("""
+                    INSERT INTO inventory_room_type_images
+                    (room_type_id, url, sort_order, created_at, updated_at)
+                    SELECT id, ?, 0, NOW(), NOW()
+                    FROM inventory_room_types
+                    WHERE description = ?
+                    """, roomTypeImage[1], roomTypeImage[0]);
+        }
 
         LocalDate today = LocalDate.now();
         LocalDate tomorrow = today.plusDays(1);

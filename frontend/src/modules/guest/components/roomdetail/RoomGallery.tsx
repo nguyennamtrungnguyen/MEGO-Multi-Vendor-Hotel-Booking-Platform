@@ -10,28 +10,32 @@ import type { RoomImageItem } from "../../../../types/accommodation";
 
 interface RoomGalleryProps {
   roomName: string;
+  imageUrl: string;
   images: RoomImageItem[];
 }
 
 export const RoomGallery: React.FC<RoomGalleryProps> = ({
   roomName,
+  imageUrl,
   images,
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
+  const apiImages = images.filter((image) => image && image.url?.trim());
   const safeImages =
-    images && images.length > 0
-      ? images
-      : [
-          {
-            url: "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
-            label: "Phòng ngủ chính",
-          },
-        ];
+    apiImages.length > 0
+      ? apiImages
+      : imageUrl
+        ? [{ url: imageUrl, label: roomName }]
+        : [];
 
   const total = safeImages.length;
   const currentImage = safeImages[currentIndex] || safeImages[0];
+
+  useEffect(() => {
+    setCurrentIndex(0);
+  }, [roomName, imageUrl, images]);
 
   const handlePrev = useCallback(
     (e?: React.MouseEvent) => {
@@ -60,6 +64,14 @@ export const RoomGallery: React.FC<RoomGalleryProps> = ({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isLightboxOpen, handlePrev, handleNext]);
+
+  if (!currentImage) {
+    return (
+      <div className="flex aspect-[16/10] w-full items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-100 text-sm text-slate-500">
+        Chưa có ảnh cho hạng phòng này
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3.5">
@@ -119,7 +131,7 @@ export const RoomGallery: React.FC<RoomGalleryProps> = ({
 
       {/* ── Thumbnails Bar with Captions ── */}
       <div className="grid grid-cols-4 gap-2.5 sm:gap-3">
-        {safeImages.slice(0, 4).map((img, idx) => {
+        {safeImages.map((img, idx) => {
           const isActive = idx === currentIndex;
           return (
             <button

@@ -7,15 +7,15 @@ import {
 } from "../../../../components/common/Icons";
 
 interface RoomSpecificationsProps {
-  areaM2: number;
-  view?: string;
-  bedType: string;
+  areaM2: number | null;
+  view?: string | null;
+  bedType: string | null;
   maxGuests: number;
 }
 
 export const RoomSpecifications: React.FC<RoomSpecificationsProps> = ({
   areaM2,
-  view = "Biển trực diện",
+  view,
   bedType,
   maxGuests,
 }) => {
@@ -23,25 +23,25 @@ export const RoomSpecifications: React.FC<RoomSpecificationsProps> = ({
     {
       id: "area",
       label: "Diện tích phòng",
-      value: `${areaM2} m²`,
+      value: areaM2 != null ? `${areaM2} m²` : "Chưa cập nhật",
       icon: <Maximize2 className="w-5 h-5 text-[#1677FF]" />,
     },
     {
       id: "view",
       label: "Hướng nhìn",
-      value: view || "Biển trực diện",
+      value: view || "Chưa cập nhật",
       icon: <Eye className="w-5 h-5 text-[#1677FF]" />,
     },
     {
       id: "bed",
       label: "Loại giường",
-      value: bedType || "1 Giường King Super",
+      value: bedType || "Chưa cập nhật",
       icon: <BedDouble className="w-5 h-5 text-[#1677FF]" />,
     },
     {
       id: "capacity",
       label: "Sức chứa tối đa",
-      value: `${maxGuests} Người lớn + 2 Trẻ em`,
+      value: `Tối đa ${maxGuests} khách`,
       icon: <Users className="w-5 h-5 text-[#1677FF]" />,
     },
   ];
