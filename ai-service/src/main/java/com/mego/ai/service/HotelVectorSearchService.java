@@ -13,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -119,8 +118,6 @@ public class HotelVectorSearchService {
                         .min(BigDecimal::compareTo)
                         .orElse(BigDecimal.valueOf(1450000))
                 : BigDecimal.valueOf(1450000);
-        BigDecimal originalPrice = pricePerNight.multiply(BigDecimal.valueOf(1.3)).setScale(0, RoundingMode.HALF_UP);
-
         BigDecimal rating = (h.getAvgRating() != null && h.getAvgRating().compareTo(BigDecimal.ZERO) > 0)
                 ? h.getAvgRating()
                 : BigDecimal.valueOf(9.2);
@@ -153,9 +150,7 @@ public class HotelVectorSearchService {
                 .distanceToCenter(h.getDistanceToCenterKm() != null
                         ? "Cách trung tâm " + h.getDistanceToCenterKm() + "km"
                         : "Cách trung tâm 2.5km")
-                .originalPrice(originalPrice)
                 .pricePerNight(pricePerNight)
-                .discountPercent(25)
                 .isPopular(true)
                 .badge("AI Gợi ý")
                 .policies(HotelSummaryDto.HotelPolicyDto.builder()
@@ -182,7 +177,6 @@ public class HotelVectorSearchService {
         String slug = first.hotelSlug() != null ? first.hotelSlug() : "hotel-" + hotelId;
         String city = first.city() != null ? first.city() : "Đà Nẵng";
         BigDecimal price = first.minPrice() != null ? first.minPrice() : BigDecimal.valueOf(1450000);
-        BigDecimal origPrice = price.multiply(BigDecimal.valueOf(1.3)).setScale(0, RoundingMode.HALF_UP);
         String coverImage = getDefaultCoverImage(slug);
 
         return HotelSummaryDto.builder()
@@ -201,9 +195,7 @@ public class HotelVectorSearchService {
                 .amenities(List.of("Hồ bơi chân mây", "Ăn sáng buffet", "Wi-Fi miễn phí"))
                 .description(first.contentText())
                 .shortDescription(first.contentText())
-                .originalPrice(origPrice)
                 .pricePerNight(price)
-                .discountPercent(25)
                 .isPopular(true)
                 .badge("AI Gợi ý")
                 .build();

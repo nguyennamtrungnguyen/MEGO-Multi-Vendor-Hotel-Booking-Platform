@@ -29,6 +29,7 @@ export const RoomCard = ({
   const [searchParams] = useSearchParams();
   const isSelected = selectedQuantities[room.id] !== undefined;
   const quantity = selectedQuantities[room.id] ?? 0;
+  const quantityLabel = isSelected ? String(quantity) : "—";
   const maxAvailable = Math.max(0, room.availableRooms);
   const isSoldOut = maxAvailable <= 0;
 
@@ -206,8 +207,8 @@ export const RoomCard = ({
                 >
                   -
                 </button>
-                <span className="px-3 py-1 text-xs font-bold text-slate-800">
-                  {quantity}
+                <span className="px-3 py-1 text-xs font-bold text-slate-800 min-w-[2ch] text-center">
+                  {quantityLabel}
                 </span>
                 <button
                   type="button"

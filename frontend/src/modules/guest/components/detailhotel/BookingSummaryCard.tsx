@@ -34,7 +34,7 @@ interface BookingSummaryCardProps {
 }
 
 export const BookingSummaryCard = ({
-  startingPrice,
+  startingPrice: _startingPrice,
   selectedRoom,
   selectedRooms,
   selectedQuantity,
@@ -43,7 +43,7 @@ export const BookingSummaryCard = ({
   checkIn,
   checkOut,
   guests,
-  rooms,
+  rooms: _rooms,
   nightsCount,
   onCheckInChange,
   onCheckOutChange,
@@ -51,47 +51,61 @@ export const BookingSummaryCard = ({
   onScrollToRooms,
   onBookNow,
 }: BookingSummaryCardProps) => {
-  const pricePerNight = selectedRoom?.pricePerNight ?? startingPrice;
   const selectedRoomCount = selectedRooms.reduce(
     (total, selection) => total + selection.quantity,
     0,
   );
-  const roomCount = selectedRooms.length ? selectedRoomCount : rooms;
-  const estimatedTotal = selectedRooms.length > 0
+  const primarySelectedRoom = selectedRoom ?? selectedRooms[selectedRooms.length - 1]?.room ?? null;
+  const primarySelectedQuantity =
+    selectedRoom ? selectedQuantity : selectedRooms[selectedRooms.length - 1]?.quantity ?? 0;
+  const displayPrice = primarySelectedRoom?.pricePerNight ?? 0;
+  const roomCount = selectedRoomCount;
+  const estimatedTotal = selectedRoomCount > 0
     ? selectedRooms.reduce(
         (total, selection) =>
           total + selection.room.pricePerNight * nightsCount * selection.quantity,
         0,
       )
-    : pricePerNight * nightsCount * roomCount;
+    : primarySelectedRoom && primarySelectedQuantity > 0
+      ? primarySelectedRoom.pricePerNight * nightsCount * primarySelectedQuantity
+      : 0;
+  const hasValidPrice = primarySelectedRoom !== null && displayPrice > 0;
   return (
     <aside className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-5">
       {/* ── 1. Top Price Block ── */}
       <div className="pb-4 border-b border-slate-100">
         <div className="flex items-center justify-between mb-1">
           <span className="text-xs text-slate-400 font-medium">Giá mỗi đêm từ</span>
-          {discountPercent && discountPercent > 0 && (
+          {hasValidPrice && discountPercent && discountPercent > 0 && (
             <span className="px-2 py-0.5 rounded-md bg-red-50 text-red-600 text-[11px] font-bold border border-red-200">
               Giảm {discountPercent}%
             </span>
           )}
         </div>
 
-        <div className="flex items-baseline gap-2">
-          {originalPrice && (
-            <span className="text-sm text-slate-400 line-through">
-              {originalPrice.toLocaleString("vi-VN")}₫
-            </span>
-          )}
-          <span className="text-2xl sm:text-3xl font-extrabold text-[#1677FF]">
-            {startingPrice.toLocaleString("vi-VN")}₫
-          </span>
-          <span className="text-xs text-slate-500">/ đêm</span>
-        </div>
-        {selectedRoom && (
-          <p className="mt-1 text-xs font-semibold text-slate-600">
-            Đang đặt: {selectedRoom.name} ({selectedQuantity} phòng)
-          </p>
+        {hasValidPrice ? (
+          <>
+            <div className="flex items-baseline gap-2">
+              {originalPrice && hasValidPrice && (
+                <span className="text-sm text-slate-400 line-through">
+                  {originalPrice.toLocaleString("vi-VN")}₫
+                </span>
+              )}
+              <span className="text-2xl sm:text-3xl font-extrabold text-[#1677FF]">
+                {displayPrice.toLocaleString("vi-VN")}₫
+              </span>
+              <span className="text-xs text-slate-500">/ đêm</span>
+            </div>
+            {primarySelectedRoom && primarySelectedQuantity > 0 && (
+              <p className="mt-1 text-xs font-semibold text-slate-600">
+                Đang đặt: {primarySelectedRoom.name} ({primarySelectedQuantity} phòng)
+              </p>
+            )}
+          </>
+        ) : (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-3 text-center text-[11px] font-semibold text-slate-500">
+            Chọn phòng để xem giá
+          </div>
         )}
         <p className="text-[10px] text-slate-400 mt-1">
           Đã bao gồm thuế GTGT và phí dịch vụ
