@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { SlidersHorizontal, MapPin } from "../../../../components/common/Icons";
 import type { HotelFilterState, PropertyType } from "../../../../types/accommodation";
@@ -43,6 +43,10 @@ const PROPERTY_TYPES_ITEMS: { label: string; value: PropertyType; count: number 
   { label: "Boutique Hotel", value: "villa", count: 30 },
 ];
 
+const PRICE_MIN = 0;
+const PRICE_MAX = 15000000;
+const PRICE_STEP = 50000;
+
 const LOCATION_AREAS = [
   { label: "Bãi biển Mỹ Khê", count: 142 },
   { label: "Trung tâm thành phố", count: 96 },
@@ -58,11 +62,16 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
   totalActiveCount = 0,
 }) => {
   const [minPriceInput, setMinPriceInput] = useState<number>(
-    filters.minPrice || 1000000
+    filters.minPrice ?? 1000000
   );
   const [maxPriceInput, setMaxPriceInput] = useState<number>(
-    filters.maxPrice || 6500000
+    filters.maxPrice ?? 6500000
   );
+
+  useEffect(() => {
+    setMinPriceInput(filters.minPrice ?? 1000000);
+    setMaxPriceInput(filters.maxPrice ?? 6500000);
+  }, [filters.minPrice, filters.maxPrice]);
 
   const handleStarToggle = (star: number) => {
     const exists = filters.stars.includes(star);
@@ -102,15 +111,33 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
   };
 
   const handlePriceApply = (min: number, max: number) => {
-    setMinPriceInput(min);
-    setMaxPriceInput(max);
+    const safeMin = Math.min(Math.max(min, PRICE_MIN), PRICE_MAX);
+    const safeMax = Math.min(Math.max(max, PRICE_MIN), PRICE_MAX);
+    const nextMin = Math.min(safeMin, safeMax);
+    const nextMax = Math.max(safeMin, safeMax);
+
+    setMinPriceInput(nextMin);
+    setMaxPriceInput(nextMax);
     onChange({
       ...filters,
-      minPrice: min,
-      maxPrice: max,
-      priceRange: `${min}-${max}`,
+      minPrice: nextMin,
+      maxPrice: nextMax,
+      priceRange: undefined,
     });
   };
+
+  const handleMinPriceSlider = (value: number) => {
+    handlePriceApply(Math.min(value, maxPriceInput), maxPriceInput);
+  };
+
+  const handleMaxPriceSlider = (value: number) => {
+    handlePriceApply(minPriceInput, Math.max(value, minPriceInput));
+  };
+
+  const minSliderPercent = ((minPriceInput - PRICE_MIN) / (PRICE_MAX - PRICE_MIN)) * 100;
+  const maxSliderPercent = ((maxPriceInput - PRICE_MIN) / (PRICE_MAX - PRICE_MIN)) * 100;
+  const activeMin = Math.min(minSliderPercent, maxSliderPercent);
+  const activeMax = Math.max(minSliderPercent, maxSliderPercent);
 
   return (
     <div className={`space-y-5 text-slate-800 ${className}`}>
@@ -173,15 +200,42 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
           </span>
         </div>
 
-        {/* Dual slider bar visual mockup */}
-        <div className="relative h-2 bg-slate-200 rounded-full mb-2">
-          <div className="absolute left-[10%] right-[35%] h-full bg-[#1677FF] rounded-full" />
-          <div className="absolute left-[10%] top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 bg-white border-2 border-[#1677FF] rounded-full shadow-xs cursor-pointer" />
-          <div className="absolute right-[35%] top-1/2 -translate-y-1/2 translate-x-1/2 w-4 h-4 bg-white border-2 border-[#1677FF] rounded-full shadow-xs cursor-pointer" />
+        {/* Dual slider */}
+        <div className="relative h-8 mb-2">
+          <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 bg-slate-200 rounded-full">
+            <div
+              className="absolute h-2 bg-[#1677FF] rounded-full"
+              style={{
+                left: `${activeMin}%`,
+                width: `${Math.max(activeMax - activeMin, 0)}%`,
+              }}
+            />
+          </div>
+
+          <input
+            type="range"
+            min={PRICE_MIN}
+            max={PRICE_MAX}
+            step={PRICE_STEP}
+            value={minPriceInput}
+            onChange={(e) => handleMinPriceSlider(Number(e.target.value))}
+            className="absolute inset-x-0 top-1/2 -translate-y-1/2 w-full appearance-none bg-transparent accent-[#1677FF] [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-runnable-track]:pointer-events-none"
+            aria-label="Giá tối thiểu"
+          />
+          <input
+            type="range"
+            min={PRICE_MIN}
+            max={PRICE_MAX}
+            step={PRICE_STEP}
+            value={maxPriceInput}
+            onChange={(e) => handleMaxPriceSlider(Number(e.target.value))}
+            className="absolute inset-x-0 top-1/2 -translate-y-1/2 w-full appearance-none bg-transparent accent-[#1677FF] [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-runnable-track]:pointer-events-none"
+            aria-label="Giá tối đa"
+          />
         </div>
         <div className="flex justify-between text-[10px] text-slate-400 mb-3">
-          <span>0 đ</span>
-          <span>10.000.000 đ</span>
+          <span>{PRICE_MIN.toLocaleString("vi-VN")} đ</span>
+          <span>{PRICE_MAX.toLocaleString("vi-VN")} đ</span>
         </div>
 
         {/* Min / Max Input Boxes */}

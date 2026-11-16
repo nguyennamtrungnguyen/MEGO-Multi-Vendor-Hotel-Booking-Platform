@@ -85,11 +85,17 @@ export const HotelsPage = () => {
     const policies = policiesParam ? policiesParam.split(",") : [];
 
     const priceRange = searchParams.get("priceRange") || undefined;
+    const minPriceParam = searchParams.get("minPrice");
+    const maxPriceParam = searchParams.get("maxPrice");
+    const minPrice = minPriceParam ? parseFloat(minPriceParam) : undefined;
+    const maxPrice = maxPriceParam ? parseFloat(maxPriceParam) : undefined;
     const ratingThreshold = searchParams.get("rating")
       ? parseFloat(searchParams.get("rating")!)
       : undefined;
 
     return {
+      minPrice: Number.isFinite(minPrice) ? minPrice : undefined,
+      maxPrice: Number.isFinite(maxPrice) ? maxPrice : undefined,
       priceRange,
       stars,
       ratingThreshold,
@@ -102,7 +108,11 @@ export const HotelsPage = () => {
   // 3. Count active filters
   const activeFilterCount = useMemo(() => {
     let count = 0;
-    if (filters.priceRange) count += 1;
+    const hasPriceFilter =
+      Boolean(filters.priceRange) ||
+      typeof filters.minPrice === "number" ||
+      typeof filters.maxPrice === "number";
+    if (hasPriceFilter) count += 1;
     count += filters.stars.length;
     if (filters.ratingThreshold) count += 1;
     count += filters.propertyTypes.length;
@@ -250,10 +260,33 @@ export const HotelsPage = () => {
     setIsLoading(true);
     updateUrlParams((p) => {
       p.set("page", "1");
-      if (next.priceRange) {
+
+      const hasExplicitPriceRange =
+        typeof next.minPrice === "number" ||
+        typeof next.maxPrice === "number";
+
+      if (hasExplicitPriceRange) {
+        if (typeof next.minPrice === "number") {
+          p.set("minPrice", next.minPrice.toString());
+        } else {
+          p.delete("minPrice");
+        }
+
+        if (typeof next.maxPrice === "number") {
+          p.set("maxPrice", next.maxPrice.toString());
+        } else {
+          p.delete("maxPrice");
+        }
+
+        p.delete("priceRange");
+      } else if (next.priceRange) {
         p.set("priceRange", next.priceRange);
+        p.delete("minPrice");
+        p.delete("maxPrice");
       } else {
         p.delete("priceRange");
+        p.delete("minPrice");
+        p.delete("maxPrice");
       }
 
       if (next.stars.length > 0) {
@@ -293,6 +326,8 @@ export const HotelsPage = () => {
     setIsLoading(true);
     updateUrlParams((p) => {
       p.delete("priceRange");
+      p.delete("minPrice");
+      p.delete("maxPrice");
       p.delete("stars");
       p.delete("rating");
       p.delete("types");
@@ -389,15 +424,19 @@ export const HotelsPage = () => {
                   Đang lọc theo:
                 </span>
 
-                {filters.priceRange && (
+                {(filters.priceRange ||
+                  typeof filters.minPrice === "number" ||
+                  typeof filters.maxPrice === "number") && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-medium">
-                    Giá: {filters.priceRange}
+                    Giá: {filters.priceRange || `${filters.minPrice ?? 0} - ${filters.maxPrice ?? 0}`}
                     <button
                       type="button"
                       onClick={() =>
                         handleFiltersChange({
                           ...filters,
                           priceRange: undefined,
+                          minPrice: undefined,
+                          maxPrice: undefined,
                         })
                       }
                       className="hover:text-red-500"
