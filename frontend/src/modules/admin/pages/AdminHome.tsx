@@ -13,24 +13,37 @@ import {
 } from "../data/adminMockData";
 import adminApi from "../services/adminApi";
 
+const nowDate = new Date();
+const currentMonthNum = nowDate.getMonth() + 1;
+const currentYearNum = nowDate.getFullYear();
+const currentMonthPadded = String(currentMonthNum).padStart(2, "0");
+const currentDayPadded = String(nowDate.getDate()).padStart(2, "0");
+
+const prev11Date = new Date(currentYearNum, nowDate.getMonth() - 11, 1);
+const prev11MonthPadded = String(prev11Date.getMonth() + 1).padStart(2, "0");
+const prev11YearNum = prev11Date.getFullYear();
+
+const DEFAULT_START_DATE = `${currentYearNum}-${currentMonthPadded}-01`;
+const DEFAULT_END_DATE = `${currentYearNum}-${currentMonthPadded}-${currentDayPadded}`;
+
 const RANGE_LABELS: Record<string, string> = {
   today: "Hôm nay",
   "7days": "7 ngày qua",
-  month: "Tháng này (10/2026)",
+  month: `Tháng này (${currentMonthPadded}/${currentYearNum})`,
   custom: "Tùy chỉnh",
 };
 
 const RANGE_SUBTITLES: Record<string, string> = {
-  today: "Biến động theo khung giờ hôm nay (00:00 - Hiện tại)",
-  "7days": "Biến động 7 ngày gần nhất (Thứ 2 - Chủ nhật)",
-  month: "12 tháng gần nhất (11/2024 - 10/2025)",
+  today: `Biến động theo khung giờ hôm nay (${currentDayPadded}/${currentMonthPadded}/${currentYearNum})`,
+  "7days": "Biến động 7 ngày gần nhất",
+  month: `12 tháng gần nhất (${prev11MonthPadded}/${prev11YearNum} - ${currentMonthPadded}/${currentYearNum})`,
   custom: "Dữ liệu tổng hợp theo khoảng thời gian tùy chỉnh",
 };
 
 export const AdminHome: React.FC = () => {
   const [selectedRange, setSelectedRange] = useState<string>("month");
-  const [customStartDate, setCustomStartDate] = useState<string>("2026-10-01");
-  const [customEndDate, setCustomEndDate] = useState<string>("2026-10-31");
+  const [customStartDate, setCustomStartDate] = useState<string>(DEFAULT_START_DATE);
+  const [customEndDate, setCustomEndDate] = useState<string>(DEFAULT_END_DATE);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   const [metrics, setMetrics] = useState(OVERVIEW_METRICS);
@@ -108,7 +121,7 @@ export const AdminHome: React.FC = () => {
         ? "Hom_Nay"
         : selectedRange === "7days"
         ? "7_Ngay_Qua"
-        : "Thang_10_2026";
+        : `Thang_${currentMonthPadded}_${currentYearNum}`;
 
     const periodDisplay =
       selectedRange === "custom"
@@ -255,7 +268,7 @@ export const AdminHome: React.FC = () => {
                 selectedRange === "month" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
               }`}
             >
-              Tháng này (10/2026)
+              {RANGE_LABELS.month}
             </button>
             <button
               type="button"
