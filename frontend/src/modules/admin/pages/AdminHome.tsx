@@ -100,7 +100,7 @@ export const AdminHome: React.FC = () => {
     }, 400);
   };
 
-  const handleExportSummary = () => {
+  const handleExportSummary = async () => {
     const periodLabel =
       selectedRange === "custom"
         ? `${customStartDate}_den_${customEndDate}`
@@ -153,9 +153,47 @@ export const AdminHome: React.FC = () => {
       "\uFEFF" + rows.map((row) => row.map((cell) => escapeCsv(cell)).join(",")).join("\r\n");
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
     const fileName = `Bao_Cao_Tong_Quan_MeGo_${periodLabel}.csv`;
 
+    // Mở hộp thoại chọn thư mục lưu file (mặc định mở tại thư mục Downloads)
+    const win = window as Window & {
+      showSaveFilePicker?: (options?: Record<string, unknown>) => Promise<{
+        name?: string;
+        createWritable: () => Promise<{
+          write: (data: Blob) => Promise<void>;
+          close: () => Promise<void>;
+        }>;
+      }>;
+    };
+
+    if (typeof win.showSaveFilePicker === "function") {
+      try {
+        const fileHandle = await win.showSaveFilePicker({
+          suggestedName: fileName,
+          startIn: "downloads",
+          types: [
+            {
+              description: "Báo cáo CSV (Microsoft Excel)",
+              accept: { "text/csv": [".csv"] },
+            },
+          ],
+        });
+        const writable = await fileHandle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        toast.success(`Đã lưu báo cáo "${fileHandle.name || fileName}" thành công!`);
+        return;
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          toast.info("Đã hủy lưu file báo cáo.");
+          return;
+        }
+        console.warn("Không thể mở hộp thoại chọn thư mục, chuyển sang tải mặc định:", err);
+      }
+    }
+
+    // Fallback: Tải trực tiếp vào thư mục Downloads nếu trình duyệt không hỗ trợ showSaveFilePicker
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
     link.setAttribute("download", fileName);
