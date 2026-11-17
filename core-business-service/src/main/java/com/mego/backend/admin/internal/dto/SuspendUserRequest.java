@@ -10,7 +10,17 @@ public class SuspendUserRequest {
     private String reason;
     private String note;
     private String duration; // 7_days, 30_days, permanent
-    private boolean sendNotification;
-    private boolean writeAuditLog;
+    @Builder.Default
+    private Boolean sendNotification = true;
+    @Builder.Default
+    private Boolean writeAuditLog = true;
+
+    public boolean isSendNotification() {
+        return !Boolean.FALSE.equals(sendNotification);
+    }
+
+    public boolean isWriteAuditLog() {
+        return !Boolean.FALSE.equals(writeAuditLog);
+    }
 }
 

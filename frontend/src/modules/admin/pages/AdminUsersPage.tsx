@@ -54,7 +54,13 @@ export const AdminUsersPage: React.FC = () => {
   ) => {
     const targetName = selectedUserForSuspend?.fullName || userId;
     try {
-      const updated = await adminApi.suspendUser(userId, { reason, note, duration, writeAuditLog });
+      const updated = await adminApi.suspendUser(userId, {
+        reason,
+        note,
+        duration,
+        sendNotification,
+        writeAuditLog,
+      });
       setUsers((prev) =>
         prev.map((u) => {
           if (u.id === userId) {

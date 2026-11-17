@@ -157,7 +157,16 @@ export const adminApi = {
     }
   },
 
-  suspendUser: async (id: number | string, req: { reason: string; note: string; duration: string; writeAuditLog?: boolean }) => {
+  suspendUser: async (
+    id: number | string,
+    req: {
+      reason: string;
+      note: string;
+      duration: string;
+      sendNotification?: boolean;
+      writeAuditLog?: boolean;
+    }
+  ) => {
     try {
       const numericId =
         typeof id === "string"
