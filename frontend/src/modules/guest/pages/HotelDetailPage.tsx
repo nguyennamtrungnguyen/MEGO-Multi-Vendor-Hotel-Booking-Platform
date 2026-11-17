@@ -99,13 +99,11 @@ export const HotelDetailPage = () => {
   const selectedRoom =
     selectedRooms.find(({ room }) => room.id === activeRoomId)?.room ?? null;
   const selectedQuantity =
-    selectedRooms.find(({ room }) => room.id === activeRoomId)?.quantity ?? 1;
+    selectedRooms.find(({ room }) => room.id === activeRoomId)?.quantity ?? 0;
   const selectedQuantities = Object.fromEntries(
     selectedRooms.map(({ room, quantity }) => [room.id, quantity]),
   );
-  const rooms = selectedRoom
-    ? selectedQuantity
-    : parseInt(searchParams.get("rooms") || "0", 10) || 0;
+  const rooms = selectedRooms.reduce((total, selection) => total + selection.quantity, 0);
 
   // Title & Scroll to top
   useEffect(() => {
@@ -512,18 +510,24 @@ export const HotelDetailPage = () => {
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 flex items-center justify-between shadow-2xl">
         <div>
           <span className="text-[11px] text-slate-400 block font-medium">Giá mỗi đêm từ</span>
-          <div className="flex items-baseline gap-1">
-            <span className="text-xl font-extrabold text-[#1677FF]">
-              {(selectedRoom?.pricePerNight ?? hotel.pricePerNight).toLocaleString("vi-VN")}₫
-            </span>
-            <span className="text-[11px] text-slate-500">/ đêm</span>
-          </div>
-          {selectedRoom && (
-            <span className="block max-w-48 truncate text-[10px] font-medium text-slate-500">
-              {selectedRooms.length > 1
-                ? `${selectedRooms.length} loại phòng · ${selectedRooms.reduce((count, item) => count + item.quantity, 0)} phòng`
-                : `${selectedRoom.name} · ${selectedQuantity} phòng`}
-            </span>
+          {selectedRoom || selectedRooms.length > 0 ? (
+            <>
+              <div className="flex items-baseline gap-1">
+                <span className="text-xl font-extrabold text-[#1677FF]">
+                  {((selectedRoom?.pricePerNight ?? selectedRooms[selectedRooms.length - 1]?.room.pricePerNight ?? 0)).toLocaleString("vi-VN")}₫
+                </span>
+                <span className="text-[11px] text-slate-500">/ đêm</span>
+              </div>
+              <span className="block max-w-48 truncate text-[10px] font-medium text-slate-500">
+                {selectedRoom
+                  ? `${selectedRoom.name} · ${selectedQuantity} phòng`
+                  : selectedRooms.length > 1
+                    ? `${selectedRooms.length} loại phòng · ${selectedRooms.reduce((count, item) => count + item.quantity, 0)} phòng`
+                    : `${selectedRooms[0]?.room.name ?? "Phòng"} · ${selectedRooms[0]?.quantity ?? 0} phòng`}
+              </span>
+            </>
+          ) : (
+            <div className="text-xs font-semibold text-slate-500">Chọn phòng để xem giá</div>
           )}
         </div>
 

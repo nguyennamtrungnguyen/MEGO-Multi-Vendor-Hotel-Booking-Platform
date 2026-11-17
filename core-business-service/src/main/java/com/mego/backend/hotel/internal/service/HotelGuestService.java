@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -358,8 +357,6 @@ public class HotelGuestService {
         // Giá cơ bản và giá gốc từ room types
         Optional<RoomType> lowestRoomOpt = roomTypeRepository.findFirstByHotelIdAndActiveTrueOrderByBasePriceAsc(h.getId());
         BigDecimal pricePerNight = lowestRoomOpt.map(RoomType::getBasePrice).orElse(BigDecimal.valueOf(1450000));
-        BigDecimal originalPrice = pricePerNight.multiply(BigDecimal.valueOf(1.3)).setScale(0, RoundingMode.HALF_UP);
-
         // Images
         List<HotelImage> dbImages = imageRepository.findByHotelIdOrderBySortOrderAscIdAsc(h.getId());
         List<String> imageUrls = dbImages.stream().map(HotelImage::getUrl).collect(Collectors.toList());
@@ -414,11 +411,8 @@ public class HotelGuestService {
                         : h.getDescription())
                 .distanceToBeach(city.equals("Đà Lạt") ? "Gần hồ Tuyền Lâm" : "Mặt biển Mỹ Khê")
                 .distanceToCenter(distCenter)
-                .originalPrice(originalPrice)
                 .pricePerNight(pricePerNight)
-                .discountPercent(25)
                 .isPopular(true)
-                .badge("Ưu đãi hôm nay")
                 .policies(policyDto)
                 .location(HotelSummaryDto.LocationDto.builder()
                         .lat(h.getLatitude() != null ? h.getLatitude() : BigDecimal.valueOf(16.0594))
