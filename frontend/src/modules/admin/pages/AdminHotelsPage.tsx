@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
+import { VerificationChecklist } from "../components/verification";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -634,29 +635,48 @@ function formatCurrencyVND(amount?: number) {
 
 function normalizeHotelFromApi(raw: any, index: number): HotelOnboardingRecord {
   const fallback = FALLBACK_HOTELS[index % FALLBACK_HOTELS.length];
-  const status = normalizeStatus(raw.status);
+  const status = normalizeStatus(raw.approvalStatus || raw.status);
   const starRating = Number(raw.starRating || fallback.starRating || 4);
+  const cityStr: string = raw.city || raw.destinationName || raw.province || fallback.city;
+  const addressStr: string = raw.address || fallback.address;
+  const addressParts = addressStr.split(",").map((s: string) => s.trim());
+  const derivedDistrict =
+    raw.district ||
+    (addressParts.length >= 2 ? addressParts[addressParts.length - 2] : cityStr);
+  const rawDocs = Array.isArray(raw.legalDocs)
+    ? raw.legalDocs
+    : Array.isArray(raw.documents)
+    ? raw.documents
+    : fallback.legalDocs;
 
   return {
     id: raw.id ?? fallback.id,
     code: raw.code || `#HTL-${String(raw.id || index + 1).padStart(5, "0")}`,
     name: raw.name || fallback.name,
-    propertyType: raw.propertyType || (starRating >= 5 ? "Resort & Khách sạn 5 sao" : "Khách sạn / Boutique Hotel"),
+    propertyType:
+      raw.category ||
+      (raw.propertyType === "hotel"
+        ? `Khách sạn ${starRating} sao`
+        : raw.propertyType === "resort"
+        ? `Resort nghỉ dưỡng ${starRating} sao`
+        : raw.propertyType === "villa"
+        ? `Biệt thự nghỉ dưỡng (Villa)`
+        : raw.propertyType || (starRating >= 5 ? "Resort & Khách sạn 5 sao" : "Khách sạn / Boutique Hotel")),
     starRating,
     description: raw.description || fallback.description,
-    phone: raw.phone || fallback.phone,
-    email: raw.email || fallback.email,
+    phone: raw.phone || raw.partnerPhone || fallback.phone,
+    email: raw.email || raw.partnerEmail || fallback.email,
     taxCode: raw.taxCode || fallback.taxCode,
-    city: raw.city || fallback.city,
-    district: raw.district || fallback.district,
-    address: raw.address || fallback.address,
+    city: cityStr,
+    district: derivedDistrict,
+    address: addressStr,
     latitude: Number(raw.latitude ?? fallback.latitude),
     longitude: Number(raw.longitude ?? fallback.longitude),
     thumbnailUrl: raw.thumbnailUrl || raw.heroImage || fallback.thumbnailUrl,
     partnerId: raw.partnerId || fallback.partnerId,
     partnerCode: raw.partnerCode || raw.partnerId || fallback.partnerCode,
     partnerName: raw.partnerName || raw.owner || fallback.partnerName,
-    partnerRepName: raw.partnerRepName || raw.owner || fallback.partnerRepName,
+    partnerRepName: raw.partnerRepName || raw.repName || raw.owner || fallback.partnerRepName,
     partnerEmail: raw.partnerEmail || fallback.partnerEmail,
     partnerPhone: raw.partnerPhone || fallback.partnerPhone,
     partnerStatus: raw.partnerStatus || (status === "APPROVED" ? "APPROVED" : "PENDING"),
@@ -667,20 +687,44 @@ function normalizeHotelFromApi(raw: any, index: number): HotelOnboardingRecord {
     submittedAt: raw.submittedAt || raw.createdAt || fallback.submittedAt,
     reviewedAt: raw.reviewedAt || fallback.reviewedAt,
     reviewedBy: raw.reviewedBy || fallback.reviewedBy,
-    rejectionReason: raw.rejectionReason || fallback.rejectionReason,
-    revisionNote: raw.revisionNote || fallback.revisionNote,
-    roomTypes: Array.isArray(raw.roomTypes) && raw.roomTypes.length > 0 ? raw.roomTypes : fallback.roomTypes,
-    images: Array.isArray(raw.images) && raw.images.length > 0 ? raw.images : fallback.images,
+    rejectionReason: raw.rejectionReason || raw.rejectReason || fallback.rejectionReason,
+    revisionNote: raw.revisionNote || raw.rejectReason || fallback.revisionNote,
+    roomTypes:
+      Array.isArray(raw.roomTypes) && raw.roomTypes.length > 0
+        ? raw.roomTypes.map((rt: any, idx: number) => ({
+            id: rt.id ?? `RT-${idx + 1}`,
+            name: rt.name || "Deluxe Room",
+            bedType: rt.bedType || "1 Giường King",
+            maxGuests: Number(rt.maxGuests ?? rt.maxAdults ?? 2),
+            sizeSqm: Number(rt.sizeSqm ?? rt.areaM2 ?? 38),
+            totalRooms: Number(rt.totalRooms ?? 10),
+            basePrice: Number(rt.basePrice ?? 1500000),
+          }))
+        : fallback.roomTypes,
+    images:
+      Array.isArray(raw.images) && raw.images.length > 0
+        ? raw.images.map((img: any, idx: number) => ({
+            id: img.id ?? `IMG-${idx + 1}`,
+            url: img.url,
+            caption: img.caption || "Hình ảnh khách sạn",
+            category: img.category || (img.isPrimary || img.primary ? "Ảnh đại diện" : "Ảnh phòng nghỉ"),
+            isPrimary: Boolean(img.isPrimary ?? img.primary ?? idx === 0),
+          }))
+        : fallback.images,
     amenities: Array.isArray(raw.amenities) && raw.amenities.length > 0 ? raw.amenities : fallback.amenities,
     policy: raw.policy && raw.policy.checkInFrom ? raw.policy : fallback.policy,
-    legalDocs:
-      Array.isArray(raw.legalDocs) && raw.legalDocs.length > 0
-        ? raw.legalDocs.map((d: any) => ({
-            ...d,
-            status: (d.status as DocCheckStatus) || "UNCHECKED",
-            fileFormat: d.fileFormat || "PDF",
-          }))
-        : fallback.legalDocs,
+    legalDocs: rawDocs.map((d: any, idx: number) => ({
+      id: d.id ?? `DOC-${idx + 1}`,
+      name: d.name || d.title || "Tài liệu pháp lý",
+      docType: d.docType || d.type || "LEGAL_DOC",
+      uploadedAt: d.uploadedAt || raw.submittedAt || "16/11/2026",
+      fileName: d.fileName || "HoSoPhapLy.pdf",
+      status: (d.status as DocCheckStatus) || "UNCHECKED",
+      fileFormat: d.fileFormat || d.format || "PDF",
+      fileUrl: d.fileUrl || d.url || fallback.legalDocs[0].fileUrl,
+      required: Boolean(d.required ?? true),
+      adminNote: d.adminNote || d.note || "",
+    })),
     history: Array.isArray(raw.history) && raw.history.length > 0 ? raw.history : fallback.history,
   };
 }
@@ -1234,6 +1278,14 @@ export const AdminHotelsPage: React.FC = () => {
             { key: "history", label: "7. Lịch sử xét duyệt", badge: selectedHotel.history.length },
           ].map((tab) => {
             const isActive = activeTab === tab.key;
+            const tabCriteria = CHECKLIST_CRITERIA.filter((c) => c.tabTarget === tab.key);
+            const allTabValid =
+              tabCriteria.length > 0 &&
+              tabCriteria.every((c) => currentChecklist[c.key] === "VALID");
+            const anyTabInvalid =
+              tabCriteria.length > 0 &&
+              tabCriteria.some((c) => currentChecklist[c.key] === "INVALID");
+
             return (
               <button
                 key={tab.key}
@@ -1246,6 +1298,26 @@ export const AdminHotelsPage: React.FC = () => {
                 }`}
               >
                 <span>{tab.label}</span>
+                {allTabValid && (
+                  <span
+                    className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-black ${
+                      isActive ? "bg-white text-emerald-600" : "bg-emerald-100 text-emerald-700"
+                    }`}
+                    title="Đã kiểm tra hợp lệ"
+                  >
+                    ✓
+                  </span>
+                )}
+                {anyTabInvalid && (
+                  <span
+                    className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-black ${
+                      isActive ? "bg-white text-rose-600" : "bg-rose-100 text-rose-700"
+                    }`}
+                    title="Có mục không hợp lệ"
+                  >
+                    !
+                  </span>
+                )}
                 {tab.badge !== null && (
                   <span
                     className={`px-1.5 py-0.2 rounded-full text-[10px] ${
@@ -1260,12 +1332,14 @@ export const AdminHotelsPage: React.FC = () => {
           })}
         </div>
 
-        {/* ── TAB 1: TỔNG QUAN ─────────────────────────────────────────────── */}
-        {activeTab === "overview" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left 2 Columns: Key Information Summary & Room Types */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* Key Info Cards */}
+        {/* ── MAIN 2-COLUMN GRID: LEFT TABS (2 COLS) + RIGHT PERSISTENT CHECKLIST (1 COL) ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Column: Active Tab Content */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* ── TAB 1: TỔNG QUAN ─────────────────────────────────────────────── */}
+            {activeTab === "overview" && (
+              <div className="space-y-6">
+                {/* Key Info Cards */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5">
                 <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
                   <h2 className="text-sm font-black text-slate-900">
@@ -1323,7 +1397,7 @@ export const AdminHotelsPage: React.FC = () => {
                   <div className="sm:col-span-2 p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                     <div className="text-slate-400 font-semibold mb-1">Địa chỉ đăng ký</div>
                     <div className="font-bold text-slate-900">
-                      {selectedHotel.address} ({selectedHotel.district}, {selectedHotel.city})
+                      {selectedHotel.address}
                     </div>
                   </div>
                 </div>
@@ -1380,100 +1454,7 @@ export const AdminHotelsPage: React.FC = () => {
                 </div>
               </div>
             </div>
-
-            {/* Right Column: Section 6 — Checklist kiểm tra của Admin */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4 h-fit">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div>
-                  <h2 className="text-sm font-black text-slate-900">Checklist kiểm tra hồ sơ</h2>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Đánh giá 7 hạng mục trước khi ra quyết định phê duyệt.
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-black text-xs">
-                  {checklistStats.percent}%
-                </span>
-              </div>
-
-              <div className="space-y-2.5">
-                {CHECKLIST_CRITERIA.map((criterion) => {
-                  const st = currentChecklist[criterion.key] || "UNCHECKED";
-                  return (
-                    <div
-                      key={criterion.key}
-                      className={`p-3 rounded-xl border transition-colors ${
-                        st === "VALID"
-                          ? "bg-emerald-50/40 border-emerald-200"
-                          : st === "INVALID"
-                          ? "bg-rose-50/40 border-rose-200"
-                          : "bg-slate-50/70 border-slate-200/80"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                            <span>{criterion.label}</span>
-                            {criterion.required && (
-                              <span className="text-rose-500 text-[10px]" title="Tiêu chí bắt buộc">
-                                *
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            {criterion.description}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab(criterion.tabTarget)}
-                          className="text-[10px] font-bold text-blue-600 hover:underline shrink-0"
-                        >
-                          Kiểm tra →
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-200/50">
-                        <button
-                          type="button"
-                          onClick={() => updateChecklistCriterion(criterion.key, "UNCHECKED")}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                            st === "UNCHECKED"
-                              ? "bg-slate-700 text-white"
-                              : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
-                          }`}
-                        >
-                          Chưa kiểm tra
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateChecklistCriterion(criterion.key, "VALID")}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                            st === "VALID"
-                              ? "bg-emerald-600 text-white"
-                              : "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
-                          }`}
-                        >
-                          ✓ Đã kiểm tra
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateChecklistCriterion(criterion.key, "INVALID")}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                            st === "INVALID"
-                              ? "bg-rose-600 text-white"
-                              : "bg-white text-rose-700 border border-rose-200 hover:bg-rose-50"
-                          }`}
-                        >
-                          ✕ Không hợp lệ
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
+          )}
 
         {/* ── TAB 2: THÔNG TIN KHÁCH SẠN ───────────────────────────────────── */}
         {activeTab === "info" && (
@@ -2038,6 +2019,21 @@ export const AdminHotelsPage: React.FC = () => {
             </div>
           </div>
         )}
+          </div>
+
+          {/* Right Column: Persistent Sticky Checklist (Always visible across all 7 tabs) */}
+          <div className="lg:col-span-1">
+            <VerificationChecklist
+              title="Checklist kiểm tra hồ sơ"
+              subtitle="Đánh giá 7 hạng mục trước khi ra quyết định phê duyệt."
+              criteria={CHECKLIST_CRITERIA}
+              checklistState={currentChecklist}
+              onUpdateCriterion={updateChecklistCriterion}
+              onMarkAllValid={markAllChecklistValid}
+              onNavigateTab={(tabKey) => setActiveTab(tabKey as DetailTabKey)}
+            />
+          </div>
+        </div>
 
         {/* ── SECTION 5: KHU VỰC THAO TÁC XÉT DUYỆT CỦA ADMIN (STICKY BAR) ──── */}
         <div className="fixed bottom-0 left-0 right-0 lg:left-64 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg px-6 py-3.5">

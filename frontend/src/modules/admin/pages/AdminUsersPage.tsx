@@ -3,7 +3,7 @@ import { toast } from "react-toastify";
 import { INITIAL_USERS } from "../data/adminMockData";
 import type { AdminUser } from "../types/admin";
 import SuspendUserModal from "../components/users/SuspendUserModal";
-import CreateStaffModal, { type CreateStaffPayload } from "../components/users/CreateStaffModal";
+import CreateAdminModal, { type CreateAdminPayload } from "../components/users/CreateAdminModal";
 import adminApi from "../services/adminApi";
 
 export const AdminUsersPage: React.FC = () => {
@@ -113,7 +113,7 @@ export const AdminUsersPage: React.FC = () => {
     }
   };
 
-  const handleCreateStaff = async (payload: CreateStaffPayload) => {
+  const handleCreateAdmin = async (payload: CreateAdminPayload) => {
     try {
       const created = await adminApi.createStaffUser(payload);
       if (created) {
@@ -392,11 +392,11 @@ export const AdminUsersPage: React.FC = () => {
         onConfirm={handleConfirmSuspend}
       />
 
-      {/* Create Admin / Staff User Modal */}
-      <CreateStaffModal
+      {/* Create Admin User Modal */}
+      <CreateAdminModal
         isOpen={isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
-        onConfirm={handleCreateStaff}
+        onConfirm={handleCreateAdmin}
       />
     </div>
   );
