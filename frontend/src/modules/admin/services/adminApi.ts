@@ -10,7 +10,6 @@ import {
   MOCK_BOOKING_ORDERS,
   SETTLEMENT_PARTNERS,
   MOCK_PROMOTIONS,
-  MOCK_REVIEWS,
   INITIAL_ROLES,
   INITIAL_PERMISSION_MODULES,
   MOCK_AUDIT_LOGS,
@@ -351,11 +350,11 @@ export const adminApi = {
   getFlaggedReviews: async (): Promise<any[]> => {
     try {
       const res = await apiClient.get("/admin/reviews/flagged");
-      return res.data;
+      return Array.isArray(res.data) ? res.data : [];
     } catch (err) {
       rethrowClientError(err);
-      console.warn("[Admin API] getFlaggedReviews fallback to mock data:", err);
-      return MOCK_REVIEWS;
+      console.warn("[Admin API] getFlaggedReviews failed:", err);
+      return [];
     }
   },
 

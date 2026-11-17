@@ -56,7 +56,29 @@ export const RoomCard = ({
     </div>
   );
 
-  const totalPrice = room.pricePerNight * nightsCount * quantity;
+  // Tính tiền giảm giá mỗi đêm
+  const discountPerNight =
+    room.promotionValue != null
+      ? room.promotionType === "PERCENT"
+        ? Math.round((room.pricePerNight * room.promotionValue) / 100)
+        : Math.min(room.promotionValue, room.pricePerNight)
+      : 0;
+
+  const hasPromoDiscount = (!room.originalPrice || room.originalPrice <= room.pricePerNight) && discountPerNight > 0;
+  const displayOriginalPrice = room.originalPrice && room.originalPrice > room.pricePerNight ? room.originalPrice : hasPromoDiscount ? room.pricePerNight : null;
+  const effectivePricePerNight = hasPromoDiscount
+    ? Math.max(0, room.pricePerNight - discountPerNight)
+    : room.pricePerNight;
+
+  const rawTotalPrice = room.pricePerNight * nightsCount * quantity;
+  const totalDiscount = discountPerNight * nightsCount * quantity;
+  const effectiveTotalPrice = Math.max(0, rawTotalPrice - totalDiscount);
+  const promotionDiscount =
+    room.promotionValue != null
+      ? room.promotionType === "PERCENT"
+        ? `${room.promotionValue}%`
+        : `${new Intl.NumberFormat("vi-VN").format(room.promotionValue)}₫`
+      : null;
   const changeQuantity = (nextQuantity: number) => {
     onSelectRoom(room, nextQuantity);
   };
@@ -181,26 +203,43 @@ export const RoomCard = ({
               Giá 1 đêm / 1 phòng
             </span>
             <div className="flex items-baseline gap-2">
-              {room.originalPrice && (
+              {displayOriginalPrice && (
                 <span className="text-xs text-slate-400 line-through">
-                  {room.originalPrice.toLocaleString("vi-VN")}₫
+                  {displayOriginalPrice.toLocaleString("vi-VN")}₫
                 </span>
               )}
               <span className="text-xl sm:text-2xl font-extrabold text-[#1677FF]">
-                {room.pricePerNight.toLocaleString("vi-VN")}₫
+                {effectivePricePerNight.toLocaleString("vi-VN")}₫
               </span>
             </div>
-            {nightsCount > 1 && (
+            {nightsCount > 1 && quantity > 0 && (
               <span className="text-xs text-slate-500 block font-medium mt-0.5">
                 Tạm tính cho {nightsCount} đêm (x{quantity} phòng):{" "}
-                <span className="font-bold text-slate-900">
-                  {totalPrice.toLocaleString("vi-VN")}₫
-                </span>
+                {totalDiscount > 0 ? (
+                  <>
+                    <span className="line-through text-slate-400 mr-1">
+                      {rawTotalPrice.toLocaleString("vi-VN")}₫
+                    </span>
+                    <span className="font-bold text-slate-900">
+                      {effectiveTotalPrice.toLocaleString("vi-VN")}₫
+                    </span>
+                  </>
+                ) : (
+                  <span className="font-bold text-slate-900">
+                    {rawTotalPrice.toLocaleString("vi-VN")}₫
+                  </span>
+                )}
               </span>
             )}
             <span className="text-[10px] text-slate-400 block">
               Đã bao gồm thuế GTGT & phí dịch vụ
             </span>
+            {promotionDiscount && room.promotionCode && (
+              <span className="text-xs text-emerald-700 block mt-1 font-semibold">
+                Giảm {promotionDiscount}
+                {discountPerNight > 0 ? ` (tiết kiệm ${discountPerNight.toLocaleString("vi-VN")}₫/đêm)` : ""} · Mã {room.promotionCode}
+              </span>
+            )}
           </div>
 
           {/* Quantity Selector */}

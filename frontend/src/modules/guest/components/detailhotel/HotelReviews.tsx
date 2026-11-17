@@ -1,87 +1,67 @@
 import { useEffect, useState } from "react";
-import { Star, ThumbsUp, Sparkles, ChevronRight } from "../../../../components/common/Icons";
+import { Star, Sparkles } from "../../../../components/common/Icons";
 import type { HotelReview } from "../../../../types/accommodation";
 import apiClient from "../../../../services/apiClient";
 
 interface HotelReviewsProps {
   hotelId?: string | number;
-  rating: number;
-  ratingText: string;
-  reviewCount: number;
 }
 
-const DEFAULT_REVIEWS: HotelReview[] = [
-  {
-    id: "rev-1",
-    authorName: "Nguyễn Hoàng Nam",
-    authorAvatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=120&q=80",
-    rating: 10,
-    ratingText: "Kỳ nghỉ tuyệt vời ngoài mong đợi",
-    stayDate: "Tháng 10/2026",
-    roomType: "Ocean Suite Hướng Biển",
-    travelerType: "Gia đình",
-    comment:
-      "Khách sạn rất đẹp, khuôn viên xanh mát và hồ bơi nhìn thẳng ra biển cực kỳ ấn tượng. Nhân viên phục vụ rất chu đáo và thân thiện. Bữa sáng buffet phong phú và ngon miệng. Chắc chắn sẽ quay lại!",
-    likes: 24,
-  },
-  {
-    id: "rev-2",
-    authorName: "Trần Minh Anh",
-    authorAvatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=120&q=80",
-    rating: 9.6,
-    ratingText: "Dịch vụ đẳng cấp, phòng sạch sẽ",
-    stayDate: "Tháng 09/2026",
-    roomType: "Deluxe Hướng Vườn",
-    travelerType: "Cặp đôi",
-    comment:
-      "Vị trí ngay sát bãi biển Mỹ Khê, đi lại rất thuận tiện. Phòng ốc rộng rãi, nội thất gỗ sang trọng và ban công đón gió biển rất thoáng. Rất đáng giá tiền bỏ ra.",
-    likes: 18,
-  },
-  {
-    id: "rev-3",
-    authorName: "Lê Quốc Bảo",
-    authorAvatar: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=120&q=80",
-    rating: 9.2,
-    ratingText: "Rất hài lòng về chất lượng",
-    stayDate: "Tháng 08/2026",
-    roomType: "Deluxe Giường Đôi",
-    travelerType: "Công tác",
-    comment:
-      "Hệ thống Wi-Fi rất nhanh và ổn định, tiện cho việc họp trực tuyến. Đồ ăn sáng ngon, nhân viên lễ tân hỗ trợ check-in rất nhanh chóng.",
-    likes: 12,
-  },
-];
-
-export const HotelReviews = ({
-  hotelId,
-  rating,
-  ratingText,
-  reviewCount,
-}: HotelReviewsProps) => {
-  const [reviewList, setReviewList] = useState<HotelReview[]>(DEFAULT_REVIEWS);
-  const [likesMap, setLikesMap] = useState<Record<string, number>>({});
-  const [likedKeys, setLikedKeys] = useState<Record<string, boolean>>({});
+export const HotelReviews = ({ hotelId }: HotelReviewsProps) => {
+  const [reviewResponse, setReviewResponse] = useState<{
+    hotelId: string;
+    reviews: HotelReview[];
+    error: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!hotelId) return;
     let active = true;
-    apiClient.get<HotelReview[]>(`/hotels/${hotelId}/reviews`)
+    const requestHotelId = String(hotelId);
+    apiClient.get<HotelReview[]>(`/hotels/${encodeURIComponent(requestHotelId)}/reviews`)
       .then((res) => {
-        if (active && res.data && res.data.length > 0) {
-          setReviewList(res.data);
+        if (active) {
+          setReviewResponse({
+            hotelId: requestHotelId,
+            reviews: Array.isArray(res.data) ? res.data : [],
+            error: "",
+          });
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) {
+          setReviewResponse({
+            hotelId: requestHotelId,
+            reviews: [],
+            error: "Không thể tải đánh giá. Vui lòng thử lại sau.",
+          });
+        }
+      })
     return () => {
       active = false;
     };
   }, [hotelId]);
 
-  const handleLike = (id: string, initialLikes: number) => {
-    if (likedKeys[id]) return;
-    setLikedKeys((prev) => ({ ...prev, [id]: true }));
-    setLikesMap((prev) => ({ ...prev, [id]: (prev[id] ?? initialLikes) + 1 }));
-  };
+  const currentResponse =
+    hotelId && reviewResponse?.hotelId === String(hotelId) ? reviewResponse : null;
+  const reviewList = currentResponse?.reviews ?? [];
+  const loading = Boolean(hotelId) && currentResponse === null;
+  const loadError = currentResponse?.error ?? "";
+  const averageRating = reviewList.length
+    ? reviewList.reduce((sum, review) => sum + review.rating, 0) / reviewList.length
+    : null;
+  const criteria = [
+    { label: "Vị trí & Cảnh quan xung quanh", value: "location" as const },
+    { label: "Vệ sinh & Độ sạch sẽ", value: "cleanliness" as const },
+    { label: "Thái độ phục vụ của nhân viên", value: "service" as const },
+    { label: "Tiện nghi & Dịch vụ đi kèm", value: "amenities" as const },
+    { label: "Giá trị so với chi phí", value: "value" as const },
+  ].map((item) => ({
+    ...item,
+    score: reviewList.length
+      ? reviewList.reduce((sum, review) => sum + review[item.value], 0) / reviewList.length
+      : 0,
+  }));
 
   return (
     <section id="reviews-section" className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6">
@@ -99,74 +79,54 @@ export const HotelReviews = ({
         <div className="md:col-span-4 text-center md:text-left flex flex-col sm:flex-row md:flex-col items-center md:items-start gap-3">
           <div className="flex items-center gap-3">
             <span className="w-16 h-16 rounded-2xl bg-[#1677FF] text-white font-extrabold text-2xl flex items-center justify-center shadow-md shadow-blue-500/20">
-              {rating.toFixed(1)}
+              {averageRating === null ? "—" : averageRating.toFixed(1)}
             </span>
             <div>
               <p className="text-base font-extrabold text-slate-900">
-                {ratingText || "Xuất sắc"}
+                {averageRating === null ? "Chưa có đánh giá" : averageRating >= 9 ? "Tuyệt vời" : averageRating >= 8 ? "Rất tốt" : "Hài lòng"}
               </p>
               <p className="text-xs text-slate-500">
-                Dựa trên {reviewCount.toLocaleString("vi-VN")} lượt đánh giá
+                Dựa trên {reviewList.length.toLocaleString("vi-VN")} lượt đánh giá
               </p>
             </div>
           </div>
           <span className="text-xs text-emerald-600 font-semibold flex items-center gap-1 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100">
             <Sparkles className="w-3.5 h-3.5" />
-            100% đánh giá từ khách đã lưu trú thật
+            Đánh giá được lưu trên hệ thống
           </span>
         </div>
 
         {/* Detailed Category Bars */}
         <div className="md:col-span-8 space-y-2.5 text-xs">
-          <div>
-            <div className="flex justify-between font-semibold text-slate-700 mb-1">
-              <span>Vị trí & Cảnh quan xung quanh</span>
-              <span className="text-[#1677FF]">9.8 / 10</span>
+          {criteria.map((criterion) => (
+            <div key={criterion.value}>
+              <div className="flex justify-between font-semibold text-slate-700 mb-1">
+                <span>{criterion.label}</span>
+                <span className="text-[#1677FF]">
+                  {reviewList.length ? `${criterion.score.toFixed(1)} / 5` : "—"}
+                </span>
+              </div>
+              <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#1677FF] rounded-full"
+                  style={{ width: `${(criterion.score / 5) * 100}%` }}
+                />
+              </div>
             </div>
-            <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-              <div className="h-full bg-[#1677FF] rounded-full w-[98%]" />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex justify-between font-semibold text-slate-700 mb-1">
-              <span>Vệ sinh & Độ sạch sẽ</span>
-              <span className="text-[#1677FF]">9.7 / 10</span>
-            </div>
-            <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-              <div className="h-full bg-[#1677FF] rounded-full w-[97%]" />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex justify-between font-semibold text-slate-700 mb-1">
-              <span>Thái độ phục vụ của nhân viên</span>
-              <span className="text-[#1677FF]">9.8 / 10</span>
-            </div>
-            <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-              <div className="h-full bg-[#1677FF] rounded-full w-[98%]" />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex justify-between font-semibold text-slate-700 mb-1">
-              <span>Tiện nghi & Dịch vụ đi kèm</span>
-              <span className="text-[#1677FF]">9.5 / 10</span>
-            </div>
-            <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-              <div className="h-full bg-[#1677FF] rounded-full w-[95%]" />
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
       {/* ── Reviews Cards List ── */}
       <div className="space-y-4 pt-2">
-        {reviewList.map((rev) => {
-          const currentLikes = likesMap[rev.id] ?? rev.likes;
-          const isLiked = likedKeys[rev.id];
-
-          return (
+        {loading ? (
+          <p className="py-8 text-center text-sm text-slate-500">Đang tải đánh giá…</p>
+        ) : loadError ? (
+          <p role="alert" className="py-8 text-center text-sm text-red-600">{loadError}</p>
+        ) : reviewList.length === 0 ? (
+          <p className="py-8 text-center text-sm text-slate-500">Khách sạn chưa có đánh giá nào.</p>
+        ) : (
+          reviewList.map((rev) => (
             <div
               key={rev.id}
               className="p-5 rounded-2xl border border-slate-100 bg-white hover:border-slate-200 transition-all space-y-3"
@@ -174,11 +134,12 @@ export const HotelReviews = ({
               {/* Author info + Score */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <img
-                    src={rev.authorAvatar}
-                    alt={rev.authorName}
-                    className="w-10 h-10 rounded-full object-cover border border-slate-200"
-                  />
+                  <div
+                    aria-hidden="true"
+                    className="w-10 h-10 rounded-full border border-slate-200 bg-blue-50 text-[#1677FF] font-bold flex items-center justify-center"
+                  >
+                    {rev.authorName.trim().charAt(0).toUpperCase() || "M"}
+                  </div>
                   <div>
                     <h4 className="text-sm font-bold text-slate-900">
                       {rev.authorName}
@@ -200,39 +161,21 @@ export const HotelReviews = ({
                 "{rev.comment}"
               </p>
 
-              {/* Helpful footer button */}
-              <div className="flex items-center justify-between pt-2 border-t border-slate-50 text-xs">
+              <div className="pt-2 border-t border-slate-50 text-xs">
                 <span className="text-slate-400 text-[11px]">
                   Loại chuyến đi: {rev.travelerType}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleLike(rev.id, rev.likes)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                    isLiked
-                      ? "text-blue-600 bg-blue-50"
-                      : "text-slate-500 hover:text-slate-800 hover:bg-slate-50"
-                  }`}
-                >
-                  <ThumbsUp className={`w-3.5 h-3.5 ${isLiked ? "fill-blue-600" : ""}`} />
-                  <span>Hữu ích ({currentLikes})</span>
-                </button>
               </div>
             </div>
-          );
-        })}
+          ))
+        )}
       </div>
 
-      {/* View more reviews CTA */}
-      <div className="text-center pt-2">
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95"
-        >
-          <span>Xem thêm tất cả đánh giá ({reviewCount})</span>
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
+      {reviewList.length > 0 && (
+        <p className="text-center pt-2 text-slate-500 font-semibold text-xs sm:text-sm">
+          Đang hiển thị {reviewList.length} đánh giá
+        </p>
+      )}
     </section>
   );
 };

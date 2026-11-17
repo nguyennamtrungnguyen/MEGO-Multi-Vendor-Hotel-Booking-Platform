@@ -18,8 +18,8 @@ export interface CustomerProfile {
 export interface CustomerBooking {
   id: string; bookingCode: string; status: BookingStatus; createdAt: string; checkIn: string; checkOut: string;
   numberOfNights: number; numberOfRooms: number; numberOfGuests: number; hotelId: string; hotelName: string;
-  hotelAddress: string; hotelImageUrl: string; roomName: string; pricePerNight: number; taxes: number;
-  discount: number; total: number; paymentMethod: string; paymentStatus: PaymentStatus; cancellationPolicy: string;
+  hotelAddress: string; hotelImageUrl: string; roomName: string; pricePerNight: number; subtotal?: number; taxes: number;
+  discount: number; promotionDiscount?: number; pointsDiscount?: number; total: number; paymentMethod: string; paymentStatus: PaymentStatus; cancellationPolicy: string;
   holdUntil: string | null; reviewed: boolean; contactName: string; contactEmail: string; contactPhone: string;
   guestName: string; specialRequest: string; payAtHotel: boolean;
   /** Ảnh giao dịch khách đã tải lên và lý do khách sạn từ chối thanh toán */
@@ -28,8 +28,16 @@ export interface CustomerBooking {
   cancellationStatus?: CancellationStatus | null; cancellationReason?: string | null; cancellationRequestedAt?: string | null;
   cancellationRefund?: number | null; cancellationNote?: string | null;
 }
+export interface BookingQuote {
+  subtotal: number;
+  taxes: number;
+  promotionDiscount: number;
+  pointsDiscount: number;
+  discount: number;
+  total: number;
+}
 export interface WishlistHotel { id: string; hotelId: string; name: string; location: string; stars: number; rating: number; priceFrom: number; imageUrl: string; addedAt: string; }
-export interface PromoCode { code: string; description: string; minValue: number; discount: number; expiresAt: string; usesLeft: number; }
+export interface PromoCode { code: string; description: string; discount: number; expiresAt: string; usesLeft: number; }
 export interface SavedPaymentMethod { id: string; brand: string; last4: string; holderName: string; expiry: string; isDefault: boolean; pendingBookingId: string | null; }
 export interface RewardVoucher { id: string; name: string; condition: string; points: number; expiresAt: string; discount: number; }
 export interface MyVoucher { code: string; name: string; expiresAt: string; status: "ACTIVE" | "USED" | "EXPIRED"; }
@@ -54,5 +62,5 @@ export interface BookingSelection {
 export interface RoomSelection {
   hotelId: string; hotelName: string; hotelAddress: string; hotelImageUrl: string;
   roomTypeId: string; roomName: string; pricePerNight: number; availableRooms: number;
-  freeCancellation: boolean; payAtHotel: boolean;
+  freeCancellation: boolean; payAtHotel: boolean; promotionCode?: string;
 }

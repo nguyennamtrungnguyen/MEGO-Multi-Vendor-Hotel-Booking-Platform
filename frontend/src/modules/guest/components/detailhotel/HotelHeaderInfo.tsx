@@ -85,31 +85,53 @@ export const HotelHeaderInfo = ({
       </div>
 
       {/* Right: Review Summary Box */}
-      <div className="flex items-center gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs shrink-0 self-start">
-        <div className="text-right">
-          <button
-            type="button"
-            onClick={onScrollToReviews}
-            className="text-sm font-bold text-slate-900 hover:text-[#1677FF] transition-colors block text-right"
-          >
-            {hotel.ratingText || "Xuất sắc"}
-          </button>
-          <button
-            type="button"
-            onClick={onScrollToReviews}
-            className="text-xs text-slate-400 hover:underline block text-right"
-          >
-            {hotel.reviewCount.toLocaleString("vi-VN")} đánh giá
-          </button>
-          <span className="text-[10px] text-emerald-600 font-semibold flex items-center justify-end gap-1 mt-0.5">
-            <Sparkles className="w-3 h-3" />
-            98% khách hài lòng
-          </span>
+      {hotel.reviewCount > 0 ? (
+        <div className="flex items-center gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-xs shrink-0 self-start">
+          <div className="text-right">
+            <button
+              type="button"
+              onClick={onScrollToReviews}
+              className="text-sm font-bold text-slate-900 hover:text-[#1677FF] transition-colors block text-right"
+            >
+              {hotel.ratingText || (hotel.rating >= 9 ? "Xuất sắc" : hotel.rating >= 8 ? "Rất tốt" : "Hài lòng")}
+            </button>
+            <button
+              type="button"
+              onClick={onScrollToReviews}
+              className="text-xs text-slate-400 hover:underline block text-right"
+            >
+              {hotel.reviewCount.toLocaleString("vi-VN")} đánh giá
+            </button>
+            {hotel.rating >= 7 && (
+              <span className="text-[10px] text-emerald-600 font-semibold flex items-center justify-end gap-1 mt-0.5">
+                <Sparkles className="w-3 h-3" />
+                {Math.min(99, Math.round((hotel.rating / 10) * 100))}% khách hài lòng
+              </span>
+            )}
+          </div>
+          <div className="w-12 h-12 rounded-2xl bg-[#1677FF] text-white font-extrabold text-base flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
+            {hotel.rating.toFixed(1)}
+          </div>
         </div>
-        <div className="w-12 h-12 rounded-2xl bg-[#1677FF] text-white font-extrabold text-base flex items-center justify-center shadow-md shadow-blue-500/20 shrink-0">
-          {hotel.rating.toFixed(1)}
+      ) : (
+        <div className="flex items-center gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/90 shrink-0 self-start">
+          <div className="text-right">
+            <button
+              type="button"
+              onClick={onScrollToReviews}
+              className="text-sm font-semibold text-slate-600 hover:text-[#1677FF] transition-colors block text-right"
+            >
+              Chưa có đánh giá
+            </button>
+            <span className="text-xs text-slate-400 block text-right">
+              0 đánh giá
+            </span>
+          </div>
+          <div className="w-12 h-12 rounded-2xl bg-slate-200 text-slate-500 font-bold text-sm flex items-center justify-center shrink-0">
+            --
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

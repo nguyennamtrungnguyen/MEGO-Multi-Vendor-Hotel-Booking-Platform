@@ -5,7 +5,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import Switch from "@mui/material/Switch";
 import { customerApiMethods, getPricingConfig, getRoomSelection, saveBookingSelection,} from "../services/customerApi";
-import type { BookingSelection, CustomerProfile, PromoCode, RoomSelection,} from "../types/customer.types";
+import type { BookingQuote, BookingSelection, CustomerProfile, PromoCode, RoomSelection,} from "../types/customer.types";
 import { formatVnd } from "../utils/formatters";
 import BookingSummary from "../components/BookingSummary";
 import BookingHoldTimer from "../components/BookingHoldTimer";
@@ -19,6 +19,7 @@ type LocationState = Partial<BookingSelection> & {
   hotelImageUrl?: string;
   roomName?: string;
   roomPricePerNight?: number;
+  promotionCode?: string;
 };
 const today = new Date().toISOString().slice(0, 10);
 const EMPTY_LOCATION_STATE: LocationState = {};
@@ -106,7 +107,7 @@ export default function BookingForm() {
   const [accompanyingCitizenId, setAccompanyingCitizenId] = useState("");
   const [specialRequest, setSpecialRequest] = useState("");
   const [promo, setPromo] = useState("");
-  const [discount, setDiscount] = useState(0);
+  const [quote, setQuote] = useState<BookingQuote | null>(null);
   const [appliedPromoCode, setAppliedPromoCode] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -146,6 +147,10 @@ export default function BookingForm() {
           return;
         }
         setRoom(selected);
+        const defaultPromo = selected.promotionCode?.trim().toUpperCase() || (state.promotionCode ? String(state.promotionCode).trim().toUpperCase() : "");
+        setPromo(defaultPromo);
+        setQuote(null);
+        setAppliedPromoCode("");
         setProfile(customer);
         setName(customer.fullName);
         setEmail(customer.email);
@@ -168,6 +173,26 @@ export default function BookingForm() {
               item.usesLeft > 0 && Date.parse(item.expiresAt) >= Date.now(),
           ),
         );
+        const roomPromotionCode = defaultPromo;
+        if (roomPromotionCode) {
+          try {
+            const initialQuote = await customerApiMethods.quoteBooking({
+              ...selection,
+              promoCode: roomPromotionCode,
+              useMeGoPoints: false,
+            });
+            if (!active) return;
+            setQuote(initialQuote);
+            setAppliedPromoCode(roomPromotionCode);
+          } catch (reason) {
+            if (!active) return;
+            setFormError(
+              reason instanceof Error
+                ? reason.message
+                : "Không thể áp dụng ưu đãi của hạng phòng.",
+            );
+          }
+        }
         await saveBookingSelection({ ...selection, holdUntil: nextHoldUntil });
       })
       .catch(() => {
@@ -188,33 +213,34 @@ export default function BookingForm() {
         86400000,
     ),
   );
-  const subtotal = (room?.pricePerNight ?? 0) * nights * selection.rooms;
-  const taxes = Math.round(subtotal * taxRate);
-  const pointsDiscount = clubMember ? 50000 : 0;
-  const total = Math.max(0, subtotal + taxes - discount - pointsDiscount);
+  const estimatedSubtotal = (room?.pricePerNight ?? 0) * nights * selection.rooms;
+  const subtotal = quote?.subtotal ?? estimatedSubtotal;
+  const taxes = quote?.taxes ?? Math.round(estimatedSubtotal * taxRate);
+  const discount = quote?.promotionDiscount ?? 0;
+  const pointsDiscount = quote?.pointsDiscount ?? (clubMember ? 50000 : 0);
+  const total = quote?.total ?? Math.max(0, estimatedSubtotal + taxes - discount - pointsDiscount);
   const date = (value: string) =>
     new Intl.DateTimeFormat("vi-VN", {
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
     }).format(new Date(`${value}T00:00:00`));
+  const requestQuote = (promoCode: string, useMeGoPoints: boolean) =>
+    customerApiMethods.quoteBooking({
+      ...selection,
+      promoCode,
+      useMeGoPoints,
+    });
   const applyPromo = async () => {
     try {
-      const data = await customerApiMethods.getData();
-      const item = data.promoCodes.find(
-        (entry) => entry.code.toUpperCase() === promo.trim().toUpperCase(),
-      );
-      if (!item) throw new Error("Mã khuyến mãi không tồn tại.");
-      if (item.usesLeft < 1) throw new Error("Mã khuyến mãi đã hết lượt.");
-      if (Date.parse(item.expiresAt) < Date.now())
-        throw new Error("Mã khuyến mãi đã hết hạn.");
-      if (subtotal < item.minValue)
-        throw new Error(`Đơn tối thiểu ${formatVnd(item.minValue)}.`);
-      setDiscount(Math.min(item.discount, subtotal));
-      setAppliedPromoCode(item.code);
+      const code = promo.trim().toUpperCase();
+      if (!code) throw new Error("Vui lòng nhập mã khuyến mãi.");
+      const result = await requestQuote(code, clubMember);
+      setQuote(result);
+      setAppliedPromoCode(code);
       setFormError("");
     } catch (reason) {
-      setDiscount(0);
+      setQuote(null);
       setAppliedPromoCode("");
       setFormError(
         reason instanceof Error ? reason.message : "Không áp dụng được mã.",
@@ -223,7 +249,7 @@ export default function BookingForm() {
   };
   const selectPromo = (code: string) => {
     setPromo(code);
-    setDiscount(0);
+    setQuote(null);
     setAppliedPromoCode("");
     setFormError("");
   };
@@ -526,6 +552,9 @@ export default function BookingForm() {
               <label className="mb-1 mt-4 block text-xs font-semibold text-[#56627c]">
                 Mã ưu đãi đặc quyền
               </label>
+              <p className="mb-2 text-[10px] text-slate-500">
+                Mã giảm giá phòng sẽ được kiểm tra theo ngày lưu trú và tính vào tổng thanh toán.
+              </p>
               <div className="flex rounded-lg bg-[#eef2fc] p-1">
                 <LocalOfferOutlinedIcon
                   className="m-2 text-[#7381a2]"
@@ -535,10 +564,11 @@ export default function BookingForm() {
                   value={promo}
                   onChange={(event) => {
                     setPromo(event.target.value);
-                    setDiscount(0);
+                    setQuote(null);
                     setAppliedPromoCode("");
+                    setFormError("");
                   }}
-                  placeholder="Nhập mã ưu đãi"
+                  placeholder="Nhập mã ưu đãi khách sạn/phòng"
                   className="min-w-0 flex-1 bg-transparent px-1 text-xs outline-none"
                 />
                 <button
@@ -558,7 +588,7 @@ export default function BookingForm() {
                     type="button"
                     onClick={() => {
                       setPromo("");
-                      setDiscount(0);
+                      setQuote(null);
                       setAppliedPromoCode("");
                       setFormError("");
                     }}
@@ -629,7 +659,27 @@ export default function BookingForm() {
                 </span>
                 <Switch
                   checked={clubMember}
-                  onChange={(event) => setClubMember(event.target.checked)}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setClubMember(checked);
+                    if (appliedPromoCode) {
+                      void requestQuote(appliedPromoCode, checked)
+                        .then((result) => {
+                          setQuote(result);
+                          setFormError("");
+                        })
+                        .catch((reason: unknown) => {
+                          setClubMember(!checked);
+                          setFormError(
+                            reason instanceof Error
+                              ? reason.message
+                              : "Không thể tính lại giá đặt phòng.",
+                          );
+                        });
+                    } else {
+                      setQuote(null);
+                    }
+                  }}
                   disabled={availablePoints < 500}
                   slotProps={{
                     input: { "aria-label": "Sử dụng 500 MeGo Club Points" },

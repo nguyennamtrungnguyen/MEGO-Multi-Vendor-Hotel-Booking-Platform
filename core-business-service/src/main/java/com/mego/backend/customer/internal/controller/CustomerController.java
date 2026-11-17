@@ -60,6 +60,11 @@ public class CustomerController {
         return ResponseEntity.ok(customerService.createBooking(input));
     }
 
+    @PostMapping("/bookings/quote")
+    public ResponseEntity<BookingQuoteDto> quoteBooking(@RequestBody CheckoutInputDto input) {
+        return ResponseEntity.ok(customerService.quoteBooking(input));
+    }
+
     /** Body tùy chọn {@code {reason}}. Đơn đã thanh toán chỉ tạo yêu cầu hủy chờ khách sạn xác nhận số tiền hoàn. */
     @PostMapping("/bookings/{idOrCode}/cancel")
     public ResponseEntity<CustomerBookingDto> cancelBooking(

@@ -72,6 +72,22 @@ class InventoryReservationTest {
     }
 
     @Test
+    void quoteUsesNightlyPricesWithoutCreatingRowsOrHoldingRooms() {
+        RoomInventory n1 = night(IN, 5, null);
+        RoomInventory n2 = night(IN.plusDays(1), 5, new BigDecimal("1500000"));
+        when(inventoryRepository.findByRoomTypeIdAndDateBetween(7L, IN, OUT)).thenReturn(List.of(n1, n2));
+
+        BigDecimal stay = service.quote(7L, IN, OUT, 2);
+
+        assertThat(stay).isEqualByComparingTo("2500000");
+        assertThat(n1.getAvailableRooms()).isEqualTo(5);
+        assertThat(n2.getAvailableRooms()).isEqualTo(5);
+        verify(inventoryRepository, never()).saveAndFlush(any());
+        verify(inventoryRepository, never()).saveAll(any());
+        verify(inventoryRepository, never()).findAndLockByRoomTypeIdAndDateRange(any(), any(), any());
+    }
+
+    @Test
     void holdFailsWith409WhenAnyNightIsShortAndChangesNothing() {
         RoomInventory n1 = night(IN, 5, null);
         RoomInventory n2 = night(IN.plusDays(1), 1, null);

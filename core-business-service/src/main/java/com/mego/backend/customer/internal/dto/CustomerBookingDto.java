@@ -27,8 +27,11 @@ public class CustomerBookingDto {
     private String hotelImageUrl;
     private String roomName;
     private BigDecimal pricePerNight;
+    private BigDecimal subtotal;
     private BigDecimal taxes;
     private BigDecimal discount;
+    private BigDecimal promotionDiscount;
+    private BigDecimal pointsDiscount;
     private BigDecimal total;
     private String paymentMethod;
     private String paymentStatus;
