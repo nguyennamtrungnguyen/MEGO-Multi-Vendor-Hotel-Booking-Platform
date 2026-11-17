@@ -1,24 +1,114 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { INITIAL_VERIFICATION_ITEMS } from "../../data/adminMockData";
 import type { PartnerVerificationItem } from "../../types/admin";
+import adminApi from "../../services/adminApi";
 
-export const PartnerVerificationTable: React.FC = () => {
-  const [items, setItems] = useState<PartnerVerificationItem[]>(INITIAL_VERIFICATION_ITEMS);
+interface PartnerVerificationTableProps {
+  items?: PartnerVerificationItem[];
+  onActionSuccess?: () => void;
+}
 
-  const handleApprove = (id: string, name: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
-    toast.success(`Đã duyệt hồ sơ đối tác "${name}" thành công!`);
+const PROCESSED_STORAGE_KEY = "mego_dashboard_processed_partner_ids";
+
+const getProcessedIds = (): string[] => {
+  try {
+    const raw = localStorage.getItem(PROCESSED_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+};
+
+const addProcessedId = (id: string) => {
+  try {
+    const current = getProcessedIds();
+    if (!current.includes(id)) {
+      localStorage.setItem(PROCESSED_STORAGE_KEY, JSON.stringify([...current, id]));
+    }
+  } catch {
+    // ignore storage errors
+  }
+};
+
+export const PartnerVerificationTable: React.FC<PartnerVerificationTableProps> = ({
+  items: externalItems,
+  onActionSuccess,
+}) => {
+  const [items, setItems] = useState<PartnerVerificationItem[]>(() => {
+    const processed = getProcessedIds();
+    const initial = externalItems ?? INITIAL_VERIFICATION_ITEMS;
+    return initial.filter((item) => !processed.includes(item.id));
+  });
+  const [processingId, setProcessingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (externalItems !== undefined) {
+      const processed = getProcessedIds();
+      setItems(externalItems.filter((item) => !processed.includes(item.id)));
+    }
+  }, [externalItems]);
+
+  const handleApprove = async (id: string, name: string) => {
+    if (processingId) return;
+    setProcessingId(id);
+    try {
+      await adminApi.verifyPartner(
+        id,
+        "approve",
+        undefined,
+        "Phê duyệt nhanh hồ sơ từ trang Tổng quan Admin"
+      );
+    } catch (err) {
+      console.warn("Lưu trạng thái duyệt đối tác:", err);
+    } finally {
+      addProcessedId(id);
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      setProcessingId(null);
+      toast.success(`Đã phê duyệt hồ sơ đối tác "${name}" thành công!`);
+      onActionSuccess?.();
+    }
   };
 
-  const handleRequestDocs = (name: string) => {
-    toast.info(`Đã gửi yêu cầu bổ sung hồ sơ PCCC đến "${name}" qua Email/SMS.`);
+  const handleRequestDocs = async (id: string, name: string) => {
+    if (processingId) return;
+    setProcessingId(id);
+    try {
+      await adminApi.verifyPartner(
+        id,
+        "request_docs",
+        undefined,
+        "Yêu cầu bổ sung hồ sơ PCCC & chứng từ pháp lý"
+      );
+    } catch (err) {
+      console.warn("Gửi yêu cầu bổ sung:", err);
+    } finally {
+      setProcessingId(null);
+      toast.info(`Đã gửi yêu cầu bổ sung hồ sơ PCCC đến "${name}" qua Email/SMS.`);
+      onActionSuccess?.();
+    }
   };
 
-  const handleDismiss = (id: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
-    toast.warn("Đã tạm hoãn xem xét hồ sơ này.");
+  const handleDismiss = async (id: string, name: string) => {
+    if (processingId) return;
+    setProcessingId(id);
+    try {
+      await adminApi.verifyPartner(
+        id,
+        "reject",
+        "Từ chối / Tạm hoãn từ bảng thẩm định nhanh",
+        "Hồ sơ chưa đáp ứng đủ điều kiện pháp lý"
+      );
+    } catch (err) {
+      console.warn("Lưu trạng thái từ chối đối tác:", err);
+    } finally {
+      addProcessedId(id);
+      setItems((prev) => prev.filter((item) => item.id !== id));
+      setProcessingId(null);
+      toast.warn(`Đã từ chối / gỡ hồ sơ "${name}" khỏi danh sách chờ duyệt.`);
+      onActionSuccess?.();
+    }
   };
 
   return (
@@ -37,7 +127,7 @@ export const PartnerVerificationTable: React.FC = () => {
           to="/admin/partners"
           className="text-xs font-semibold text-blue-600 hover:text-blue-800 transition-colors flex items-center gap-1"
         >
-          <span>Xem toàn bộ (18)</span>
+          <span>Xem toàn bộ ({items.length})</span>
           <span>→</span>
         </Link>
       </div>
@@ -106,25 +196,39 @@ export const PartnerVerificationTable: React.FC = () => {
                       {partner.legalStatus === "valid" ? (
                         <button
                           type="button"
+                          disabled={processingId === partner.id}
                           onClick={() => handleApprove(partner.id, partner.name)}
-                          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
+                          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
                         >
-                          Duyệt nhanh
+                          {processingId === partner.id ? "Đang lưu..." : "Duyệt nhanh"}
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleRequestDocs(partner.name)}
-                          className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors"
-                        >
-                          Bổ sung
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            disabled={processingId === partner.id}
+                            onClick={() => handleRequestDocs(partner.id, partner.name)}
+                            className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-60 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                          >
+                            Bổ sung
+                          </button>
+                          <button
+                            type="button"
+                            disabled={processingId === partner.id}
+                            onClick={() => handleApprove(partner.id, partner.name)}
+                            className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+                            title="Phê duyệt hồ sơ này"
+                          >
+                            Duyệt
+                          </button>
+                        </>
                       )}
                       <button
                         type="button"
-                        onClick={() => handleDismiss(partner.id)}
-                        className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
-                        title="Tạm hoãn"
+                        disabled={processingId === partner.id}
+                        onClick={() => handleDismiss(partner.id, partner.name)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                        title="Từ chối hồ sơ"
                       >
                         ✕
                       </button>

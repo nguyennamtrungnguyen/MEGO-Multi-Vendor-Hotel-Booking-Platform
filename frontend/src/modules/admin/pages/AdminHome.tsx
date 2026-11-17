@@ -64,7 +64,7 @@ export const AdminHome: React.FC = () => {
         if (data?.regionalDistribution && data.regionalDistribution.length > 0) {
           setRegionalData(data.regionalDistribution);
         }
-        if (data?.pendingVerifications && data.pendingVerifications.length > 0) {
+        if (Array.isArray(data?.pendingVerifications)) {
           setPendingPartners(data.pendingVerifications);
         }
         if (showToast) {
@@ -381,7 +381,10 @@ export const AdminHome: React.FC = () => {
       {/* Bottom Row: Pending Verification Table (Left) + Real-time Alerts (Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
-          <PartnerVerificationTable />
+          <PartnerVerificationTable
+            items={pendingPartners}
+            onActionSuccess={() => loadDashboardData(selectedRange, customStartDate, customEndDate, false)}
+          />
         </div>
         <div className="lg:col-span-1">
           <AdminAlertsWidget />
