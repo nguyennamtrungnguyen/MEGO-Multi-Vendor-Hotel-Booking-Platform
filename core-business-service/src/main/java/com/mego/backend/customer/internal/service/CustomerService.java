@@ -71,6 +71,7 @@ public class CustomerService {
     private final PromotionVoucherRepository promotionVoucherRepository;
     private final InventoryReservationService inventoryReservationService;
     private final BookingInventoryService bookingInventoryService;
+    private final RedisBookingHoldService redisBookingHoldService;
 
     private static final BigDecimal TAX_RATE = new BigDecimal("0.10");
     private static final int HOLD_MINUTES = 10;
@@ -168,6 +169,36 @@ public class CustomerService {
     }
 
     /**
+     * Bước 1 (Khi bấm "Chọn phòng" ở trang chi tiết khách sạn):
+     * Kiểm tra sức chứa, tồn kho và giữ chỗ tạm thời 10 phút trên Redis trước khi sang trang điền thông tin.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> acquireTemporaryHold(CheckoutInputDto input) {
+        User user = getCurrentUser();
+        LocalDate checkIn = parseDate(input.getCheckIn(), "nhận phòng");
+        LocalDate checkOut = parseDate(input.getCheckOut(), "trả phòng");
+        if (checkIn.isBefore(LocalDate.now())) {
+            throw new BadRequestException("Ngày nhận phòng không được ở quá khứ.");
+        }
+        long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
+        if (nights < 1) throw new BadRequestException("Ngày trả phòng phải sau ngày nhận phòng.");
+        if (nights > MAX_NIGHTS) throw new BadRequestException("Mỗi đơn đặt tối đa " + MAX_NIGHTS + " đêm.");
+
+        int rooms = input.getRooms() > 0 ? input.getRooms() : 1;
+        if (rooms > MAX_ROOMS) throw new BadRequestException("Số phòng phải từ 1 đến " + MAX_ROOMS + ".");
+
+        Hotel hotel = resolveBookingHotel(input.getHotelId());
+        RoomType roomType = resolveBookingRoomType(input.getRoomTypeId(), hotel);
+        if (input.getAdults() > 0 && input.getAdults() > roomType.getMaxAdults() * rooms) {
+            throw new BadRequestException("Hạng phòng " + roomType.getName() + " tối đa " + roomType.getMaxAdults() + " người lớn/phòng.");
+        }
+
+        return redisBookingHoldService.acquireTemporaryHold(
+                user.getId(), roomType, checkIn, checkOut, rooms
+        );
+    }
+
+    /**
      * Tạo đơn chờ thanh toán. Giá, tên/địa chỉ/ảnh khách sạn và tên phòng lấy từ dữ liệu server
      * (bỏ qua các trường tương ứng client gửi lên); giữ phòng thật trong tồn kho.
      */
@@ -255,6 +286,7 @@ public class CustomerService {
                 .build();
 
         bookingRepository.save(booking);
+        redisBookingHoldService.releaseTemporaryHold(user.getId(), roomType.getId(), checkIn, checkOut);
 
         // Trừ điểm sau khi đơn đã lưu, ghi đúng mã đơn thật
         if (usePoints) {
