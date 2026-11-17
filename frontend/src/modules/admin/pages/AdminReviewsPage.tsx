@@ -2,10 +2,45 @@ import React, { useState, useEffect, useMemo } from "react";
 import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 
+export type PartnerReportReason = "NOT_A_GUEST" | "OFFENSIVE" | "SPAM" | "WRONG_HOTEL" | "OTHER";
+
+/** Khớp 100% với danh mục báo cáo bên Partner Portal (ReviewCard.tsx & backend ReviewReportReason) */
+export const PARTNER_REPORT_REASONS: Record<
+  PartnerReportReason,
+  { label: string; badgeColor: string; description: string }
+> = {
+  NOT_A_GUEST: {
+    label: "Người viết không phải khách lưu trú",
+    badgeColor: "bg-rose-50 text-rose-700 border-rose-200",
+    description: "Đơn đặt phòng bị hủy, không có lượt check-in hoặc sai đối tượng lưu trú."
+  },
+  OFFENSIVE: {
+    label: "Ngôn từ xúc phạm, thù ghét",
+    badgeColor: "bg-red-50 text-red-700 border-red-200",
+    description: "Bình luận chứa từ ngữ chửi bới, lăng mạ, vu khống hoặc điều hướng sang đối thủ."
+  },
+  SPAM: {
+    label: "Quảng cáo / spam",
+    badgeColor: "bg-amber-50 text-amber-700 border-amber-200",
+    description: "Chứa số điện thoại, Zalo, cò vé, lôi kéo giao dịch ngoài nền tảng MeGo."
+  },
+  WRONG_HOTEL: {
+    label: "Đánh giá nhầm khách sạn",
+    badgeColor: "bg-orange-50 text-orange-700 border-orange-200",
+    description: "Nhầm lẫn thương hiệu, địa chỉ hoặc cơ sở lưu trú khác cùng khu vực."
+  },
+  OTHER: {
+    label: "Thông tin sai sự thật / lý do khác",
+    badgeColor: "bg-slate-100 text-slate-700 border-slate-200",
+    description: "Tranh chấp nội quy, quy chế lưu trú hoặc lý do phát sinh thực tế."
+  }
+};
+
 export interface FlaggedReview {
   id: string;
   code: string;
   bookingCode: string;
+  hotelId: number;
   hotelName: string;
   hotelAddress: string;
   customerName: string;
@@ -28,15 +63,22 @@ export interface FlaggedReview {
   status: "pending" | "hidden" | "dismissed" | "user_warned" | "request_edit";
   urgencyBadge: "Khẩn cấp" | "Cần xử lý" | "Đã xử lý";
   timeAgo: string;
-  reportCategory: "OFFENSIVE" | "NOT_A_GUEST" | "SPAM" | "WRONG_HOTEL" | "OTHER";
+  reportCategory: PartnerReportReason;
+  slaLeftHours: number; // SLA xử lý kiểm duyệt 48h khớp với bên Partner
+  partnerReply?: {
+    content: string;
+    repliedAt: string;
+    repliedBy: string;
+  } | null;
 }
 
-/** Dữ liệu khởi tạo đồng bộ với database/admin_test_data.sql (bảng review_reviews & booking_bookings) */
+/** Dữ liệu khởi tạo đồng bộ với database/admin_test_data.sql (bảng review_reviews & booking_bookings & hotel_hotels) */
 const SEEDED_REVIEWS: FlaggedReview[] = [
   {
     id: "13",
     code: "#REV-13",
     bookingCode: "MEGO-2026-90108",
+    hotelId: 10,
     hotelName: "Danang Bay Sapphire Retreat & Spa",
     hotelAddress: "Võ Nguyên Giáp, Quận Ngũ Hành Sơn, TP. Đà Nẵng",
     customerName: "Hoàng Thế Vinh",
@@ -61,7 +103,7 @@ const SEEDED_REVIEWS: FlaggedReview[] = [
     ],
     hotelResponseManager: "Trần Đình Trọng (Tổng Quản lý)",
     hotelExplanation:
-      "Khách hàng Hoàng Thế Vinh đến nhận phòng lúc 23h ngày 15/11 trong tình trạng say xỉn, yêu cầu nâng hạng suite cao cấp miễn phí nhưng không được đáp ứng do hết phòng. Sáng hôm sau khách yêu cầu hoàn 100% tiền phòng không lý do. Khi lễ tân giải thích theo chính sách đặt phòng không hoàn hủy, khách đã đe dọa viết bài phá hoại uy tín và PR cho cơ sở đối diện của người quen.",
+      "Bình luận chứa ngôn từ xúc phạm, số điện thoại cá nhân và điều hướng khách sang đối thủ cạnh tranh. Khách hàng say xỉn đòi nâng hạng phòng suite miễn phí lúc 23h ngày 15/11 nhưng không được đáp ứng nên cố tình trả đũa.",
     hotelEvidence: [
       {
         filename: "Bien-ban-su-viec-le-tan-15-11.pdf",
@@ -80,12 +122,15 @@ const SEEDED_REVIEWS: FlaggedReview[] = [
     status: "pending",
     urgencyBadge: "Khẩn cấp",
     timeAgo: "2 giờ trước",
-    reportCategory: "OFFENSIVE"
+    reportCategory: "OFFENSIVE",
+    slaLeftHours: 46,
+    partnerReply: null
   },
   {
     id: "14",
     code: "#REV-14",
     bookingCode: "MEGO-2026-90111",
+    hotelId: 14,
     hotelName: "Fansipan Horizon Boutique Hotel Sa Pa",
     hotelAddress: "Đường Mường Hoa, Thị xã Sa Pa, Tỉnh Lào Cai",
     customerName: "Nguyễn Văn Hùng",
@@ -106,7 +151,7 @@ const SEEDED_REVIEWS: FlaggedReview[] = [
     customerPhotos: [],
     hotelResponseManager: "Lê Thu Trang (Trưởng bộ phận Lễ tân)",
     hotelExplanation:
-      "Đơn đặt phòng MEGO-2026-90111 của khách Nguyễn Văn Hùng đã được hủy thành công vào 09:15 sáng ngày 10/11 theo yêu cầu cá nhân của khách và hệ thống MeGo đã xử lý hoàn tiền cọc đúng hạn. Khách không hề đến nhận phòng hoặc sử dụng bất kỳ tiện ích nào tại khách sạn. Đánh giá phòng ẩm mốc và thái độ nhân viên là hoàn toàn bịa đặt.",
+      "Khách đã hủy đơn trước khi check-in nhưng cố tình spam đánh giá 1 sao sai sự thật. Đơn đặt phòng MEGO-2026-90111 đã hủy lúc 09:15 ngày 10/11 và hệ thống đã hoàn tiền đầy đủ.",
     hotelEvidence: [
       {
         filename: "Xac-nhan-huy-phong-he-thong.pdf",
@@ -120,12 +165,15 @@ const SEEDED_REVIEWS: FlaggedReview[] = [
     status: "pending",
     urgencyBadge: "Khẩn cấp",
     timeAgo: "5 giờ trước",
-    reportCategory: "NOT_A_GUEST"
+    reportCategory: "NOT_A_GUEST",
+    slaLeftHours: 43,
+    partnerReply: null
   },
   {
     id: "15",
     code: "#REV-15",
     bookingCode: "MEGO-2026-90107",
+    hotelId: 11,
     hotelName: "Vinpearl Luxury & Spa Nha Trang Bay",
     hotelAddress: "Đảo Hòn Tre, Phường Vĩnh Nguyên, TP. Nha Trang",
     customerName: "Lê Minh Tuấn",
@@ -146,7 +194,7 @@ const SEEDED_REVIEWS: FlaggedReview[] = [
     customerPhotos: [],
     hotelResponseManager: "Nguyễn Hoàng Long (Giám đốc Vận hành)",
     hotelExplanation:
-      "Tài khoản có dấu hiệu hoạt động cò vé du lịch bất hợp pháp, cố tình để lại số Zalo trong phần nhận xét phòng nhằm tiếp cận khách du lịch khác để trục lợi hoa hồng ngoài luồng.",
+      "Chia sẻ dịch vụ cò vé trái phép và lôi kéo giao dịch ngoài luồng qua Zalo. Khách lợi dụng mục đánh giá để tiếp cận du khách khác nhằm thu lợi hoa hồng bất chính.",
     hotelEvidence: [
       {
         filename: "Chup-man-hinh-rao-vat-zalo.png",
@@ -160,12 +208,15 @@ const SEEDED_REVIEWS: FlaggedReview[] = [
     status: "pending",
     urgencyBadge: "Cần xử lý",
     timeAgo: "Hôm qua",
-    reportCategory: "SPAM"
+    reportCategory: "SPAM",
+    slaLeftHours: 24,
+    partnerReply: null
   },
   {
     id: "16",
     code: "#REV-16",
     bookingCode: "MEGO-2026-90112",
+    hotelId: 16,
     hotelName: "Ha Long Royal Marina Hotel & Suites",
     hotelAddress: "Đường Bãi Cháy, TP. Hạ Long, Tỉnh Quảng Ninh",
     customerName: "Đỗ Ngọc Lan Anh",
@@ -185,7 +236,7 @@ const SEEDED_REVIEWS: FlaggedReview[] = [
     ],
     hotelResponseManager: "Vũ Minh Đức (Trưởng ban CSKH)",
     hotelExplanation:
-      "Đối tác yêu cầu gỡ bỏ đánh giá vì cho rằng khách phản ánh tiêu cực ảnh hưởng đến điểm ranking 5 sao của khách sạn trong mùa cao điểm đón khách quốc tế.",
+      "Đối tác yêu cầu ẩn nhưng qua đối soát đây là phản ánh hoàn toàn đúng sự thật của khách hàng VIP (đã lưu trú 6 lần). Cơ sở cần cải thiện quy trình cách âm quán bar.",
     hotelEvidence: [
       {
         filename: "Thuc-don-buffet-sang.pdf",
@@ -195,17 +246,25 @@ const SEEDED_REVIEWS: FlaggedReview[] = [
     ],
     aiAnalysisConfidence: 89,
     aiRecommendation:
-      "Khuyên dùng Bác bỏ khiếu nại (Giữ nguyên đánh giá): Đây là phản ánh chân thực về trải nghiệm lưu trú cá nhân của khách hàng VIP (6 booking hoàn tất), không vi phạm chính sách ngôn từ.",
+      "Khuyên dùng Bác bỏ khiếu nại (Giữ nguyên đánh giá): Đây là phản ánh chân thực về trải nghiệm lưu trú cá nhân của khách hàng, không vi phạm chính sách ngôn từ.",
     status: "dismissed",
     urgencyBadge: "Đã xử lý",
     timeAgo: "2 ngày trước",
-    reportCategory: "OTHER"
+    reportCategory: "OTHER",
+    slaLeftHours: 0,
+    partnerReply: {
+      content:
+        "Khách sạn thành thật xin lỗi chị Lan Anh vì trải nghiệm âm thanh chưa trọn vẹn tại quầy bar. Chúng tôi đã điều chỉnh giới hạn âm lượng sau 23h và bổ sung nhân sự châm món buffet nóng liên tục.",
+      repliedAt: "15/11/2026 10:30",
+      repliedBy: "Ban Quản lý Ha Long Royal Marina"
+    }
   },
   {
     id: "17",
     code: "#REV-17",
     bookingCode: "MEGO-2026-90104",
-    hotelName: "Dalat Edensee Pine Lake Resort",
+    hotelId: 13,
+    hotelName: "Dalat Edensee Pine Lake Resort & Spa",
     hotelAddress: "Khu du lịch Hồ Tuyền Lâm, Phường 4, TP. Đà Lạt",
     customerName: "Phạm Nhật Minh",
     customerEmail: "minhpn@fpt.com.vn",
@@ -224,7 +283,7 @@ const SEEDED_REVIEWS: FlaggedReview[] = [
     customerPhotos: [],
     hotelResponseManager: "Nguyễn Tuấn Kiệt (Giám đốc An ninh)",
     hotelExplanation:
-      "Quy chế an ninh resort nghiêm cấm người lạ và xe ngoài vào khu biệt thự sau 22h để bảo đảm riêng tư cho khách. Khách sạn có hỗ trợ xe điện miễn phí nhưng lúc đó xe đang phục vụ đoàn khác nên khách phải chờ 10 phút, khách tức giận và to tiếng.",
+      "Khách phản ánh gay gắt do hiểu lầm quy định an ninh nội khu nghỉ dưỡng. Cơ sở cấm xe máy ngoài sau 22h để đảm bảo an ninh, đã điều xe buggy hỗ trợ nhưng khách từ chối đợi.",
     hotelEvidence: [
       {
         filename: "Quy-che-an-ninh-khu-nghi-duong.pdf",
@@ -238,7 +297,9 @@ const SEEDED_REVIEWS: FlaggedReview[] = [
     status: "pending",
     urgencyBadge: "Cần xử lý",
     timeAgo: "Hôm qua",
-    reportCategory: "OTHER"
+    reportCategory: "OTHER",
+    slaLeftHours: 18,
+    partnerReply: null
   }
 ];
 
@@ -251,6 +312,7 @@ export const AdminReviewsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"all" | "pending" | "partner" | "ai" | "hidden" | "dismissed">("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
   const [starFilter, setStarFilter] = useState<string>("all");
+  const [reasonFilter, setReasonFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   // Chi tiết & Thao tác
@@ -275,37 +337,51 @@ export const AdminReviewsPage: React.FC = () => {
       .getFlaggedReviews()
       .then((res) => {
         if (Array.isArray(res) && res.length > 0) {
-          // Map backend DTO sang giao diện
-          const mapped: FlaggedReview[] = res.map((r: any) => ({
-            id: String(r.id),
-            code: r.code || `#REV-${r.id}`,
-            bookingCode: r.bookingCode || "—",
-            hotelName: r.hotelName || "Khách sạn MeGo",
-            hotelAddress: r.hotelAddress || "Việt Nam",
-            customerName: r.customerName || "Khách hàng",
-            customerEmail: r.customerEmail || "khach@mego.vn",
-            customerBookingsCount: r.customerBookingsCount || 1,
-            hotelComplaintRate: r.hotelComplaintRate || "0.15%",
-            stayDates: r.stayDates || "10/11/2026 - 12/11/2026",
-            roomType: r.roomType || "Phòng Tiêu Chuẩn",
-            stayPrice: r.stayPrice || "1.250.000 đ",
-            rating: typeof r.rating === "number" ? r.rating : 1.0,
-            subRatings: r.subRatings || { location: 3, clean: 2, service: 2, price: 2 },
-            comment: r.comment || "Đánh giá đang kiểm duyệt.",
-            violationsDetected: r.violationsDetected || [],
-            customerPhotos: r.customerPhotos || [],
-            hotelResponseManager: r.hotelResponseManager || "Đại diện Đối tác",
-            hotelExplanation: r.hotelExplanation || r.reportNote || "Đối tác yêu cầu rà soát nội dung.",
-            hotelEvidence: r.hotelEvidence || [],
-            aiAnalysisConfidence: r.aiAnalysisConfidence || 92,
-            aiRecommendation: r.aiRecommendation || "Khuyên dùng xem xét thẩm định đối soát kỹ lưỡng.",
-            status: r.status === "hidden" ? "hidden" : r.status === "dismissed" ? "dismissed" : r.status === "user_warned" ? "user_warned" : "pending",
-            urgencyBadge: r.status === "pending" ? "Khẩn cấp" : "Đã xử lý",
-            timeAgo: r.timeAgo || "Hôm nay",
-            reportCategory: "OFFENSIVE"
-          }));
+          const mapped: FlaggedReview[] = res.map((r: any) => {
+            const reasonKey = (r.reportReason || r.reportCategory || "OTHER").toUpperCase() as PartnerReportReason;
+            const validReasonKey: PartnerReportReason = PARTNER_REPORT_REASONS[reasonKey] ? reasonKey : "OTHER";
 
-          // Gộp các bản ghi để đảm bảo có đủ các case thẩm định đặc trưng
+            return {
+              id: String(r.id),
+              code: r.code || `#REV-${r.id}`,
+              bookingCode: r.bookingCode || "—",
+              hotelId: Number(r.hotelId) || 10,
+              hotelName: r.hotelName || "Khách sạn MeGo",
+              hotelAddress: r.hotelAddress || "Việt Nam",
+              customerName: r.customerName || "Khách hàng",
+              customerEmail: r.customerEmail || "khach@mego.vn",
+              customerBookingsCount: r.customerBookingsCount || 1,
+              hotelComplaintRate: r.hotelComplaintRate || "0.15%",
+              stayDates: r.stayDates || "10/11/2026 - 12/11/2026",
+              roomType: r.roomType || "Phòng Tiêu Chuẩn",
+              stayPrice: r.stayPrice || "1.250.000 đ",
+              rating: typeof r.rating === "number" ? r.rating : 1.0,
+              subRatings: r.subRatings || { location: 3, clean: 2, service: 2, price: 2 },
+              comment: r.comment || "Đánh giá đang kiểm duyệt.",
+              violationsDetected: r.violationsDetected || [],
+              customerPhotos: r.customerPhotos || [],
+              hotelResponseManager: r.hotelResponseManager || "Đại diện Đối tác",
+              hotelExplanation: r.hotelExplanation || r.reportNote || "Đối tác yêu cầu rà soát nội dung.",
+              hotelEvidence: r.hotelEvidence || [],
+              aiAnalysisConfidence: r.aiAnalysisConfidence || 92,
+              aiRecommendation: r.aiRecommendation || "Khuyên dùng xem xét thẩm định đối soát kỹ lưỡng.",
+              status:
+                r.status === "hidden"
+                  ? "hidden"
+                  : r.status === "dismissed"
+                  ? "dismissed"
+                  : r.status === "user_warned"
+                  ? "user_warned"
+                  : "pending",
+              urgencyBadge: r.status === "pending" ? "Khẩn cấp" : "Đã xử lý",
+              timeAgo: r.timeAgo || "Hôm nay",
+              reportCategory: validReasonKey,
+              slaLeftHours: typeof r.slaLeftHours === "number" ? r.slaLeftHours : 36,
+              partnerReply: r.partnerReply || null
+            };
+          });
+
+          // Gộp bản ghi seeded để bảo đảm giao diện kiểm thử trọn vẹn
           const combined = [...mapped];
           SEEDED_REVIEWS.forEach((seeded) => {
             if (!combined.some((c) => c.id === seeded.id)) {
@@ -318,7 +394,7 @@ export const AdminReviewsPage: React.FC = () => {
         }
       })
       .catch((err) => {
-        console.warn("Backend flagged reviews empty or fallback:", err);
+        console.warn("Backend flagged reviews fallback to seeded data:", err);
         setReviews(SEEDED_REVIEWS);
       })
       .finally(() => setLoading(false));
@@ -337,7 +413,7 @@ export const AdminReviewsPage: React.FC = () => {
     return { total, pending, resolved, hidden, dismissed, partnerReports, aiFlagged };
   }, [reviews]);
 
-  // Lọc danh sách theo Tab, Search và Dropdowns
+  // Lọc danh sách theo Tab, Search, Priority, Star và Lý do Partner báo cáo
   const filteredReviews = useMemo(() => {
     return reviews.filter((r) => {
       // Tab filter
@@ -355,6 +431,9 @@ export const AdminReviewsPage: React.FC = () => {
       if (starFilter === "2" && Math.floor(r.rating) !== 2) return false;
       if (starFilter === "3+" && r.rating < 3) return false;
 
+      // Partner Report Reason filter
+      if (reasonFilter !== "all" && r.reportCategory !== reasonFilter) return false;
+
       // Search query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
@@ -370,7 +449,7 @@ export const AdminReviewsPage: React.FC = () => {
 
       return true;
     });
-  }, [reviews, activeTab, priorityFilter, starFilter, searchQuery]);
+  }, [reviews, activeTab, priorityFilter, starFilter, reasonFilter, searchQuery]);
 
   // Review đang được chọn
   const selectedReview = useMemo(() => {
@@ -387,7 +466,7 @@ export const AdminReviewsPage: React.FC = () => {
       } else if (selectedReview.status === "dismissed") {
         setAuditNote("Đã bác bỏ khiếu nại của đối tác, đánh giá phản ánh đúng trải nghiệm của khách hàng.");
       } else {
-        setAuditNote(`Hồ sơ đối soát ${selectedReview.code}: Đã tiếp nhận giải trình và bằng chứng hai bên.`);
+        setAuditNote(`Hồ sơ đối soát ${selectedReview.code}: Đã tiếp nhận báo cáo lý do '${PARTNER_REPORT_REASONS[selectedReview.reportCategory]?.label}' từ đối tác ${selectedReview.hotelName}.`);
       }
     }
   }, [selectedReview?.id]);
@@ -410,7 +489,14 @@ export const AdminReviewsPage: React.FC = () => {
           if (r.id === selectedReview.id) {
             return {
               ...r,
-              status: choice === "dismiss" ? "dismissed" : choice === "hide" ? "hidden" : choice === "warn_user" ? "user_warned" : "request_edit",
+              status:
+                choice === "dismiss"
+                  ? "dismissed"
+                  : choice === "hide"
+                  ? "hidden"
+                  : choice === "warn_user"
+                  ? "user_warned"
+                  : "request_edit",
               urgencyBadge: "Đã xử lý"
             };
           }
@@ -419,7 +505,7 @@ export const AdminReviewsPage: React.FC = () => {
       );
 
       if (choice === "hide") {
-        toast.success(`✓ Đã ẩn đánh giá ${selectedReview.code} khỏi trang khách sạn.`);
+        toast.success(`✓ Đã ẩn đánh giá ${selectedReview.code} khỏi trang khách sạn (Bảo lưu điểm sao đối tác).`);
       } else if (choice === "dismiss") {
         toast.info(`✓ Đã bác bỏ báo cáo, giữ nguyên đánh giá của khách hàng ${selectedReview.customerName}.`);
       } else if (choice === "warn_user") {
@@ -428,14 +514,20 @@ export const AdminReviewsPage: React.FC = () => {
         toast.info(`📨 Đã gửi thông báo yêu cầu người dùng ${selectedReview.customerName} chỉnh sửa nội dung trong 48h.`);
       }
     } catch (err) {
-      // Nếu API gặp lỗi mạng/auth, vẫn tối ưu trải nghiệm Admin tại giao diện
       console.warn("Backend error, updating state locally:", err);
       setReviews((prev) =>
         prev.map((r) => {
           if (r.id === selectedReview.id) {
             return {
               ...r,
-              status: choice === "dismiss" ? "dismissed" : choice === "hide" ? "hidden" : choice === "warn_user" ? "user_warned" : "request_edit",
+              status:
+                choice === "dismiss"
+                  ? "dismissed"
+                  : choice === "hide"
+                  ? "hidden"
+                  : choice === "warn_user"
+                  ? "user_warned"
+                  : "request_edit",
               urgencyBadge: "Đã xử lý"
             };
           }
@@ -459,6 +551,7 @@ export const AdminReviewsPage: React.FC = () => {
         "Khách Hàng",
         "Email",
         "Điểm Số",
+        "Lý Do Đối Tác Báo Cáo",
         "Ngày Lưu Trú",
         "Tổng Tiền",
         "Nội Dung Đánh Giá",
@@ -475,6 +568,7 @@ export const AdminReviewsPage: React.FC = () => {
         `"${r.customerName.replace(/"/g, '""')}"`,
         `"${r.customerEmail}"`,
         r.rating.toFixed(1),
+        `"${PARTNER_REPORT_REASONS[r.reportCategory]?.label || r.reportCategory}"`,
         `"${r.stayDates}"`,
         `"${r.stayPrice}"`,
         `"${r.comment.replace(/"/g, '""')}"`,
@@ -504,9 +598,9 @@ export const AdminReviewsPage: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-slate-200/60">
         <div>
           <div className="text-[11px] font-semibold text-slate-400 mb-1">
-            Quản trị Hệ thống &gt; Vận hành Nội dung &gt; Kiểm duyệt Đánh giá &amp; Xử lý Khiếu nại
+            Quản trị Hệ thống &gt; Vận hành Nội dung &gt; Kiểm duyệt Đánh giá &amp; Xử lý Khiếu nại Đối tác
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
               Kiểm duyệt Đánh giá &amp; Xử lý Khiếu nại Đối tác
             </h1>
@@ -515,11 +609,11 @@ export const AdminReviewsPage: React.FC = () => {
             </span>
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
               <span className={`w-1.5 h-1.5 rounded-full ${loading ? "bg-amber-500 animate-ping" : "bg-emerald-500 animate-pulse"}`}></span>
-              {loading ? "Đang đồng bộ..." : "Real-time Sync"}
+              {loading ? "Đang đồng bộ..." : "Đồng bộ Partner & MariaDB"}
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Thẩm định phản hồi của khách hàng, giải quyết khiếu nại tranh chấp từ khách sạn và bảo vệ tính khách quan minh bạch của MeGo.
+            Tiếp nhận báo cáo vi phạm từ Đối tác Khách sạn, thẩm định đối soát song phương và thực thi quyết định bảo vệ uy tín nền tảng MeGo.
           </p>
         </div>
 
@@ -545,12 +639,12 @@ export const AdminReviewsPage: React.FC = () => {
 
       {/* ── 4 KPI Metrics Card (Tính toán tự động theo dữ liệu thật) ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Chờ kiểm duyệt */}
+        {/* Card 1: Chờ thẩm định */}
         <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">CHỜ THẨM ĐỊNH</span>
             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-              Khẩn cấp
+              SLA &lt; 48h
             </span>
           </div>
           <div className="text-2xl font-black text-slate-900 mt-2">
@@ -590,7 +684,7 @@ export const AdminReviewsPage: React.FC = () => {
             {metrics.hidden} <span className="text-xs font-bold text-slate-400">đánh giá</span>
           </div>
           <div className="mt-2 text-[11px] text-slate-500 truncate">
-            Bảo vệ đối tác khỏi bôi nhọ &amp; spam
+            Bảo lưu điểm sao cho đối tác khách sạn
           </div>
         </div>
 
@@ -694,9 +788,22 @@ export const AdminReviewsPage: React.FC = () => {
               className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
             >
               <option value="all">Mức ưu tiên: Tất cả</option>
-              <option value="Khẩn cấp">Khẩn cấp</option>
+              <option value="Khẩn cấp">Khẩn cấp (SLA gấp)</option>
               <option value="Cần xử lý">Cần xử lý</option>
               <option value="Đã xử lý">Đã xử lý</option>
+            </select>
+
+            <select
+              value={reasonFilter}
+              onChange={(e) => setReasonFilter(e.target.value)}
+              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            >
+              <option value="all">Lý do đối tác báo cáo: Tất cả</option>
+              <option value="NOT_A_GUEST">Không phải khách lưu trú</option>
+              <option value="OFFENSIVE">Ngôn từ xúc phạm, thù ghét</option>
+              <option value="SPAM">Quảng cáo / spam</option>
+              <option value="WRONG_HOTEL">Đánh giá nhầm khách sạn</option>
+              <option value="OTHER">Thông tin sai sự thật / khác</option>
             </select>
 
             <select
@@ -710,12 +817,13 @@ export const AdminReviewsPage: React.FC = () => {
               <option value="3+">3 sao trở lên</option>
             </select>
 
-            {(priorityFilter !== "all" || starFilter !== "all" || searchQuery !== "" || activeTab !== "all") && (
+            {(priorityFilter !== "all" || starFilter !== "all" || reasonFilter !== "all" || searchQuery !== "" || activeTab !== "all") && (
               <button
                 type="button"
                 onClick={() => {
                   setPriorityFilter("all");
                   setStarFilter("all");
+                  setReasonFilter("all");
                   setSearchQuery("");
                   setActiveTab("all");
                 }}
@@ -758,6 +866,7 @@ export const AdminReviewsPage: React.FC = () => {
               setActiveTab("all");
               setPriorityFilter("all");
               setStarFilter("all");
+              setReasonFilter("all");
               setSearchQuery("");
             }}
             className="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold text-xs hover:bg-blue-700"
@@ -777,6 +886,8 @@ export const AdminReviewsPage: React.FC = () => {
             <div className="space-y-3 max-h-[820px] overflow-y-auto pr-1">
               {filteredReviews.map((r) => {
                 const isSelected = r.id === selectedReview.id;
+                const reasonMeta = PARTNER_REPORT_REASONS[r.reportCategory] || PARTNER_REPORT_REASONS.OTHER;
+
                 return (
                   <div
                     key={r.id}
@@ -817,15 +928,20 @@ export const AdminReviewsPage: React.FC = () => {
                       {r.hotelName}
                     </h3>
 
+                    {/* Badge lý do đối tác báo cáo (khớp 100% với Partner) */}
+                    <div className="mt-1 flex items-center gap-1">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${reasonMeta.badgeColor}`}>
+                        🚩 {reasonMeta.label}
+                      </span>
+                    </div>
+
                     {/* Thông tin phụ */}
-                    <div className="flex items-center gap-2 text-xs text-slate-500 mt-1 flex-wrap">
+                    <div className="flex items-center gap-2 text-xs text-slate-500 mt-1.5 flex-wrap">
                       <span className="font-semibold text-slate-700">{r.customerName}</span>
                       <span>•</span>
                       <span className="font-black text-amber-500">★ {r.rating.toFixed(1)}</span>
                       <span>•</span>
-                      <span className="text-rose-600 font-medium text-[11px]">
-                        {r.violationsDetected.length > 0 ? "Đối tác báo cáo" : "Khách phản ánh"}
-                      </span>
+                      <span className="text-slate-400 text-[11px]">{r.stayDates}</span>
                     </div>
 
                     {/* Trích đoạn bình luận */}
@@ -835,7 +951,14 @@ export const AdminReviewsPage: React.FC = () => {
 
                     {/* Footer thẻ */}
                     <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                      <span className="text-slate-400">{r.timeAgo}</span>
+                      <div className="flex items-center gap-1 text-slate-400">
+                        <span>🕒 {r.timeAgo}</span>
+                        {r.status === "pending" && (
+                          <span className="text-rose-600 font-bold ml-1">
+                            (Còn {r.slaLeftHours}h SLA)
+                          </span>
+                        )}
+                      </div>
                       <span className="text-blue-600 font-bold flex items-center gap-0.5">
                         {isSelected ? "Đang xem hồ sơ →" : "Xem chi tiết"}
                       </span>
@@ -870,12 +993,12 @@ export const AdminReviewsPage: React.FC = () => {
                     }`}
                   >
                     {selectedReview.status === "hidden"
-                      ? "Trạng thái: Đã ẩn vi phạm"
+                      ? "Trạng thái: Đã ẩn vi phạm (Bảo lưu sao đối tác)"
                       : selectedReview.status === "dismissed"
-                      ? "Trạng thái: Đã bác bỏ (Giữ review)"
+                      ? "Trạng thái: Đã bác bỏ (Hiển thị công khai)"
                       : selectedReview.status === "user_warned"
                       ? "Trạng thái: Đã cảnh cáo user"
-                      : "Trạng thái: Chờ Admin thẩm định"}
+                      : "Trạng thái: Đang chờ MeGo kiểm duyệt (SLA 48h)"}
                   </span>
                 </div>
               </div>
@@ -899,7 +1022,9 @@ export const AdminReviewsPage: React.FC = () => {
                 <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">ĐỐI TÁC KHÁCH SẠN</span>
-                    <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.2 rounded font-bold">Đối tác</span>
+                    <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.2 rounded font-bold">
+                      ID #{selectedReview.hotelId}
+                    </span>
                   </div>
                   <div className="font-extrabold text-slate-900 text-sm truncate">{selectedReview.hotelName}</div>
                   <div className="text-[11px] text-slate-500 truncate">{selectedReview.hotelAddress}</div>
@@ -995,22 +1120,61 @@ export const AdminReviewsPage: React.FC = () => {
               )}
             </div>
 
-            {/* ── 2. BÁO CÁO & BẰNG CHỨNG TỪ KHÁCH SẠN ── */}
+            {/* ── 2. BÁO CÁO & BẰNG CHỨNG TỪ KHÁCH SẠN (KHỚP HOÀN TOÀN VỚI PARTNER) ── */}
             <div className="space-y-3 pt-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
                   <span>2. Báo cáo &amp; Bằng chứng giải trình từ Đối tác</span>
                 </h3>
-                <span className="text-[11px] text-slate-500 font-medium">
-                  Đại diện: <strong>{selectedReview.hotelResponseManager}</strong>
-                </span>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-slate-500 font-medium">
+                    Đại diện: <strong>{selectedReview.hotelResponseManager}</strong>
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold border border-blue-200 text-[10px]">
+                    SLA đối soát: 48h
+                  </span>
+                </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-100 text-xs text-slate-700 leading-relaxed space-y-1.5">
-                <strong className="block text-slate-900 font-bold">Bản tường trình sự việc của cơ sở:</strong>
-                <p className="text-[12px] text-slate-800 leading-normal">{selectedReview.hotelExplanation}</p>
+              {/* Hộp Báo cáo Vi phạm Đối tác đã gửi */}
+              <div className="p-4 rounded-xl bg-amber-50/60 border border-amber-200/80 text-xs space-y-2">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm">🚩</span>
+                    <span className="font-bold text-slate-800">Lý do đối tác chọn báo cáo:</span>
+                    <span className={`px-2 py-0.5 rounded font-black border text-[11px] ${PARTNER_REPORT_REASONS[selectedReview.reportCategory]?.badgeColor}`}>
+                      {PARTNER_REPORT_REASONS[selectedReview.reportCategory]?.label}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-amber-800 font-semibold">
+                    {selectedReview.status === "pending"
+                      ? `Hạn giải quyết còn: ${selectedReview.slaLeftHours} giờ`
+                      : "Đã hoàn tất đối soát"}
+                  </span>
+                </div>
+                <div className="pt-1 text-slate-800 leading-relaxed bg-white/70 p-3 rounded-lg border border-amber-100">
+                  <strong className="block text-slate-900 font-bold mb-1">Mô tả chi tiết từ đối tác (Gửi qua nút Báo cáo vi phạm):</strong>
+                  <p className="text-[12px] text-slate-700">{selectedReview.hotelExplanation}</p>
+                </div>
               </div>
+
+              {/* Phản hồi công khai của Khách sạn (nếu có bên Partner) */}
+              {selectedReview.partnerReply && (
+                <div className="p-4 rounded-xl bg-blue-50/50 border border-blue-200 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-blue-900 flex items-center gap-1.5">
+                      <span>💬</span> Phản hồi công khai của Khách sạn trên trang đặt phòng:
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-medium">
+                      {selectedReview.partnerReply.repliedAt} • {selectedReview.partnerReply.repliedBy}
+                    </span>
+                  </div>
+                  <p className="text-[12px] text-slate-800 italic bg-white/80 p-2.5 rounded-lg border border-blue-100">
+                    "{selectedReview.partnerReply.content}"
+                  </p>
+                </div>
+              )}
 
               {/* Tệp bằng chứng đối soát */}
               {selectedReview.hotelEvidence.length > 0 && (
