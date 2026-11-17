@@ -50,6 +50,11 @@ public class CustomerController {
         return ResponseEntity.ok(customerService.getBooking(idOrCode));
     }
 
+    @PostMapping("/bookings/hold")
+    public ResponseEntity<Map<String, Object>> holdRoomTemporarily(@RequestBody CheckoutInputDto input) {
+        return ResponseEntity.ok(customerService.acquireTemporaryHold(input));
+    }
+
     @PostMapping("/bookings")
     public ResponseEntity<CustomerBookingDto> createBooking(@RequestBody CheckoutInputDto input) {
         return ResponseEntity.ok(customerService.createBooking(input));

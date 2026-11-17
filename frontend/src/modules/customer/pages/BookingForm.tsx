@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {  Link, useLocation, useNavigate, useSearchParams,} from "react-router-dom";
 import { CircularProgress, TextField } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
@@ -335,6 +335,29 @@ export default function BookingForm() {
           <span>3. Kết quả và vé điện tử</span>
         </div>
         <BookingHoldTimer holdUntil={holdUntil} variant="booking-form" />
+        {(remainingSeconds === 0 ||
+          formError.toLowerCase().includes("phòng") ||
+          formError.toLowerCase().includes("giữ chỗ")) && (
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 shadow-xs">
+            <span>
+              {remainingSeconds === 0 ? (
+                <>
+                  ⏰ <strong>Thời gian giữ phòng (10 phút) đã hết!</strong> Phiên giữ chỗ của bạn đã được giải phóng để nhường cho khách hàng khác.
+                </>
+              ) : (
+                <>
+                  ⚠️ <strong>{formError}</strong> Vui lòng quay lại trang khách sạn để chọn hạng phòng hoặc ngày lưu trú khác.
+                </>
+              )}
+            </span>
+            <Link
+              to={selection.hotelId ? `/hotels/${selection.hotelId}` : "/hotels"}
+              className="shrink-0 rounded-lg bg-[#1677ff] px-3.5 py-2 text-center font-bold text-white hover:bg-blue-600 transition-colors"
+            >
+              Quay lại chọn phòng khác
+            </Link>
+          </div>
+        )}
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_365px]">
           <div className="space-y-5">
             <BookingSection

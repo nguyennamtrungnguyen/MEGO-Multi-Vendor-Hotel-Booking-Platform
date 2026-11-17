@@ -14,6 +14,7 @@ import {
 import { HotelsService } from "../../../services/hotels.service";
 import { trackViewRoom } from "../../../services/trackingService";
 import { ShieldAlert, ArrowLeft } from "../../../components/common/Icons";
+import { customerApiMethods } from "../../customer/services/customerApi";
 
 export const RoomDetailPage: React.FC = () => {
   const { hotelId, roomId } = useParams<{ hotelId: string; roomId: string }>();
@@ -74,7 +75,7 @@ export const RoomDetailPage: React.FC = () => {
   const [quantity, setQuantity] = useState<number>(1);
 
   // Mandatory Authentication check before booking
-  const handleBookingClick = () => {
+  const handleBookingClick = async () => {
     if (!isAuthenticated) {
       toast.info("Vui lòng đăng nhập để tiếp tục đặt phòng.", {
         position: "top-right",
@@ -96,29 +97,48 @@ export const RoomDetailPage: React.FC = () => {
       return;
     }
 
-    const params = new URLSearchParams({
-      hotelId: data.hotel.id,
-      roomTypeId: data.room.id,
-      checkIn,
-      checkOut,
-      rooms: String(quantity),
-      guests: String(guests),
-    });
-
-    navigate(`/customer/bookingform?${params.toString()}`, {
-      state: {
+    try {
+      await customerApiMethods.holdRoomTemporarily({
         hotelId: data.hotel.id,
-        hotelName: data.hotel.name,
-        hotelImageUrl: data.hotel.coverImage,
         roomTypeId: data.room.id,
-        roomName: data.room.name,
-        roomPricePerNight: data.room.pricePerNight,
         checkIn,
         checkOut,
         rooms: quantity,
-        guests,
-      },
-    });
+        adults: guests,
+      });
+
+      const holdUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      const params = new URLSearchParams({
+        hotelId: data.hotel.id,
+        roomTypeId: data.room.id,
+        checkIn,
+        checkOut,
+        rooms: String(quantity),
+        guests: String(guests),
+      });
+
+      navigate(`/customer/bookingform?${params.toString()}`, {
+        state: {
+          hotelId: data.hotel.id,
+          hotelName: data.hotel.name,
+          hotelImageUrl: data.hotel.coverImage,
+          roomTypeId: data.room.id,
+          roomName: data.room.name,
+          roomPricePerNight: data.room.pricePerNight,
+          checkIn,
+          checkOut,
+          rooms: quantity,
+          guests,
+          holdUntil,
+        },
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Phòng này vừa được khách hàng khác giữ chỗ. Vui lòng chọn phòng hoặc ngày khác!";
+      toast.error(message, { position: "top-right", autoClose: 4500 });
+    }
   };
 
   // Set page document title
