@@ -1,6 +1,8 @@
 import React from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import { useAppDispatch } from "../../../../stores/store";
+import { logout } from "../../../../stores/authSlice";
 
 interface AdminSidebarProps {
   isOpen: boolean;
@@ -17,9 +19,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
 
   const handleLogout = () => {
     onCloseMobile();
+    dispatch(logout());
     try {
       localStorage.removeItem("mego_auth_user");
       localStorage.removeItem("mego_auth_token");
