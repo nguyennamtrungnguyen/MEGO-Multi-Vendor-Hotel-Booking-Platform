@@ -989,7 +989,7 @@ public class CustomerService {
         String ratingText = r.getRating() >= 9 ? "Tuyệt vời" : (r.getRating() >= 8 ? "Rất tốt" : "Hài lòng");
 
         return PublicReviewDto.builder()
-                .id(r.getId() != null ? String.valueOf(r.getId()) : "rev-1")
+                .id(r.getId() != null ? String.valueOf(r.getId()) : "")
                 .authorName(r.getGuestName() != null ? r.getGuestName() : "Khách hàng MeGo")
                 .authorAvatar("https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=120&q=80")
                 .rating(r.getRating())

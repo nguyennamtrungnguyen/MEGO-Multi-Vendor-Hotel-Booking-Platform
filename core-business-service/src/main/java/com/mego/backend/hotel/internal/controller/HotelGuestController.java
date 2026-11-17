@@ -1,6 +1,7 @@
 package com.mego.backend.hotel.internal.controller;
 
 import com.mego.backend.hotel.internal.dto.HotelSummaryDto;
+import com.mego.backend.hotel.internal.dto.HotelReviewDto;
 import com.mego.backend.hotel.internal.entity.Hotel;
 import com.mego.backend.hotel.internal.repository.HotelRepository;
 import com.mego.backend.hotel.internal.service.HotelGuestService;
@@ -133,37 +134,40 @@ public class HotelGuestController {
     }
 
     @GetMapping("/{hotelId}/reviews")
-    public ResponseEntity<List<Map<String, Object>>> getHotelReviews(@PathVariable String hotelId) {
-        // Trang khách gọi theo slug: tra slug trước (trước đây lấy chữ số trong slug làm id → slug không có số luôn rỗng,
-        // "hotel-5-sao" ra nhầm khách sạn 5); id số thì dùng trực tiếp
+    public ResponseEntity<List<HotelReviewDto>> getHotelReviews(@PathVariable String hotelId) {
         String key = hotelId == null ? "" : hotelId.trim();
-        Long numericId = hotelRepository.findBySlug(key).map(Hotel::getId)
-                .orElseGet(() -> key.matches("\\d{1,18}") ? Long.parseLong(key) : null);
+        Long numericId = key.matches("\\d{1,18}")
+                ? hotelRepository.findById(Long.parseLong(key)).map(Hotel::getId).orElse(null)
+                : hotelRepository.findBySlug(key).map(Hotel::getId).orElse(null);
+
         if (numericId == null) {
             return ResponseEntity.ok(List.of());
         }
 
-        // Chỉ đánh giá đang hiển thị. Trước đây khách sạn chưa có đánh giá VISIBLE thì trả về TẤT CẢ (kể cả đã bị admin ẩn).
+        // Lấy dữ liệu đánh giá từ bảng review_reviews (chỉ đánh giá VISIBLE)
         List<Review> list = reviewRepository.findByHotelIdAndStatusOrderByCreatedAtDesc(numericId, ReviewStatus.VISIBLE);
 
-        List<Map<String, Object>> dtos = list.stream().map(r -> {
+        List<HotelReviewDto> dtos = list.stream().map(r -> {
             String stayDate = r.getStayFrom() != null
                     ? "Tháng " + r.getStayFrom().format(DateTimeFormatter.ofPattern("MM/yyyy"))
                     : (r.getCreatedAt() != null ? "Tháng " + r.getCreatedAt().format(DateTimeFormatter.ofPattern("MM/yyyy")) : "Gần đây");
             String ratingText = r.getRating() >= 9 ? "Tuyệt vời" : (r.getRating() >= 8 ? "Rất tốt" : "Hài lòng");
 
-            return Map.<String, Object>of(
-                    "id", String.valueOf(r.getId()),
-                    "authorName", r.getGuestName() != null ? r.getGuestName() : "Khách hàng MeGo",
-                    "authorAvatar", "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=120&q=80",
-                    "rating", r.getRating(),
-                    "ratingText", ratingText,
-                    "stayDate", stayDate,
-                    "roomType", r.getRoomTypeName() != null ? r.getRoomTypeName() : "Phòng tiêu chuẩn",
-                    "travelerType", r.getTravelType() != null ? r.getTravelType() : "Gia đình",
-                    "comment", r.getContent() != null ? r.getContent() : "",
-                    "likes", 12
-            );
+            return HotelReviewDto.builder()
+                    .id(String.valueOf(r.getId()))
+                    .authorName(r.getGuestName() != null ? r.getGuestName() : "Khách hàng MeGo")
+                    .rating(r.getRating())
+                    .ratingText(ratingText)
+                    .stayDate(stayDate)
+                    .roomType(r.getRoomTypeName() != null ? r.getRoomTypeName() : "Phòng tiêu chuẩn")
+                    .travelerType(r.getTravelType() != null ? r.getTravelType() : "Gia đình")
+                    .comment(r.getContent() != null ? r.getContent() : "")
+                    .cleanliness(r.getCleanliness())
+                    .service(r.getService())
+                    .amenities(r.getAmenities())
+                    .location(r.getLocation())
+                    .value(r.getValue())
+                    .build();
         }).collect(Collectors.toList());
 
         return ResponseEntity.ok(dtos);

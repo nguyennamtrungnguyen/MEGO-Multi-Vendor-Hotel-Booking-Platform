@@ -779,42 +779,7 @@ export const MOCK_PROMOTIONS: PromotionCampaign[] = [
   },
 ];
 
-export const MOCK_REVIEWS: ReviewModerationItem[] = [
-  {
-    id: "rev-01",
-    reviewCode: "REV-9012",
-    hotelName: "Grand Sunrise Boutique Hotel",
-    customerName: "pham.t.hoang.nguyen***",
-    rating: 1,
-    comment: "Nhân viên thái độ tệ, phòng không như ảnh, yêu cầu trả lại tiền ngay không tôi report lên hội bảo vệ người tiêu dùng!",
-    reportReason: "Đối tác khiếu nại: Khách hàng yêu cầu hủy phòng phút chót không hoàn tiền theo chính sách nên cố tình đánh giá 1 sao bôi nhọ.",
-    reportedBy: "Trần Đình Trọng (GM)",
-    status: "pending_review",
-    createdAt: "25/10/2026 10:15",
-  },
-  {
-    id: "rev-02",
-    reviewCode: "REV-9011",
-    hotelName: "Dalat Edensee Lake Resort",
-    customerName: "Minh Trang Hoàng",
-    rating: 5,
-    comment: "Cảnh hồ Tuyền Lâm tuyệt đẹp vào sáng sớm, dịch vụ rất chu đáo. Sẽ quay lại cùng gia đình!",
-    status: "approved",
-    createdAt: "24/10/2026 18:30",
-  },
-  {
-    id: "rev-03",
-    reviewCode: "REV-9010",
-    hotelName: "Danang Golden Bay Luxury Hotel",
-    customerName: "BotAccount_9981",
-    rating: 1,
-    comment: "Dịch vụ cờ bạc lừa đảo, bấm vào link http://scam-link.xyz để nhận quà...",
-    reportReason: "Hệ thống tự động phát hiện spam liên kết lừa đảo.",
-    reportedBy: "Security AI Bot",
-    status: "hidden",
-    createdAt: "24/10/2026 12:04",
-  },
-];
+export const MOCK_REVIEWS: ReviewModerationItem[] = [];
 
 export const MOCK_AUDIT_LOGS: AuditLogEntry[] = [
   {

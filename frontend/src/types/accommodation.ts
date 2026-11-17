@@ -129,14 +129,17 @@ export interface PaginatedResult<T> {
 export interface HotelReview {
   id: string;
   authorName: string;
-  authorAvatar?: string;
   rating: number;
   ratingText: string;
   stayDate: string;
   roomType: string;
   travelerType: string;
   comment: string;
-  likes: number;
+  cleanliness: number;
+  service: number;
+  amenities: number;
+  location: number;
+  value: number;
 }
 
 export interface BookingGuestInfo {

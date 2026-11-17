@@ -491,12 +491,7 @@ export const HotelDetailPage = () => {
             </div>
 
             {/* Customer Reviews Section */}
-            <HotelReviews
-              hotelId={hotel.id}
-              rating={hotel.rating}
-              ratingText={hotel.ratingText}
-              reviewCount={hotel.reviewCount}
-            />
+            <HotelReviews hotelId={hotel.id} />
 
             {/* Location & Map Section */}
             <HotelLocation

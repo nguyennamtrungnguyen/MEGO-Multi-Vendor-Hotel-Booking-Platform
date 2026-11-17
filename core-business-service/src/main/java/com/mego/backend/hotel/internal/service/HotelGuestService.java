@@ -12,6 +12,8 @@ import com.mego.backend.inventory.internal.repository.RoomTypeImageRepository;
 import com.mego.backend.promotion.internal.domain.VoucherType;
 import com.mego.backend.promotion.internal.entity.PromotionVoucher;
 import com.mego.backend.promotion.internal.repository.PromotionVoucherRepository;
+import com.mego.backend.review.ReviewRepository;
+import com.mego.backend.review.internal.domain.ReviewStatus;
 import com.mego.backend.shared.dto.PageResultDto;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -40,6 +43,7 @@ public class HotelGuestService {
     private final RoomTypeRepository roomTypeRepository;
     private final RoomTypeImageRepository roomTypeImageRepository;
     private final PromotionVoucherRepository promotionVoucherRepository;
+    private final ReviewRepository reviewRepository;
 
     @Transactional(readOnly = true)
     public PageResultDto<HotelSummaryDto> searchHotels(
@@ -378,15 +382,29 @@ public class HotelGuestService {
             amenities = List.of("Hồ bơi chân mây", "Ăn sáng buffet", "Đưa đón sân bay", "Wi-Fi miễn phí", "Bãi đỗ xe", "Phòng gym", "Gần biển");
         }
 
-        BigDecimal rating = (h.getAvgRating() != null && h.getAvgRating().compareTo(BigDecimal.ZERO) > 0)
-                ? h.getAvgRating()
-                : BigDecimal.valueOf(9.2);
+        ReviewRepository.HotelReviewSummary reviewSummary =
+                reviewRepository.summarizeByHotelIdAndStatus(h.getId(), ReviewStatus.VISIBLE);
+        long visibleReviewCount = reviewSummary.getReviewCount();
+        int actualReviewCount = Math.toIntExact(visibleReviewCount);
+        BigDecimal rating;
+        if (visibleReviewCount > 0 && reviewSummary.getAverageRating() != null) {
+            rating = BigDecimal.valueOf(reviewSummary.getAverageRating()).setScale(1, RoundingMode.HALF_UP);
+        } else if (h.getAvgRating() != null && h.getAvgRating().compareTo(BigDecimal.ZERO) > 0) {
+            rating = h.getAvgRating();
+            actualReviewCount = h.getReviewCount();
+        } else {
+            rating = BigDecimal.ZERO;
+            actualReviewCount = 0;
+        }
 
-        String ratingText = "Xuất sắc";
+        String ratingText = "Chưa có đánh giá";
         if (rating.compareTo(BigDecimal.valueOf(9.5)) >= 0) ratingText = "Tuyệt hảo";
         else if (rating.compareTo(BigDecimal.valueOf(9.0)) >= 0) ratingText = "Xuất sắc";
         else if (rating.compareTo(BigDecimal.valueOf(8.5)) >= 0) ratingText = "Tuyệt vời";
         else if (rating.compareTo(BigDecimal.valueOf(8.0)) >= 0) ratingText = "Rất tốt";
+        else if (rating.compareTo(BigDecimal.valueOf(7.0)) >= 0) ratingText = "Tốt";
+        else if (rating.compareTo(BigDecimal.valueOf(6.0)) >= 0) ratingText = "Hài lòng";
+        else if (rating.compareTo(BigDecimal.ZERO) > 0) ratingText = "Trung bình";
 
         String distCenter = (h.getDistanceToCenterKm() != null)
                 ? "Cách trung tâm " + h.getDistanceToCenterKm() + "km"
@@ -402,7 +420,7 @@ public class HotelGuestService {
                 .propertyType(h.getPropertyType() != null ? h.getPropertyType() : "hotel")
                 .stars(h.getStarRating())
                 .rating(rating)
-                .reviewCount(h.getReviewCount() > 0 ? h.getReviewCount() : 650)
+                .reviewCount(actualReviewCount)
                 .ratingText(ratingText)
                 .images(imageUrls)
                 .coverImage(coverImage)
