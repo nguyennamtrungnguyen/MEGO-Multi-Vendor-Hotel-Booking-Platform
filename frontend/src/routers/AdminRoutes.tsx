@@ -7,7 +7,6 @@ import ProtectedRoute from "./ProtectedRoute";
 
 const AdminHome = lazy(() => import("../modules/admin/pages/AdminHome"));
 const AdminUsersPage = lazy(() => import("../modules/admin/pages/AdminUsersPage"));
-const AdminRolesPage = lazy(() => import("../modules/admin/pages/AdminRolesPage"));
 const AdminFinancePage = lazy(() => import("../modules/admin/pages/AdminFinancePage"));
 const AdminPartnersPage = lazy(() => import("../modules/admin/pages/AdminPartnersPage"));
 const AdminHotelsPage = lazy(() => import("../modules/admin/pages/AdminHotelsPage"));
@@ -48,7 +47,6 @@ export const adminRoutes: RouteObject[] = [
       { path: "partners", element: page(<AdminPartnersPage />) },
       { path: "hotels", element: page(<AdminHotelsPage />) },
       { path: "users", element: page(<AdminUsersPage />) },
-      { path: "roles", element: page(<AdminRolesPage />) },
       { path: "bookings", element: page(<AdminBookingsPage />) },
       { path: "promotions", element: page(<AdminPromotionsPage />) },
       { path: "finance", element: page(<AdminFinancePage />) },
