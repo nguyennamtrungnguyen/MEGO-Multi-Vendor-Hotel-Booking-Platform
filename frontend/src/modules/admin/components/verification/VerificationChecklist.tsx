@@ -18,6 +18,7 @@ interface VerificationChecklistProps {
   onUpdateCriterion: (key: string, status: ChecklistStatus) => void;
   onMarkAllValid: () => void;
   onNavigateTab?: (tabKey: string) => void;
+  activeTabKey?: string;
   adminNote?: string;
   onAdminNoteChange?: (note: string) => void;
   compact?: boolean;
@@ -31,6 +32,7 @@ export const VerificationChecklist: React.FC<VerificationChecklistProps> = ({
   onUpdateCriterion,
   onMarkAllValid,
   onNavigateTab,
+  activeTabKey,
   adminNote = "",
   onAdminNoteChange,
 }) => {
@@ -114,21 +116,31 @@ export const VerificationChecklist: React.FC<VerificationChecklistProps> = ({
       <div className="space-y-2.5">
         {criteria.map((criterion) => {
           const st = checklistState[criterion.key] || "UNCHECKED";
+          const isCurrentTab = Boolean(activeTabKey && criterion.tabTarget === activeTabKey);
+
+          const cardStyle = isCurrentTab
+            ? st === "VALID"
+              ? "bg-emerald-50/90 border-emerald-400 border-l-[5px] border-l-blue-600 ring-2 ring-blue-500/30 shadow-md shadow-blue-500/10 scale-[1.01]"
+              : st === "INVALID"
+              ? "bg-rose-50/90 border-rose-400 border-l-[5px] border-l-blue-600 ring-2 ring-blue-500/30 shadow-md shadow-blue-500/10 scale-[1.01]"
+              : "bg-blue-50/90 border-blue-400 border-l-[5px] border-l-blue-600 ring-2 ring-blue-500/30 shadow-md shadow-blue-500/10 scale-[1.01]"
+            : st === "VALID"
+            ? "bg-emerald-50/30 border-emerald-200/80 opacity-90 hover:opacity-100"
+            : st === "INVALID"
+            ? "bg-rose-50/30 border-rose-200/80 opacity-90 hover:opacity-100"
+            : "bg-slate-50/60 border-slate-200/80 opacity-90 hover:opacity-100";
+
           return (
             <div
               key={criterion.key}
-              className={`p-3 rounded-xl border transition-colors ${
-                st === "VALID"
-                  ? "bg-emerald-50/40 border-emerald-200"
-                  : st === "INVALID"
-                  ? "bg-rose-50/40 border-rose-200"
-                  : "bg-slate-50/70 border-slate-200/80"
-              }`}
+              className={`p-3 rounded-xl border transition-all duration-200 ${cardStyle}`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <span>{criterion.label}</span>
+                  <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                    <span className={isCurrentTab ? "text-blue-950 font-black" : ""}>
+                      {criterion.label}
+                    </span>
                     {criterion.required && (
                       <span className="text-rose-500 text-[10px]" title="Tiêu chí bắt buộc">
                         *
@@ -136,19 +148,30 @@ export const VerificationChecklist: React.FC<VerificationChecklistProps> = ({
                     )}
                   </div>
                   {criterion.description && (
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p
+                      className={`text-[11px] mt-0.5 ${
+                        isCurrentTab ? "text-slate-600 font-medium" : "text-slate-500"
+                      }`}
+                    >
                       {criterion.description}
                     </p>
                   )}
                 </div>
-                {criterion.tabTarget && onNavigateTab && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab(criterion.tabTarget!)}
-                    className="text-[10px] font-bold text-blue-600 hover:underline shrink-0 cursor-pointer"
-                  >
-                    Xem tab →
-                  </button>
+                {isCurrentTab ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-600 text-white shadow-xs shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                    Đang xem tab
+                  </span>
+                ) : (
+                  criterion.tabTarget && onNavigateTab && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab(criterion.tabTarget!)}
+                      className="text-[10px] font-bold text-slate-500 hover:text-blue-600 hover:underline shrink-0 cursor-pointer"
+                    >
+                      Xem tab →
+                    </button>
+                  )
                 )}
               </div>
 
