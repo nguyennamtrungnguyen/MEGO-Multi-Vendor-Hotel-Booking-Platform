@@ -2022,6 +2022,7 @@ export const AdminHotelsPage: React.FC = () => {
               onUpdateCriterion={updateChecklistCriterion}
               onMarkAllValid={markAllChecklistValid}
               onNavigateTab={(tabKey) => setActiveTab(tabKey as DetailTabKey)}
+              activeTabKey={activeTab}
             />
           </div>
         </div>

@@ -2051,6 +2051,7 @@ export const AdminPartnersPage: React.FC = () => {
               onUpdateCriterion={updateChecklistCriterion}
               onMarkAllValid={markAllChecklistValid}
               onNavigateTab={(tabKey) => setActiveSection(tabKey as DetailSectionKey)}
+              activeTabKey={activeSection}
               adminNote={adminNotesByPartner[selectedPartner.id] || ""}
               onAdminNoteChange={(note) =>
                 setAdminNotesByPartner((prev) => ({
