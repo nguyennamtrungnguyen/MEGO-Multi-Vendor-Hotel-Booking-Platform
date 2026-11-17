@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
-import { DEMO_NOTIFICATIONS } from "./headerData";
+import { Link, useLocation } from "react-router-dom";
 import type { NotificationItem } from "./types";
 import { customerApiMethods } from "../../modules/customer/services/customerApi";
+import { useAppSelector } from "../../stores/store";
 
 interface NotificationPopoverProps {
   className?: string;
@@ -10,27 +11,39 @@ interface NotificationPopoverProps {
 export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
   className = "",
 }) => {
-  const [notifications, setNotifications] = useState<NotificationItem[]>(
-    DEMO_NOTIFICATIONS
-  );
+  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const location = useLocation();
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const unreadCount = isAuthenticated
+    ? notifications.filter((n) => !n.isRead).length
+    : 0;
 
   useEffect(() => {
+    if (!isAuthenticated || !user) {
+      setNotifications([]);
+      return;
+    }
+
     let active = true;
-    customerApiMethods.getNotifications()
+    customerApiMethods
+      .getNotifications()
       .then((items) => {
-        if (active && items && items.length > 0) {
+        if (active && Array.isArray(items)) {
           setNotifications(items as NotificationItem[]);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) {
+          setNotifications([]);
+        }
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAuthenticated, user?.id, user?.email, location.pathname, isOpen]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -54,6 +67,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
     );
+    void customerApiMethods.markNotificationRead(id);
   };
 
   return (
@@ -103,11 +117,13 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
               <h4 className="text-sm font-bold" style={{ color: "var(--text-primary)" }}>
                 Thông báo
               </h4>
-              <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-medium dark:bg-amber-900/30 dark:text-amber-400">
-                Dữ liệu demo
-              </span>
+              {isAuthenticated && unreadCount > 0 && (
+                <span className="text-[10px] bg-blue-100 text-[#1677FF] px-2 py-0.5 rounded-full font-semibold dark:bg-blue-900/30 dark:text-blue-400">
+                  {unreadCount} mới
+                </span>
+              )}
             </div>
-            {unreadCount > 0 && (
+            {isAuthenticated && unreadCount > 0 && (
               <button
                 type="button"
                 onClick={markAllAsRead}
@@ -122,12 +138,28 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
             className="max-h-80 overflow-y-auto"
             style={{ borderColor: "var(--border-light)" }}
           >
-            {notifications.length === 0 ? (
+            {!isAuthenticated || !user ? (
+              <div className="p-6 text-center space-y-3">
+                <p
+                  className="text-xs leading-relaxed"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Vui lòng đăng nhập để xem thông báo đặt phòng và ưu đãi của riêng bạn.
+                </p>
+                <Link
+                  to={`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`}
+                  onClick={() => setIsOpen(false)}
+                  className="inline-block px-4 py-1.5 rounded-lg bg-[#1677FF] hover:bg-blue-600 text-white text-xs font-semibold transition-colors"
+                >
+                  Đăng nhập ngay
+                </Link>
+              </div>
+            ) : notifications.length === 0 ? (
               <div
                 className="p-6 text-center text-sm"
                 style={{ color: "var(--text-muted)" }}
               >
-                Không có thông báo nào.
+                Bạn chưa có thông báo nào.
               </div>
             ) : (
               notifications.map((item) => (

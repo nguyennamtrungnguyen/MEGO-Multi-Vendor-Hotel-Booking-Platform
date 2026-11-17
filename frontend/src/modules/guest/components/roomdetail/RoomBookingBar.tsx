@@ -5,6 +5,8 @@ interface RoomBookingBarProps {
   originalPrice?: number | null;
   pricePerNight: number;
   availableRooms: number;
+  maxGuests?: number;
+  guests?: number;
   quantity: number;
   onQuantityChange: (qty: number) => void;
   onBookNow: () => void;
@@ -14,6 +16,8 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
   originalPrice,
   pricePerNight,
   availableRooms,
+  maxGuests = 2,
+  guests = 2,
   quantity,
   onQuantityChange,
   onBookNow,
@@ -24,6 +28,9 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
       : 0;
 
   const totalPrice = pricePerNight * quantity;
+  const maxPerRoom = Math.max(1, maxGuests || 2);
+  const minRoomsNeeded = Math.ceil(guests / maxPerRoom);
+  const isOverCapacity = guests > maxPerRoom * quantity;
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] py-3 px-4 sm:px-6 lg:px-8">
@@ -83,8 +90,13 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
               </button>
             </div>
             <span className="text-[10px] text-slate-400">
-              (Còn {availableRooms} phòng)
+              (Còn {availableRooms} phòng · Tối đa {maxPerRoom * quantity} khách)
             </span>
+            {isOverCapacity && (
+              <span className="text-[11px] font-semibold text-red-600">
+                Cần tối thiểu {minRoomsNeeded} phòng cho {guests} khách
+              </span>
+            )}
           </div>
         </div>
 
@@ -104,8 +116,9 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
 
           <button
             type="button"
+            disabled={isOverCapacity}
             onClick={onBookNow}
-            className="w-full sm:w-auto h-11 sm:h-12 px-6 sm:px-8 rounded-xl bg-[#1677FF] hover:bg-blue-600 active:scale-95 text-white font-bold text-sm shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 group"
+            className="w-full sm:w-auto h-11 sm:h-12 px-6 sm:px-8 rounded-xl bg-[#1677FF] hover:bg-blue-600 active:scale-95 disabled:bg-slate-300 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold text-sm shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 group"
           >
             <span>Đặt phòng ngay</span>
             <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />

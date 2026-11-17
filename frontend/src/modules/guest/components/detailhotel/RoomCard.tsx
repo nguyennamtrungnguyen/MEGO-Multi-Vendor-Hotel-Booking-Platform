@@ -13,6 +13,7 @@ interface RoomCardProps {
   hotelId?: string;
   room: HotelRoom;
   nightsCount: number;
+  guests?: number;
   selectedRoomId?: string;
   selectedQuantities: Record<string, number>;
   onSelectRoom: (room: HotelRoom, quantity: number) => void;
@@ -22,6 +23,7 @@ export const RoomCard = ({
   hotelId,
   room,
   nightsCount,
+  guests = 2,
   selectedRoomId,
   selectedQuantities,
   onSelectRoom,
@@ -32,6 +34,9 @@ export const RoomCard = ({
   const quantityLabel = isSelected ? String(quantity) : "—";
   const maxAvailable = Math.max(0, room.availableRooms);
   const isSoldOut = maxAvailable <= 0;
+  const maxPerRoom = Math.max(1, room.maxGuests || 2);
+  const minRoomsForGuests = Math.ceil(guests / maxPerRoom);
+  const isOverCapacity = quantity > 0 && guests > maxPerRoom * quantity;
 
   const roomDetailLink = hotelId
     ? `/hotels/${hotelId}/rooms/${room.id}${
@@ -119,9 +124,12 @@ export const RoomCard = ({
               <BedDouble className="w-4 h-4 text-slate-400" />
               {room.bedType || "Chưa cập nhật"}
             </span>
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+            <span className={`inline-flex items-center gap-1.5 font-medium ${
+              guests > maxPerRoom ? "text-amber-600 font-semibold" : "text-slate-700"
+            }`}>
               <Users className="w-4 h-4 text-slate-400" />
-              Tối đa {room.maxGuests} khách
+              Tối đa {room.maxGuests} khách/phòng
+              {guests > maxPerRoom && ` (cần ≥ ${minRoomsForGuests} phòng cho ${guests} khách)`}
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
               <Maximize2 className="w-4 h-4 text-slate-400" />
@@ -196,7 +204,7 @@ export const RoomCard = ({
           </div>
 
           {/* Quantity Selector */}
-          <div className="flex items-center w-full sm:w-auto justify-end">
+          <div className="flex flex-col items-end gap-1.5 w-full sm:w-auto">
             {!isSoldOut && (
               <div className="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
                 <button
@@ -219,6 +227,11 @@ export const RoomCard = ({
                   +
                 </button>
               </div>
+            )}
+            {isOverCapacity && (
+              <span className="text-[11px] font-semibold text-red-600 text-right">
+                Hạng phòng này tối đa {maxPerRoom} khách/phòng (cần ≥ {minRoomsForGuests} phòng cho {guests} khách)
+              </span>
             )}
           </div>
         </div>

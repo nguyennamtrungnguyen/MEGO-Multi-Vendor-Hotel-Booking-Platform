@@ -513,6 +513,15 @@ export const customerApiMethods = {
     return [];
   },
 
+  markNotificationRead: async (id: string): Promise<void> => {
+    try {
+      await apiClient.put(`/customer/notifications/${encodeURIComponent(id)}/read`);
+    } catch (e) {
+      rethrowClientError(e);
+      console.warn("[customerApi] markNotificationRead error:", e);
+    }
+  },
+
   markAllNotificationsRead: async (): Promise<void> => {
     try {
       await apiClient.put("/customer/notifications/read-all");

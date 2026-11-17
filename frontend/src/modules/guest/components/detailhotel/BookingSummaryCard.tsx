@@ -71,9 +71,9 @@ export const BookingSummaryCard = ({
       : 0;
   const hasValidPrice = primarySelectedRoom !== null && displayPrice > 0;
   return (
-    <aside className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-5">
+    <aside className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 space-y-3.5 max-h-[calc(100vh-148px)] overflow-y-auto">
       {/* ── 1. Top Price Block ── */}
-      <div className="pb-4 border-b border-slate-100">
+      <div className="pb-3 border-b border-slate-100">
         <div className="flex items-center justify-between mb-1">
           <span className="text-xs text-slate-400 font-medium">Giá mỗi đêm từ</span>
           {hasValidPrice && discountPercent && discountPercent > 0 && (
@@ -197,59 +197,64 @@ export const BookingSummaryCard = ({
       </div>
 
       {selectedRooms.length > 0 && (
-        <div className="space-y-2 border-t border-slate-100 pt-4">
+        <div className="space-y-2 border-t border-slate-100 pt-3">
           <p className="text-xs font-bold text-slate-700">Các phòng đã chọn</p>
-          {selectedRooms.map(({ room, quantity }) => (
-            <div
-              key={room.id}
-              className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-slate-800">
-                  {room.name} × {quantity}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  {(room.pricePerNight * nightsCount * quantity).toLocaleString("vi-VN")}₫
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onBookNow(room, quantity)}
-                className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#1677FF] ring-1 ring-slate-200 hover:bg-blue-50"
+          {selectedRooms.map(({ room, quantity }) => {
+            const maxPerRoom = Math.max(1, room.maxGuests || 2);
+            const overCap = guests > maxPerRoom * quantity;
+            const minNeeded = Math.ceil(guests / maxPerRoom);
+            return (
+              <div
+                key={room.id}
+                className={`rounded-xl p-2.5 space-y-1.5 ${
+                  overCap ? "bg-red-50 border border-red-200" : "bg-slate-50"
+                }`}
               >
-                Đặt loại này
-              </button>
-            </div>
-          ))}
-          <p className="text-[10px] leading-relaxed text-slate-500">
-            Mỗi loại phòng được đặt và thanh toán thành đơn riêng.
-          </p>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-slate-800">
+                    {room.name} × {quantity}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {(room.pricePerNight * nightsCount * quantity).toLocaleString("vi-VN")}₫ · Tối đa {maxPerRoom * quantity} khách
+                  </p>
+                </div>
+                {overCap && (
+                  <p className="text-[11px] font-semibold text-red-600 leading-snug">
+                    Hạng phòng {room.name} tối đa {maxPerRoom} người lớn/phòng. Với {guests} khách, vui lòng chọn tối thiểu {minNeeded} phòng hoặc giảm số khách.
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
       {/* ── 4. Primary CTA Button ── */}
       <button
         type="button"
+        disabled={Boolean(
+          selectedRoom &&
+            guests > Math.max(1, selectedRoom.maxGuests || 2) * selectedQuantity,
+        )}
         onClick={() =>
           selectedRoom
             ? onBookNow(selectedRoom, selectedQuantity)
             : onScrollToRooms()
         }
-        className="w-full py-3.5 px-4 rounded-xl bg-[#1677FF] hover:bg-blue-600 active:scale-95 text-white font-bold text-sm shadow-md shadow-blue-500/20 transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
+        className="w-full py-3 px-4 rounded-xl bg-[#1677FF] hover:bg-blue-600 active:scale-95 disabled:bg-slate-300 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold text-sm shadow-md shadow-blue-500/20 transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
       >
         <span>{selectedRoom ? "Đặt ngay loại đang chọn" : "Chọn phòng trống"}</span>
         <ChevronRight className="w-4 h-4" />
       </button>
 
       {/* ── 5. MeGo Price Guarantee & Trust ── */}
-      <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-100 text-xs text-blue-900 space-y-2">
+      <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-100 text-xs text-blue-900 space-y-1">
         <p className="font-bold flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4 text-[#1677FF]" />
+          <Sparkles className="w-3.5 h-3.5 text-[#1677FF]" />
           Cam kết đảm bảo giá MeGo
         </p>
         <p className="text-slate-600 leading-relaxed text-[11px]">
-          Giá minh bạch, không phí ẩn. Nếu bạn tìm thấy giá thấp hơn ở nơi khác,
-          MeGo sẽ hoàn trả phần chênh lệch.
+          Giá minh bạch, không phí ẩn. Hoàn trả chênh lệch nếu tìm thấy giá thấp hơn.
         </p>
       </div>
 

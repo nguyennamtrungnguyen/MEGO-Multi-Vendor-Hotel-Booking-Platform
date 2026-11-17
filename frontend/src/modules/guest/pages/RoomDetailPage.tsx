@@ -85,6 +85,17 @@ export const RoomDetailPage: React.FC = () => {
     }
     if (!data?.hotel || !data?.room) return;
 
+    const maxPerRoom = Math.max(1, data.room.maxGuests || 2);
+    const maxCapacity = maxPerRoom * quantity;
+    if (guests > maxCapacity) {
+      const minRoomsNeeded = Math.ceil(guests / maxPerRoom);
+      toast.error(
+        `Hạng phòng ${data.room.name} tối đa ${maxPerRoom} người lớn/phòng. Với ${guests} khách, vui lòng chọn tối thiểu ${minRoomsNeeded} phòng!`,
+        { position: "top-right", autoClose: 4500 },
+      );
+      return;
+    }
+
     const params = new URLSearchParams({
       hotelId: data.hotel.id,
       roomTypeId: data.room.id,
@@ -217,6 +228,8 @@ export const RoomDetailPage: React.FC = () => {
         originalPrice={room.originalPrice}
         pricePerNight={room.pricePerNight}
         availableRooms={room.availableRooms}
+        maxGuests={room.maxGuests}
+        guests={guests}
         quantity={quantity}
         onQuantityChange={setQuantity}
         onBookNow={handleBookingClick}

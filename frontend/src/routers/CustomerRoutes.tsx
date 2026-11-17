@@ -3,6 +3,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import type { RouteObject } from "react-router-dom";
 import CircularProgress from "@mui/material/CircularProgress";
 import MainLayout from "../components/layout/MainLayout";
+import ProtectedRoute from "./ProtectedRoute";
 
 const CustomerHome = lazy(() => import("../modules/customer/pages/CustomerHome"));
 const BookingForm = lazy(() => import("../modules/customer/pages/BookingForm"));
@@ -24,27 +25,32 @@ export const customerRoutes: RouteObject[] = [
     path: "/customer",
     element: <MainLayout />,
     children: [
-      {
-        index: true,
-        element: <CustomerHome />,
-      },
+      { index: true, element: page(<CustomerHome />) },
+      { path: "profile", element: page(<ProfilePage />) },
       {
         path: "bookingform",
-        element: <BookingForm />,
+        element: (
+          <ProtectedRoute loginPath="/login">
+            {page(<BookingForm />)}
+          </ProtectedRoute>
+        ),
       },
       {
         path: "payment",
-        element: <Payment />,
+        element: (
+          <ProtectedRoute loginPath="/login">
+            {page(<Payment />)}
+          </ProtectedRoute>
+        ),
       },
       {
-        path: "payment-result",
-        element: <PaymentResult />,
+        path: "payment/:bookingId",
+        element: (
+          <ProtectedRoute loginPath="/login">
+            {page(<Payment />)}
+          </ProtectedRoute>
+        ),
       },
-      { index: true, element: page(<CustomerHome />) },
-      { path: "profile", element: page(<ProfilePage />) },
-      { path: "bookingform", element: page(<BookingForm />) },
-      { path: "payment", element: page(<Payment />) },
-      { path: "payment/:bookingId", element: page(<Payment />) },
       { path: "payment-result", element: page(<PaymentResult />) },
       { path: "change-password", element: page(<PasswordPage />) },
       { path: "payment-methods", element: page(<PaymentMethodsPage />) },
