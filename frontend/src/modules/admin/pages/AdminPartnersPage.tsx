@@ -796,18 +796,18 @@ export const AdminPartnersPage: React.FC = () => {
           const badge = getPartnerStatusBadge(st);
           const rawDocs = Array.isArray(item.documents) && item.documents.length > 0
             ? item.documents.map((d: any, dIdx: number) => ({
-                id: d.id || `DOC-${item.id}-${dIdx + 1}`,
-                category: d.category || "BUSINESS_LICENSE",
-                title: d.title || d.filename || "Tài liệu đối tác",
-                filename: d.filename || "TaiLieu.pdf",
-                size: d.size || "1.5 MB",
-                fileFormat: d.fileFormat || (d.filename?.endsWith(".pdf") ? "PDF" : "JPG"),
-                uploadedAt: d.uploadedAt || item.submittedAt || "2026-11-16 09:30",
-                status: (d.status as DocVerifyStatus) || (st === "APPROVED" ? "VALID" : st === "REJECTED" ? "INVALID" : "UNCHECKED"),
-                required: Boolean(d.required ?? true),
-                adminNote: d.adminNote || "",
-                url: d.url || fallback.documents[0].url,
-              }))
+              id: d.id || `DOC-${item.id}-${dIdx + 1}`,
+              category: d.category || "BUSINESS_LICENSE",
+              title: d.title || d.filename || "Tài liệu đối tác",
+              filename: d.filename || "TaiLieu.pdf",
+              size: d.size || "1.5 MB",
+              fileFormat: d.fileFormat || (d.filename?.endsWith(".pdf") ? "PDF" : "JPG"),
+              uploadedAt: d.uploadedAt || item.submittedAt || "2026-11-16 09:30",
+              status: (d.status as DocVerifyStatus) || (st === "APPROVED" ? "VALID" : st === "REJECTED" ? "INVALID" : "UNCHECKED"),
+              required: Boolean(d.required ?? true),
+              adminNote: d.adminNote || "",
+              url: d.url || fallback.documents[0].url,
+            }))
             : fallback.documents;
 
           return {
@@ -885,8 +885,8 @@ export const AdminPartnersPage: React.FC = () => {
       selectedPartner.status === "APPROVED"
         ? "VALID"
         : selectedPartner.status === "REJECTED"
-        ? "INVALID"
-        : "UNCHECKED";
+          ? "INVALID"
+          : "UNCHECKED";
     const initial: Record<string, ChecklistStatus> = {};
     CHECKLIST_CRITERIA.forEach((c) => {
       initial[c.key] = defaultStatus;
@@ -964,8 +964,8 @@ export const AdminPartnersPage: React.FC = () => {
       return checklistStats.percent === 100
         ? "COMPLETED"
         : checklistStats.invalidCount > 0
-        ? "HAS_ISSUES"
-        : "IN_PROGRESS";
+          ? "HAS_ISSUES"
+          : "IN_PROGRESS";
     }
     if (sectionKey === "business") {
       const st = currentChecklist["business_info"];
@@ -1445,22 +1445,20 @@ export const AdminPartnersPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {/* Stage 1 */}
             <div
-              className={`p-3 rounded-xl border flex items-center gap-3 ${
-                stageStatus.stage1 === "done"
-                  ? "bg-emerald-50/50 border-emerald-200 text-emerald-800"
-                  : stageStatus.stage1 === "in_progress"
+              className={`p-3 rounded-xl border flex items-center gap-3 ${stageStatus.stage1 === "done"
+                ? "bg-emerald-50/50 border-emerald-200 text-emerald-800"
+                : stageStatus.stage1 === "in_progress"
                   ? "bg-blue-50/50 border-blue-200 text-blue-800"
                   : "bg-slate-50 border-slate-200 text-slate-500"
-              }`}
+                }`}
             >
               <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
-                  stageStatus.stage1 === "done"
-                    ? "bg-emerald-600 text-white"
-                    : stageStatus.stage1 === "in_progress"
+                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${stageStatus.stage1 === "done"
+                  ? "bg-emerald-600 text-white"
+                  : stageStatus.stage1 === "in_progress"
                     ? "bg-blue-600 text-white"
                     : "bg-slate-200 text-slate-600"
-                }`}
+                  }`}
               >
                 {stageStatus.stage1 === "done" ? "✓" : "1"}
               </div>
@@ -1472,22 +1470,20 @@ export const AdminPartnersPage: React.FC = () => {
 
             {/* Stage 2 */}
             <div
-              className={`p-3 rounded-xl border flex items-center gap-3 ${
-                stageStatus.stage2 === "done"
-                  ? "bg-emerald-50/50 border-emerald-200 text-emerald-800"
-                  : stageStatus.stage2 === "in_progress"
+              className={`p-3 rounded-xl border flex items-center gap-3 ${stageStatus.stage2 === "done"
+                ? "bg-emerald-50/50 border-emerald-200 text-emerald-800"
+                : stageStatus.stage2 === "in_progress"
                   ? "bg-blue-50/50 border-blue-200 text-blue-800"
                   : "bg-slate-50 border-slate-200 text-slate-500"
-              }`}
+                }`}
             >
               <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
-                  stageStatus.stage2 === "done"
-                    ? "bg-emerald-600 text-white"
-                    : stageStatus.stage2 === "in_progress"
+                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${stageStatus.stage2 === "done"
+                  ? "bg-emerald-600 text-white"
+                  : stageStatus.stage2 === "in_progress"
                     ? "bg-blue-600 text-white"
                     : "bg-slate-200 text-slate-600"
-                }`}
+                  }`}
               >
                 {stageStatus.stage2 === "done" ? "✓" : "2"}
               </div>
@@ -1499,34 +1495,32 @@ export const AdminPartnersPage: React.FC = () => {
 
             {/* Stage 3 */}
             <div
-              className={`p-3 rounded-xl border flex items-center gap-3 ${
-                stageStatus.stage3 === "approved"
-                  ? "bg-emerald-50/50 border-emerald-200 text-emerald-800"
-                  : stageStatus.stage3 === "rejected"
+              className={`p-3 rounded-xl border flex items-center gap-3 ${stageStatus.stage3 === "approved"
+                ? "bg-emerald-50/50 border-emerald-200 text-emerald-800"
+                : stageStatus.stage3 === "rejected"
                   ? "bg-rose-50/50 border-rose-200 text-rose-800"
                   : stageStatus.stage3 === "revision"
-                  ? "bg-amber-50/50 border-amber-200 text-amber-800"
-                  : "bg-slate-50 border-slate-200 text-slate-500"
-              }`}
+                    ? "bg-amber-50/50 border-amber-200 text-amber-800"
+                    : "bg-slate-50 border-slate-200 text-slate-500"
+                }`}
             >
               <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${
-                  stageStatus.stage3 === "approved"
-                    ? "bg-emerald-600 text-white"
-                    : stageStatus.stage3 === "rejected"
+                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${stageStatus.stage3 === "approved"
+                  ? "bg-emerald-600 text-white"
+                  : stageStatus.stage3 === "rejected"
                     ? "bg-rose-600 text-white"
                     : stageStatus.stage3 === "revision"
-                    ? "bg-amber-500 text-white"
-                    : "bg-slate-200 text-slate-600"
-                }`}
+                      ? "bg-amber-500 text-white"
+                      : "bg-slate-200 text-slate-600"
+                  }`}
               >
                 {stageStatus.stage3 === "approved"
                   ? "✓"
                   : stageStatus.stage3 === "rejected"
-                  ? "✕"
-                  : stageStatus.stage3 === "revision"
-                  ? "!"
-                  : "3"}
+                    ? "✕"
+                    : stageStatus.stage3 === "revision"
+                      ? "!"
+                      : "3"}
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold leading-tight">3. Kết quả thẩm định</div>
@@ -1534,10 +1528,10 @@ export const AdminPartnersPage: React.FC = () => {
                   {stageStatus.stage3 === "approved"
                     ? "Đã phê duyệt mở bán"
                     : stageStatus.stage3 === "rejected"
-                    ? "Đã từ chối hồ sơ"
-                    : stageStatus.stage3 === "revision"
-                    ? "Đang chờ đối tác bổ sung"
-                    : "Chờ quyết định của Admin"}
+                      ? "Đã từ chối hồ sơ"
+                      : stageStatus.stage3 === "revision"
+                        ? "Đang chờ đối tác bổ sung"
+                        : "Chờ quyết định của Admin"}
                 </div>
               </div>
             </div>
@@ -1561,27 +1555,24 @@ export const AdminPartnersPage: React.FC = () => {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveSection(tab.key as DetailSectionKey)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 cursor-pointer ${
-                  isActive
-                    ? "bg-blue-600 text-white shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                }`}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 cursor-pointer ${isActive
+                  ? "bg-blue-600 text-white shadow-2xs"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                  }`}
               >
                 <span>{tab.label}</span>
                 {navSt === "COMPLETED" && (
                   <span
-                    className={`w-3.5 h-3.5 rounded-full text-[9px] flex items-center justify-center font-black ${
-                      isActive ? "bg-white text-emerald-600" : "bg-emerald-100 text-emerald-700"
-                    }`}
+                    className={`w-3.5 h-3.5 rounded-full text-[9px] flex items-center justify-center font-black ${isActive ? "bg-white text-emerald-600" : "bg-emerald-100 text-emerald-700"
+                      }`}
                   >
                     ✓
                   </span>
                 )}
                 {typeof tab.badge === "number" && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                      isActive ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
-                    }`}
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${isActive ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
+                      }`}
                   >
                     {tab.badge}
                   </span>
@@ -2000,15 +1991,14 @@ export const AdminPartnersPage: React.FC = () => {
                     return (
                       <div key={h.id} className="relative">
                         <span
-                          className={`absolute -left-[31px] top-1 w-4 h-4 rounded-full border-2 border-white shadow-xs ${
-                            isApprove
-                              ? "bg-emerald-500"
-                              : isReject
+                          className={`absolute -left-[31px] top-1 w-4 h-4 rounded-full border-2 border-white shadow-xs ${isApprove
+                            ? "bg-emerald-500"
+                            : isReject
                               ? "bg-rose-500"
                               : isRevision
-                              ? "bg-amber-500"
-                              : "bg-blue-600"
-                          }`}
+                                ? "bg-amber-500"
+                                : "bg-blue-600"
+                            }`}
                         />
                         <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
                           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2061,6 +2051,7 @@ export const AdminPartnersPage: React.FC = () => {
               onUpdateCriterion={updateChecklistCriterion}
               onMarkAllValid={markAllChecklistValid}
               onNavigateTab={(tabKey) => setActiveSection(tabKey as DetailSectionKey)}
+              activeTabKey={activeSection}
               adminNote={adminNotesByPartner[selectedPartner.id] || ""}
               onAdminNoteChange={(note) =>
                 setAdminNotesByPartner((prev) => ({
@@ -2513,9 +2504,8 @@ export const AdminPartnersPage: React.FC = () => {
                 setStatusFilter(card.key);
                 setCurrentPage(1);
               }}
-              className={`text-left bg-white p-4 rounded-2xl border shadow-2xs transition-all hover:shadow-sm ${
-                active ? "ring-2 ring-blue-600 border-blue-500" : card.accent
-              }`}
+              className={`text-left bg-white p-4 rounded-2xl border shadow-2xs transition-all hover:shadow-sm ${active ? "ring-2 ring-blue-600 border-blue-500" : card.accent
+                }`}
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
@@ -2818,11 +2808,10 @@ export const AdminPartnersPage: React.FC = () => {
                   key={page}
                   type="button"
                   onClick={() => setCurrentPage(page)}
-                  className={`px-2.5 py-1 rounded-lg font-bold ${
-                    page === currentPage
-                      ? "bg-blue-600 text-white"
-                      : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg font-bold ${page === currentPage
+                    ? "bg-blue-600 text-white"
+                    : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+                    }`}
                 >
                   {page}
                 </button>

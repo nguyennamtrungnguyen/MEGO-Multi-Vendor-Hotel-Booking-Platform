@@ -548,7 +548,8 @@ public class CustomerService {
         if (rawCode == null || rawCode.isBlank()) return null;
         String code = rawCode.trim().toUpperCase();
         PromotionVoucher v = promotionVoucherRepository.findByHotelIdAndCode(hotel.getId(), code)
-                .orElseThrow(() -> new BadRequestException("Mã khuyến mãi không tồn tại cho khách sạn này."));
+                .or(() -> promotionVoucherRepository.findByCodeAndScope(code, com.mego.backend.promotion.internal.domain.VoucherScope.PLATFORM))
+                .orElseThrow(() -> new BadRequestException("Mã khuyến mãi không tồn tại hoặc không áp dụng cho khách sạn này."));
         LocalDate today = LocalDate.now();
         if (!v.isActive()) throw new BadRequestException("Mã khuyến mãi đã ngừng áp dụng.");
         if (v.getStartDate() != null && today.isBefore(v.getStartDate())) throw new BadRequestException("Mã khuyến mãi chưa đến thời gian áp dụng.");
@@ -579,9 +580,17 @@ public class CustomerService {
 
     /** Tăng lượt dùng mã khi đơn được xác nhận. */
     private void consumeVoucher(Booking booking) {
+        if (booking.getVoucherCode() == null || booking.getVoucherCode().isBlank()) return;
+        String code = booking.getVoucherCode().trim().toUpperCase();
         Long hotelId = parseHotelId(booking.getHotelId());
-        if (booking.getVoucherCode() == null || hotelId == null) return;
-        promotionVoucherRepository.findByHotelIdAndCode(hotelId, booking.getVoucherCode()).ifPresent(v -> {
+        java.util.Optional<PromotionVoucher> voucherOpt = java.util.Optional.empty();
+        if (hotelId != null) {
+            voucherOpt = promotionVoucherRepository.findByHotelIdAndCode(hotelId, code);
+        }
+        if (voucherOpt.isEmpty()) {
+            voucherOpt = promotionVoucherRepository.findByCodeAndScope(code, com.mego.backend.promotion.internal.domain.VoucherScope.PLATFORM);
+        }
+        voucherOpt.ifPresent(v -> {
             v.setUsedCount(v.getUsedCount() + 1);
             promotionVoucherRepository.save(v);
         });

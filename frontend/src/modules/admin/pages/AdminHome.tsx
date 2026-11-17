@@ -4,12 +4,12 @@ import MetricCard from "../components/dashboard/MetricCard";
 import GmvRevenueChart from "../components/dashboard/GmvRevenueChart";
 import RevenueDonutChart from "../components/dashboard/RevenueDonutChart";
 import PartnerVerificationTable from "../components/dashboard/PartnerVerificationTable";
+import type { UnifiedVerificationItem } from "../components/dashboard/PartnerVerificationTable";
 import AdminAlertsWidget from "../components/dashboard/AdminAlertsWidget";
 import {
   OVERVIEW_METRICS,
   MONTHLY_GMV_TREND,
   REGIONAL_REVENUE_DISTRIBUTION,
-  INITIAL_VERIFICATION_ITEMS,
 } from "../data/adminMockData";
 import adminApi from "../services/adminApi";
 
@@ -49,24 +49,124 @@ export const AdminHome: React.FC = () => {
   const [metrics, setMetrics] = useState(OVERVIEW_METRICS);
   const [trendData, setTrendData] = useState(MONTHLY_GMV_TREND);
   const [regionalData, setRegionalData] = useState(REGIONAL_REVENUE_DISTRIBUTION);
-  const [pendingPartners, setPendingPartners] = useState(INITIAL_VERIFICATION_ITEMS);
+  const [pendingPartners, setPendingPartners] = useState<UnifiedVerificationItem[]>([]);
 
   const loadDashboardData = useCallback(
     async (range: string, start?: string, end?: string, showToast: boolean = false) => {
       try {
-        const data = await adminApi.getDashboardOverview(range, start, end);
-        if (data?.metrics && data.metrics.length > 0) {
-          setMetrics(data.metrics);
-        }
+        const [overviewRes, partnersRes, hotelsRes] = await Promise.allSettled([
+          adminApi.getDashboardOverview(range, start, end),
+          adminApi.getPartners(),
+          adminApi.getHotels(),
+        ]);
+
+        const data = overviewRes.status === "fulfilled" ? overviewRes.value : null;
+        const rawPartners: any[] =
+          partnersRes.status === "fulfilled" && Array.isArray(partnersRes.value)
+            ? partnersRes.value
+            : [];
+        const rawHotels: any[] =
+          hotelsRes.status === "fulfilled" && Array.isArray(hotelsRes.value)
+            ? hotelsRes.value
+            : [];
+
         if (data?.monthlyTrend && data.monthlyTrend.length > 0) {
           setTrendData(data.monthlyTrend);
         }
         if (data?.regionalDistribution && data.regionalDistribution.length > 0) {
           setRegionalData(data.regionalDistribution);
         }
-        if (Array.isArray(data?.pendingVerifications)) {
-          setPendingPartners(data.pendingVerifications);
-        }
+
+        // 1. Chuẩn hóa hồ sơ đối tác "Chờ thẩm định" (PENDING / VERIFYING)
+        const pendingPartnersList: UnifiedVerificationItem[] = rawPartners
+          .filter((p: any) => {
+            const raw = String(p.status || p.approvalStatus || "").toUpperCase();
+            if (
+              raw === "APPROVED" ||
+              raw === "REJECTED" ||
+              raw === "NEEDS_REVISION" ||
+              raw === "NEED_DOCS" ||
+              raw === "SUSPENDED"
+            ) {
+              return false;
+            }
+            return true;
+          })
+          .map((p: any) => {
+            const stRaw = String(p.status || "PENDING").toUpperCase();
+            let normStatus: UnifiedVerificationItem["status"] = "PENDING";
+            if (stRaw === "VERIFYING" || stRaw === "IN_REVIEW") normStatus = "VERIFYING";
+
+            return {
+              id: p.id,
+              code: p.code || p.applicationCode || `#PRQ-${p.id}`,
+              name: p.companyName || p.businessName || p.name || "Đối tác Mới",
+              category: p.category || p.businessType || "Doanh nghiệp",
+              region: p.province || p.city || p.region || "Việt Nam",
+              legalStatus:
+                p.legalStatus === "invalid" || p.legalStatus === "missing_fire"
+                  ? "invalid"
+                  : "valid",
+              submittedAt: p.submittedAt || p.createdAt || "Hôm nay",
+              status: normStatus,
+              type: "PARTNER" as const,
+              partnerName: p.repName || p.representativeName || p.contactPerson || undefined,
+              progress: p.legalCount || p.progress || "4/4 tài liệu",
+            };
+          });
+
+        // 2. Chuẩn hóa cơ sở khách sạn "Chờ xét duyệt" (PENDING)
+        const pendingHotelsList: UnifiedVerificationItem[] = rawHotels
+          .filter((h: any) => {
+            const raw = String(h.approvalStatus || h.status || "").toUpperCase();
+            if (
+              raw === "APPROVED" ||
+              raw === "LIVE" ||
+              raw === "ACTIVE" ||
+              raw === "NEEDS_REVISION" ||
+              raw === "SUSPENDED" ||
+              raw === "REVISION" ||
+              raw === "REJECTED"
+            ) {
+              return false;
+            }
+            return true;
+          })
+          .map((h: any) => {
+            return {
+              id: h.id,
+              code: h.code || h.hotelCode || `#HTL-${h.id}`,
+              name: h.name || "Khách sạn Mới",
+              category: h.category || h.propertyType || "Khách sạn",
+              region: h.city || h.destinationName || h.province || "Việt Nam",
+              legalStatus: "valid",
+              submittedAt: h.submittedAt || h.createdAt || "Hôm nay",
+              status: "PENDING",
+              type: "HOTEL" as const,
+              partnerName: h.partnerName || h.repName || undefined,
+              progress: "7/7 tiêu chí",
+            };
+          });
+
+        const combinedItems = [...pendingPartnersList, ...pendingHotelsList];
+        setPendingPartners(combinedItems);
+
+        // 3. Cập nhật thẻ chỉ số KPI Tổng duyệt hồ sơ (Chờ phê duyệt)
+        const totalPending = combinedItems.length;
+        let baseMetrics =
+          data?.metrics && data.metrics.length > 0 ? [...data.metrics] : [...OVERVIEW_METRICS];
+        baseMetrics = baseMetrics.map((m) => {
+          if (m.id === "pending_approvals" || m.title.toLowerCase().includes("thẩm định")) {
+            return {
+              ...m,
+              value: String(totalPending),
+              change: `${pendingPartnersList.length} đối tác • ${pendingHotelsList.length} khách sạn`,
+            };
+          }
+          return m;
+        });
+        setMetrics(baseMetrics);
+
         if (showToast) {
           const label =
             range === "custom" && start && end
@@ -118,10 +218,10 @@ export const AdminHome: React.FC = () => {
       selectedRange === "custom"
         ? `${customStartDate}_den_${customEndDate}`
         : selectedRange === "today"
-        ? "Hom_Nay"
-        : selectedRange === "7days"
-        ? "7_Ngay_Qua"
-        : `Thang_${currentMonthPadded}_${currentYearNum}`;
+          ? "Hom_Nay"
+          : selectedRange === "7days"
+            ? "7_Ngay_Qua"
+            : `Thang_${currentMonthPadded}_${currentYearNum}`;
 
     const periodDisplay =
       selectedRange === "custom"
@@ -151,14 +251,24 @@ export const AdminHome: React.FC = () => {
       ["Khu vực / Thành phố", "Doanh thu (Tỷ VND)", "Tỷ trọng (%)"],
       ...regionalData.map((r) => [r.city, String(r.revenue), `${r.percentage}%`]),
       [],
-      ["IV. DANH SÁCH HỒ SƠ ĐỐI TÁC CHỜ THẨM ĐỊNH"],
-      ["Mã hồ sơ", "Tên cơ sở lưu trú", "Phân khúc", "Khu vực", "Trạng thái pháp lý"],
+      ["IV. DANH SÁCH HỒ SƠ ĐỐI TÁC & KHÁCH SẠN CHỜ THẨM ĐỊNH"],
+      [
+        "Mã hồ sơ",
+        "Loại hình",
+        "Tên đối tác / Khách sạn",
+        "Phân khúc",
+        "Khu vực",
+        "Tiến độ",
+        "Trạng thái pháp lý",
+      ],
       ...pendingPartners.map((p) => [
         p.code,
+        p.type === "PARTNER" ? "Hồ sơ Đối tác" : "Cơ sở Khách sạn",
         p.name,
         p.category,
         p.region,
-        p.legalStatus === "valid" ? "Hợp lệ" : "Thiếu PCCC / Cần bổ sung",
+        p.progress || "Đang kiểm tra",
+        p.legalStatus === "valid" ? "Hợp lệ" : "Cần bổ sung / Lỗi",
       ]),
     ];
 
@@ -246,36 +356,32 @@ export const AdminHome: React.FC = () => {
             <button
               type="button"
               onClick={() => handleSelectRange("today")}
-              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                selectedRange === "today" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
-              }`}
+              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${selectedRange === "today" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
+                }`}
             >
               Hôm nay
             </button>
             <button
               type="button"
               onClick={() => handleSelectRange("7days")}
-              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                selectedRange === "7days" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
-              }`}
+              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${selectedRange === "7days" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
+                }`}
             >
               7 ngày qua
             </button>
             <button
               type="button"
               onClick={() => handleSelectRange("month")}
-              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                selectedRange === "month" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
-              }`}
+              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${selectedRange === "month" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
+                }`}
             >
               {RANGE_LABELS.month}
             </button>
             <button
               type="button"
               onClick={() => handleSelectRange("custom")}
-              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                selectedRange === "custom" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
-              }`}
+              className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${selectedRange === "custom" ? "bg-white text-blue-700 shadow-2xs" : "hover:text-slate-900"
+                }`}
             >
               Tùy chỉnh
             </button>
