@@ -9,6 +9,9 @@ import com.mego.backend.inventory.internal.entity.RoomType;
 import com.mego.backend.inventory.internal.entity.RoomTypeImage;
 import com.mego.backend.inventory.internal.repository.RoomTypeRepository;
 import com.mego.backend.inventory.internal.repository.RoomTypeImageRepository;
+import com.mego.backend.promotion.internal.domain.VoucherType;
+import com.mego.backend.promotion.internal.entity.PromotionVoucher;
+import com.mego.backend.promotion.internal.repository.PromotionVoucherRepository;
 import com.mego.backend.shared.dto.PageResultDto;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -25,6 +29,9 @@ import java.util.stream.Collectors;
 @Slf4j
 public class HotelGuestService {
 
+    private record PromotionalRoomPrice(
+            RoomType roomType, PromotionVoucher voucher, BigDecimal originalPrice, BigDecimal salePrice) {}
+
     private final HotelRepository hotelRepository;
     private final HotelPolicyRepository policyRepository;
     private final HotelImageRepository imageRepository;
@@ -32,6 +39,7 @@ public class HotelGuestService {
     private final AmenityRepository amenityRepository;
     private final RoomTypeRepository roomTypeRepository;
     private final RoomTypeImageRepository roomTypeImageRepository;
+    private final PromotionVoucherRepository promotionVoucherRepository;
 
     @Transactional(readOnly = true)
     public PageResultDto<HotelSummaryDto> searchHotels(
@@ -101,9 +109,7 @@ public class HotelGuestService {
         }
 
         // Convert sang DTO để lọc theo giá và chính sách
-        List<HotelSummaryDto> dtoList = filtered.stream()
-                .map(this::mapToSummaryDto)
-                .collect(Collectors.toList());
+        List<HotelSummaryDto> dtoList = mapToSummaryDtos(filtered);
 
         // 5. Lọc theo Khoảng giá (Price range)
         if (priceRange != null && !priceRange.isBlank()) {
@@ -228,15 +234,14 @@ public class HotelGuestService {
             }).collect(Collectors.toList());
         }
 
-        return hotels.stream()
-                .map(this::mapToSummaryDto)
-                .collect(Collectors.toList());
+        return mapToSummaryDtos(hotels);
     }
 
     @Transactional(readOnly = true)
     public HotelSummaryDto getHotelDetail(String idOrSlug) {
         Hotel hotel = findHotelByIdOrSlug(idOrSlug);
-        HotelSummaryDto dto = mapToSummaryDto(hotel);
+        List<PromotionVoucher> validPromotions = findValidPromotions(List.of(hotel.getId()));
+        HotelSummaryDto dto = mapToSummaryDtos(List.of(hotel), validPromotions).get(0);
 
         // Nạp chi tiết các loại phòng (rooms)
         List<RoomType> roomTypes = roomTypeRepository.findByHotelIdAndActiveTrue(hotel.getId());
@@ -247,7 +252,8 @@ public class HotelGuestService {
                         hotel,
                         rt,
                         imagesByRoomTypeId.getOrDefault(rt.getId(), List.of()),
-                        amenitiesByRoomTypeId.getOrDefault(rt.getId(), List.of())
+                        amenitiesByRoomTypeId.getOrDefault(rt.getId(), List.of()),
+                        validPromotions
                 ))
                 .collect(Collectors.toList());
 
@@ -258,7 +264,8 @@ public class HotelGuestService {
     @Transactional(readOnly = true)
     public Map<String, Object> getRoomDetail(String hotelIdOrSlug, String roomId) {
         Hotel hotel = findHotelByIdOrSlug(hotelIdOrSlug);
-        HotelSummaryDto hotelDto = mapToSummaryDto(hotel);
+        List<PromotionVoucher> validPromotions = findValidPromotions(List.of(hotel.getId()));
+        HotelSummaryDto hotelDto = mapToSummaryDtos(List.of(hotel), validPromotions).get(0);
 
         List<RoomType> roomTypes = roomTypeRepository.findByHotelIdAndActiveTrue(hotel.getId());
         if (roomTypes.isEmpty()) {
@@ -278,7 +285,8 @@ public class HotelGuestService {
                 hotel,
                 matchedRoom,
                 roomImages.getOrDefault(matchedRoom.getId(), List.of()),
-                roomAmenities.getOrDefault(matchedRoom.getId(), List.of())
+                roomAmenities.getOrDefault(matchedRoom.getId(), List.of()),
+                validPromotions
         );
 
         Map<String, Object> result = new HashMap<>();
@@ -415,6 +423,123 @@ public class HotelGuestService {
                 .build();
     }
 
+    private List<HotelSummaryDto> mapToSummaryDtos(List<Hotel> hotels) {
+        return mapToSummaryDtos(hotels, findValidPromotions(hotels.stream()
+                .map(Hotel::getId)
+                .collect(Collectors.toList())));
+    }
+
+    private List<HotelSummaryDto> mapToSummaryDtos(
+            List<Hotel> hotels,
+            List<PromotionVoucher> validVouchers
+    ) {
+        List<HotelSummaryDto> summaries = hotels.stream()
+                .map(this::mapToSummaryDto)
+                .collect(Collectors.toList());
+        if (hotels.isEmpty()) {
+            return summaries;
+        }
+
+        Map<Long, List<PromotionVoucher>> vouchersByHotelId = validVouchers.stream()
+                .collect(Collectors.groupingBy(PromotionVoucher::getHotelId));
+
+        for (int i = 0; i < hotels.size(); i++) {
+            Hotel hotel = hotels.get(i);
+            List<PromotionVoucher> hotelVouchers = vouchersByHotelId.get(hotel.getId());
+            if (hotelVouchers == null || hotelVouchers.isEmpty()) {
+                continue;
+            }
+
+            PromotionVoucher voucher = hotelVouchers.stream()
+                    .max(promotionPriority())
+                    .orElse(null);
+            if (voucher == null) {
+                continue;
+            }
+            HotelSummaryDto summary = summaries.get(i);
+            summary.setBadge("Ưu đãi");
+            summary.setPromotionCode(voucher.getCode());
+            summary.setPromotionType(voucher.getType().name());
+            summary.setPromotionValue(voucher.getValue());
+            if (voucher.getType() == VoucherType.PERCENT) {
+                summary.setDiscountPercent(voucher.getValue().intValue());
+            }
+            applyBestRoomSalePrice(summary, hotel, hotelVouchers);
+        }
+
+        return summaries;
+    }
+
+    private List<PromotionVoucher> findValidPromotions(List<Long> hotelIds) {
+        if (hotelIds.isEmpty()) {
+            return List.of();
+        }
+        LocalDate today = LocalDate.now();
+        return promotionVoucherRepository
+                .findByHotelIdInAndActiveTrueAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                        hotelIds, today, today)
+                .stream()
+                .filter(voucher -> voucher.getUsageLimit() == null
+                        || voucher.getUsedCount() < voucher.getUsageLimit())
+                .collect(Collectors.toList());
+    }
+
+    private static Comparator<PromotionVoucher> promotionPriority() {
+        return Comparator
+                .comparingInt((PromotionVoucher candidate) ->
+                        candidate.getType() == VoucherType.PERCENT ? 1 : 0)
+                .thenComparing(PromotionVoucher::getValue);
+    }
+
+    private void applyBestRoomSalePrice(
+            HotelSummaryDto summary, Hotel hotel, List<PromotionVoucher> vouchers) {
+        PromotionalRoomPrice bestSale = roomTypeRepository.findByHotelIdAndActiveTrue(hotel.getId()).stream()
+                .flatMap(roomType -> vouchers.stream()
+                        .filter(voucher -> appliesToRoomType(voucher, roomType))
+                        .map(voucher -> discountedNightlyPrice(roomType, voucher))
+                        .filter(Objects::nonNull))
+                .min(Comparator.comparing(PromotionalRoomPrice::salePrice))
+                .orElse(null);
+        if (bestSale == null || bestSale.salePrice().compareTo(summary.getPricePerNight()) >= 0) {
+            return;
+        }
+
+        BigDecimal discount = bestSale.originalPrice().subtract(bestSale.salePrice());
+        int discountPercent = discount.multiply(BigDecimal.valueOf(100))
+                .divide(bestSale.originalPrice(), 0, java.math.RoundingMode.HALF_UP)
+                .intValue();
+        summary.setOriginalPrice(bestSale.originalPrice());
+        summary.setPricePerNight(bestSale.salePrice());
+        summary.setDiscountPercent(discountPercent);
+        summary.setPromotionCode(bestSale.voucher().getCode());
+        summary.setPromotionType(bestSale.voucher().getType().name());
+        summary.setPromotionValue(bestSale.voucher().getValue());
+    }
+
+    private static boolean appliesToRoomType(PromotionVoucher voucher, RoomType roomType) {
+        return voucher.getRoomTypeIds() == null
+                || voucher.getRoomTypeIds().isEmpty()
+                || voucher.getRoomTypeIds().contains(roomType.getId());
+    }
+
+    private static PromotionalRoomPrice discountedNightlyPrice(
+            RoomType roomType, PromotionVoucher voucher) {
+        BigDecimal basePrice = roomType.getBasePrice();
+        if (basePrice == null
+                || voucher.getType() != VoucherType.PERCENT
+                || voucher.getValue() == null
+                || voucher.getValue().signum() <= 0
+                || voucher.getMaxDiscount() != null
+                || voucher.getMinNights() > 1
+                || (voucher.getWeekdays() != null && !voucher.getWeekdays().isEmpty())) {
+            return null;
+        }
+        BigDecimal discount = basePrice.multiply(voucher.getValue())
+                .divide(BigDecimal.valueOf(100), 0, java.math.RoundingMode.HALF_UP)
+                .min(basePrice);
+        return new PromotionalRoomPrice(roomType, voucher, basePrice, basePrice.subtract(discount));
+    }
+
     private Map<Long, List<HotelRoomDto.RoomImageItemDto>> getRoomImagesByTypeId(List<RoomType> roomTypes) {
         List<RoomType> validRoomTypes = roomTypes == null
                 ? List.of()
@@ -512,7 +637,8 @@ public class HotelGuestService {
             Hotel hotel,
             RoomType rt,
             List<HotelRoomDto.RoomImageItemDto> roomImages,
-            List<Amenity> roomAmenities
+            List<Amenity> roomAmenities,
+            List<PromotionVoucher> validPromotions
     ) {
         List<HotelRoomDto.RoomImageItemDto> safeRoomImages = roomImages == null
                 ? List.of()
@@ -545,20 +671,43 @@ public class HotelGuestService {
                 ))
                 .toList();
 
+        List<PromotionVoucher> applicablePromotions = validPromotions.stream()
+                .filter(candidate -> appliesToRoomType(candidate, rt))
+                .toList();
+        PromotionVoucher promotion = applicablePromotions.stream()
+                .filter(candidate -> discountedNightlyPrice(rt, candidate) != null)
+                .max(promotionPriority())
+                .orElseGet(() -> applicablePromotions.stream().max(promotionPriority()).orElse(null));
+        PromotionalRoomPrice promotionalPrice = promotion != null
+        ? discountedNightlyPrice(rt, promotion)
+        : null;
+
+BigDecimal salePrice = promotionalPrice != null
+        ? promotionalPrice.salePrice()
+        : null;
         return HotelRoomDto.builder()
                 .id(getPublicRoomId(rt))
                 .name(rt.getName())
                 .bedType(rt.getBedType())
                 .maxGuests(rt.getMaxAdults() + rt.getMaxChildren())
                 .areaM2(rt.getAreaM2())
-                .originalPrice(null)
-                .pricePerNight(rt.getBasePrice())
+                .originalPrice(salePrice != null ? rt.getBasePrice() : null)
+                .pricePerNight(salePrice != null ? salePrice : rt.getBasePrice())
+                .discountPercent(salePrice != null
+                        ? rt.getBasePrice().subtract(salePrice).multiply(BigDecimal.valueOf(100))
+                                .divide(rt.getBasePrice(), 0, java.math.RoundingMode.HALF_UP).intValue()
+                        : promotion != null && promotion.getType() == VoucherType.PERCENT
+                                ? promotion.getValue().intValue()
+                                : null)
+                .promotionCode(promotion != null ? promotion.getCode() : null)
+                .promotionType(promotion != null ? promotion.getType().name() : null)
+                .promotionValue(promotion != null ? promotion.getValue() : null)
                 .imageUrl(imageUrl)
                 .amenities(amenities)
                 .freeCancellation(false)
                 .breakfastIncluded(false)
                 .availableRooms(rt.getTotalRooms())
-                .badge(null)
+                .badge(promotion != null ? "Mã " + promotion.getCode() : null)
                 .view(null)
                 .rating(hotel.getAvgRating() != null ? hotel.getAvgRating().doubleValue() : null)
                 .images(safeRoomImages)

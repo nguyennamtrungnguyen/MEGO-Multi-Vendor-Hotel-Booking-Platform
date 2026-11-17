@@ -20,6 +20,12 @@ export const DiscountedHotelCard: React.FC<DiscountedHotelCardProps> = ({
     hotel.discountPercent &&
     hotel.discountPercent > 0
   );
+  const promotionDiscount =
+    hotel.promotionValue != null
+      ? hotel.promotionType === "PERCENT"
+        ? `${hotel.promotionValue}%`
+        : formatPrice(hotel.promotionValue)
+      : null;
 
   const detailUrl = `/hotels/${hotel.id}`;
 
@@ -44,7 +50,12 @@ export const DiscountedHotelCard: React.FC<DiscountedHotelCardProps> = ({
               Tiết kiệm {hotel.discountPercent}%
             </span>
           )}
-          {hotel.badge && !hasDiscount && (
+          {!hasDiscount && promotionDiscount && (
+            <span className="px-2.5 py-1 rounded-full text-xs font-black bg-[#1677FF] text-white shadow-xs">
+              Giảm đến {promotionDiscount}
+            </span>
+          )}
+          {hotel.badge && !hasDiscount && !promotionDiscount && (
             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500 text-white shadow-xs">
               {hotel.badge}
             </span>

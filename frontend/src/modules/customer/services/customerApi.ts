@@ -1,5 +1,5 @@
 import apiClient, { rethrowClientError } from "../../../services/apiClient";
-import type { BookingSelection, CustomerBooking, CustomerData, CustomerProfile, RoomSelection, SavedPaymentMethod, WishlistHotel } from "../types/customer.types";
+import type { BookingQuote, BookingSelection, CustomerBooking, CustomerData, CustomerProfile, RoomSelection, SavedPaymentMethod, WishlistHotel } from "../types/customer.types";
 import { importCustomerData, readCustomerData, updateCustomerData, exportCustomerData, resetCustomerData as resetStore } from "./customerStore";
 
 const delay = () => new Promise<void>((resolve) => window.setTimeout(resolve, 200));
@@ -20,6 +20,10 @@ export interface CheckoutInput extends BookingSelection {
   useMeGoPoints?: boolean;
   hotelName?: string; hotelAddress?: string; hotelImageUrl?: string; roomName?: string; roomPricePerNight?: number;
 }
+export interface BookingQuoteInput extends BookingSelection {
+  promoCode: string;
+  useMeGoPoints?: boolean;
+}
 
 export const getRoomSelection = async (selection: Pick<BookingSelection, "hotelId" | "roomTypeId">): Promise<RoomSelection | null> => {
   try {
@@ -39,6 +43,7 @@ export const getRoomSelection = async (selection: Pick<BookingSelection, "hotelI
           availableRooms: room.availableRooms ?? 0,
           freeCancellation: room.freeCancellation,
           payAtHotel: hotel.policies?.payAtHotel ?? false,
+          promotionCode: room.promotionCode,
         };
       }
     }
@@ -260,7 +265,6 @@ export const customerApiMethods = {
       if (promoCode && !promo) throw new Error("Mã khuyến mãi không tồn tại.");
       if (promo && promo.usesLeft < 1) throw new Error("Mã khuyến mãi đã hết lượt.");
       if (promo && Date.parse(promo.expiresAt) < Date.now()) throw new Error("Mã khuyến mãi đã hết hạn.");
-      if (promo && subtotal < promo.minValue) throw new Error(`Đơn tối thiểu ${promo.minValue.toLocaleString("vi-VN")}₫.`);
       if (input.useMeGoPoints && data.loyalty.points < 500) throw new Error("Bạn không đủ 500 điểm MeGo Club.");
       if (promo) promo.usesLeft -= 1;
       const promoDiscount = Math.min(promo?.discount ?? 0, subtotal);
@@ -296,8 +300,11 @@ export const customerApiMethods = {
         hotelImageUrl: room.hotelImageUrl,
         roomName: room.roomName,
         pricePerNight: room.pricePerNight,
+        subtotal,
         taxes: tax,
         discount: totalDiscount,
+        promotionDiscount: promoDiscount,
+        pointsDiscount,
         total: Math.max(0, subtotal + tax - totalDiscount),
         paymentMethod: "Chưa chọn",
         paymentStatus: "UNPAID",
@@ -315,6 +322,43 @@ export const customerApiMethods = {
       data.bookingDraft = input;
       return booking;
     });
+  },
+
+  quoteBooking: async (input: BookingQuoteInput): Promise<BookingQuote> => {
+    try {
+      const res = await apiClient.post<BookingQuote>("/customer/bookings/quote", input);
+      if (res.data) return res.data;
+      throw new Error("Không nhận được báo giá đặt phòng.");
+    } catch (e: any) {
+      // Lỗi 4xx (mã sai, hết hạn, v.v.) → ném thẳng để UI hiển thị thông báo
+      rethrowClientError(e);
+      const serverMsg: string | undefined = e.response?.data?.message;
+      if (serverMsg) throw new Error(serverMsg);
+      // Lỗi mạng / server chưa khởi động → tính toán offline từ dữ liệu local
+      console.warn("[customerApi] quoteBooking fallback to local calculation:", e.message);
+      const data = readCustomerData();
+      const room = await getRoomSelection({ hotelId: input.hotelId, roomTypeId: input.roomTypeId });
+      if (!room) throw new Error("Không thể tính giá đặt phòng (không tìm thấy phòng).");
+      const nights = Math.max(
+        0,
+        Math.floor((Date.parse(input.checkOut) - Date.parse(input.checkIn)) / 86400000),
+      );
+      const subtotal = room.pricePerNight * nights * (input.rooms ?? 1);
+      const taxRate = data.pricingConfig?.taxRate ?? 0.1;
+      const taxes = Math.round(subtotal * taxRate);
+      const promoCode = input.promoCode?.trim().toUpperCase() ?? "";
+      const promo = promoCode
+        ? data.promoCodes.find((item) => item.code.toUpperCase() === promoCode)
+        : undefined;
+      if (promoCode && !promo) throw new Error("Mã khuyến mãi không tồn tại.");
+      if (promo && promo.usesLeft < 1) throw new Error("Mã khuyến mãi đã hết lượt.");
+      if (promo && Date.parse(promo.expiresAt) < Date.now()) throw new Error("Mã khuyến mãi đã hết hạn.");
+      const promotionDiscount = Math.min(promo?.discount ?? 0, subtotal);
+      const pointsDiscount = input.useMeGoPoints ? 50000 : 0;
+      const discount = promotionDiscount + pointsDiscount;
+      const total = Math.max(0, subtotal + taxes - discount);
+      return { subtotal, taxes, promotionDiscount, pointsDiscount, discount, total };
+    }
   },
 
   /** Đơn đã thanh toán / chờ xác nhận thanh toán: chỉ gửi yêu cầu hủy, khách sạn quyết định số tiền hoàn. */

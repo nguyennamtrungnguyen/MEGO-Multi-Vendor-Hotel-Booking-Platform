@@ -304,6 +304,7 @@ export const HotelDetailPage = () => {
           roomTypeId: room.id,
           roomName: room.name,
           roomPricePerNight: room.pricePerNight,
+          promotionCode: room.promotionCode ?? undefined,
           checkIn,
           checkOut,
           rooms: quantity,
@@ -519,8 +520,20 @@ export const HotelDetailPage = () => {
                 selectedRoom?.originalPrice && selectedRoom.originalPrice > selectedRoom.pricePerNight
                   ? Math.round((1 - selectedRoom.pricePerNight / selectedRoom.originalPrice) * 100)
                   : selectedRoom
-                    ? undefined
+                    ? selectedRoom.discountPercent ?? undefined
                     : hotel.discountPercent
+              }
+              promotionCode={
+                selectedRoom?.promotionCode ??
+                selectedRooms[selectedRooms.length - 1]?.room.promotionCode
+              }
+              promotionType={
+                selectedRoom?.promotionType ??
+                selectedRooms[selectedRooms.length - 1]?.room.promotionType
+              }
+              promotionValue={
+                selectedRoom?.promotionValue ??
+                selectedRooms[selectedRooms.length - 1]?.room.promotionValue
               }
               checkIn={checkIn}
               checkOut={checkOut}
@@ -543,21 +556,38 @@ export const HotelDetailPage = () => {
         <div>
           <span className="text-[11px] text-slate-400 block font-medium">Giá mỗi đêm từ</span>
           {selectedRoom || selectedRooms.length > 0 ? (
-            <>
-              <div className="flex items-baseline gap-1">
-                <span className="text-xl font-extrabold text-[#1677FF]">
-                  {((selectedRoom?.pricePerNight ?? selectedRooms[selectedRooms.length - 1]?.room.pricePerNight ?? 0)).toLocaleString("vi-VN")}₫
-                </span>
-                <span className="text-[11px] text-slate-500">/ đêm</span>
-              </div>
-              <span className="block max-w-48 truncate text-[10px] font-medium text-slate-500">
-                {selectedRoom
-                  ? `${selectedRoom.name} · ${selectedQuantity} phòng`
-                  : selectedRooms.length > 1
-                    ? `${selectedRooms.length} loại phòng · ${selectedRooms.reduce((count, item) => count + item.quantity, 0)} phòng`
-                    : `${selectedRooms[0]?.room.name ?? "Phòng"} · ${selectedRooms[0]?.quantity ?? 0} phòng`}
-              </span>
-            </>
+            (() => {
+              const activeRoom = selectedRoom ?? selectedRooms[selectedRooms.length - 1]?.room;
+              const activePrice = activeRoom?.pricePerNight ?? 0;
+              const mobileDiscount = activeRoom?.promotionValue != null
+                ? activeRoom.promotionType === "PERCENT"
+                  ? Math.round((activePrice * activeRoom.promotionValue) / 100)
+                  : Math.min(activeRoom.promotionValue, activePrice)
+                : 0;
+              const mobileFinalPrice = Math.max(0, activePrice - mobileDiscount);
+              return (
+                <>
+                  <div className="flex items-baseline gap-1">
+                    {mobileDiscount > 0 && (
+                      <span className="text-xs text-slate-400 line-through mr-1">
+                        {activePrice.toLocaleString("vi-VN")}₫
+                      </span>
+                    )}
+                    <span className="text-xl font-extrabold text-[#1677FF]">
+                      {mobileFinalPrice.toLocaleString("vi-VN")}₫
+                    </span>
+                    <span className="text-[11px] text-slate-500">/ đêm</span>
+                  </div>
+                  <span className="block max-w-48 truncate text-[10px] font-medium text-slate-500">
+                    {selectedRoom
+                      ? `${selectedRoom.name} · ${selectedQuantity} phòng`
+                      : selectedRooms.length > 1
+                        ? `${selectedRooms.length} loại phòng · ${selectedRooms.reduce((count, item) => count + item.quantity, 0)} phòng`
+                        : `${selectedRooms[0]?.room.name ?? "Phòng"} · ${selectedRooms[0]?.quantity ?? 0} phòng`}
+                  </span>
+                </>
+              );
+            })()
           ) : (
             <div className="text-xs font-semibold text-slate-500">Chọn phòng để xem giá</div>
           )}

@@ -247,6 +247,9 @@ export const RoomDetailPage: React.FC = () => {
       <RoomBookingBar
         originalPrice={room.originalPrice}
         pricePerNight={room.pricePerNight}
+        promotionCode={room.promotionCode}
+        promotionType={room.promotionType}
+        promotionValue={room.promotionValue}
         availableRooms={room.availableRooms}
         maxGuests={room.maxGuests}
         guests={guests}

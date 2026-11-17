@@ -4,6 +4,9 @@ import { ChevronRight } from "../../../../components/common/Icons";
 interface RoomBookingBarProps {
   originalPrice?: number | null;
   pricePerNight: number;
+  promotionCode?: string | null;
+  promotionType?: "PERCENT" | "FIXED_AMOUNT" | null;
+  promotionValue?: number | null;
   availableRooms: number;
   maxGuests?: number;
   guests?: number;
@@ -15,6 +18,9 @@ interface RoomBookingBarProps {
 export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
   originalPrice,
   pricePerNight,
+  promotionCode,
+  promotionType,
+  promotionValue,
   availableRooms,
   maxGuests = 2,
   guests = 2,
@@ -22,12 +28,32 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
   onQuantityChange,
   onBookNow,
 }) => {
-  const discountPercent =
-    originalPrice && originalPrice > pricePerNight
-      ? Math.round(((originalPrice - pricePerNight) / originalPrice) * 100)
+  const discountPerNight =
+    promotionValue != null
+      ? promotionType === "PERCENT"
+        ? Math.round((pricePerNight * promotionValue) / 100)
+        : Math.min(promotionValue, pricePerNight)
       : 0;
 
-  const totalPrice = pricePerNight * quantity;
+  const hasPromoDiscount = (!originalPrice || originalPrice <= pricePerNight) && discountPerNight > 0;
+  const displayOriginalPrice = originalPrice && originalPrice > pricePerNight ? originalPrice : hasPromoDiscount ? pricePerNight : null;
+  const effectivePricePerNight = hasPromoDiscount
+    ? Math.max(0, pricePerNight - discountPerNight)
+    : pricePerNight;
+
+  const calculatedDiscountPercent =
+    displayOriginalPrice && displayOriginalPrice > effectivePricePerNight
+      ? Math.round(((displayOriginalPrice - effectivePricePerNight) / displayOriginalPrice) * 100)
+      : 0;
+  const discountPercent = calculatedDiscountPercent;
+
+  const promotionDiscount =
+    promotionValue != null
+      ? promotionType === "PERCENT"
+        ? `${promotionValue}%`
+        : `${new Intl.NumberFormat("vi-VN").format(promotionValue)}₫`
+      : null;
+  const totalPrice = effectivePricePerNight * quantity;
   const maxPerRoom = Math.max(1, maxGuests || 2);
   const minRoomsNeeded = Math.ceil(guests / maxPerRoom);
   const isOverCapacity = guests > maxPerRoom * quantity;
@@ -39,9 +65,9 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
         <div className="flex items-center justify-between sm:justify-start w-full sm:w-auto gap-4">
           <div>
             <div className="flex items-center gap-2">
-              {originalPrice && originalPrice > pricePerNight && (
+              {displayOriginalPrice && (
                 <span className="text-xs text-slate-400 line-through">
-                  {originalPrice.toLocaleString("vi-VN")}₫
+                  {displayOriginalPrice.toLocaleString("vi-VN")}₫
                 </span>
               )}
               {discountPercent > 0 && (
@@ -53,7 +79,7 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
 
             <div className="flex items-baseline gap-1.5 mt-0.5">
               <span className="text-xl sm:text-2xl font-black text-[#1677FF] tracking-tight">
-                {pricePerNight.toLocaleString("vi-VN")}₫
+                {effectivePricePerNight.toLocaleString("vi-VN")}₫
               </span>
               <span className="text-xs text-slate-500 font-medium">/ đêm</span>
             </div>
@@ -61,6 +87,12 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
             <p className="text-[11px] text-slate-400">
               Đã bao gồm thuế, phí dịch vụ & bữa sáng
             </p>
+            {promotionDiscount && promotionCode && (
+              <p className="text-[10px] font-semibold text-emerald-700">
+                Mã {promotionCode} · giảm {promotionDiscount}
+                {discountPerNight > 0 ? ` (tiết kiệm ${discountPerNight.toLocaleString("vi-VN")}₫/đêm)` : ""}
+              </p>
+            )}
           </div>
 
           {/* Quick Quantity Counter (Desktop) */}

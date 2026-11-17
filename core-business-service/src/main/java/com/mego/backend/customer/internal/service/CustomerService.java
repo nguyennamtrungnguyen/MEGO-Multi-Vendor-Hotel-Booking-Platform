@@ -84,6 +84,22 @@ public class CustomerService {
     private static final int POINTS_PER_USE = 500;
     private static final BigDecimal POINTS_DISCOUNT = BigDecimal.valueOf(50000);
 
+    private record CheckoutContext(
+            Hotel hotel, RoomType roomType, LocalDate checkIn, LocalDate checkOut, long nights, int rooms) {}
+
+    private record AppliedPromotion(String code, BigDecimal discount) {}
+
+    private record BookingAmounts(
+            BigDecimal subtotal,
+            BigDecimal taxes,
+            String promoCode,
+            BigDecimal promotionDiscount,
+            BigDecimal pointsDiscount,
+            BigDecimal discount,
+            BigDecimal total,
+            BigDecimal pricePerNight,
+            boolean usePoints) {}
+
     /**
      * Người dùng đang đăng nhập. Không có xác thực → 401 (không còn dùng tài khoản mẫu).
      * Qua API Gateway: details = userId (X-User-Id); principal có thể là email hoặc userId.
@@ -208,45 +224,12 @@ public class CustomerService {
     @Transactional
     public CustomerBookingDto createBooking(CheckoutInputDto input) {
         User user = getCurrentUser();
-
-        LocalDate checkIn = parseDate(input.getCheckIn(), "nhận phòng");
-        LocalDate checkOut = parseDate(input.getCheckOut(), "trả phòng");
-        if (checkIn.isBefore(LocalDate.now())) {
-            throw new BadRequestException("Ngày nhận phòng không được ở quá khứ.");
-        }
-        long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
-        if (nights < 1) throw new BadRequestException("Ngày trả phòng phải sau ngày nhận phòng.");
-        if (nights > MAX_NIGHTS) throw new BadRequestException("Mỗi đơn đặt tối đa " + MAX_NIGHTS + " đêm.");
-
-        int rooms = input.getRooms();
-        if (rooms < 1 || rooms > MAX_ROOMS) throw new BadRequestException("Số phòng phải từ 1 đến " + MAX_ROOMS + ".");
-        if (input.getAdults() < 1 || input.getChildren() < 0) throw new BadRequestException("Số khách không hợp lệ.");
-
-        // Chuẩn hóa: luôn lưu id số của khách sạn (trang khách gửi slug) để phía đối tác truy vấn được
-        Hotel hotel = resolveBookingHotel(input.getHotelId());
-        RoomType roomType = resolveBookingRoomType(input.getRoomTypeId(), hotel);
-        if (input.getAdults() > roomType.getMaxAdults() * rooms) {
-            throw new BadRequestException("Hạng phòng " + roomType.getName() + " tối đa " + roomType.getMaxAdults() + " người lớn/phòng.");
-        }
+        CheckoutContext context = validateCheckout(input);
 
         // Giữ phòng (khóa tồn kho) và lấy giá thật theo từng đêm
-        BigDecimal stayPricePerRoom = inventoryReservationService.hold(roomType.getId(), checkIn, checkOut, rooms);
-        BigDecimal subtotal = stayPricePerRoom.multiply(BigDecimal.valueOf(rooms));
-        BigDecimal pricePerNight = stayPricePerRoom.divide(BigDecimal.valueOf(nights), 0, RoundingMode.HALF_UP);
-        BigDecimal taxes = subtotal.multiply(TAX_RATE).setScale(0, RoundingMode.HALF_UP);
-
-        PromotionVoucher voucher = resolveVoucher(input.getPromoCode(), hotel, roomType, checkIn, (int) nights, subtotal);
-        BigDecimal promoDiscount = voucher != null ? voucherDiscount(voucher, subtotal) : BigDecimal.ZERO;
-
-        boolean usePoints = Boolean.TRUE.equals(input.getUseMeGoPoints());
-        if (usePoints && user.getLoyaltyPoints() < POINTS_PER_USE) {
-            throw new BadRequestException("Bạn không đủ " + POINTS_PER_USE + " điểm MeGo Club.");
-        }
-        BigDecimal pointsDiscount = usePoints ? POINTS_DISCOUNT : BigDecimal.ZERO;
-
-        BigDecimal totalDiscount = promoDiscount.add(pointsDiscount);
-        BigDecimal total = subtotal.add(taxes).subtract(totalDiscount);
-        if (total.compareTo(BigDecimal.ZERO) < 0) total = BigDecimal.ZERO;
+        BigDecimal stayPricePerRoom = inventoryReservationService.hold(
+                context.roomType().getId(), context.checkIn(), context.checkOut(), context.rooms());
+        BookingAmounts amounts = calculateBookingAmounts(user, input, context, stayPricePerRoom);
 
         String bookingCode = "MEGO-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         LocalDateTime holdUntil = LocalDateTime.now().plusMinutes(HOLD_MINUTES);
@@ -254,29 +237,30 @@ public class CustomerService {
         Booking booking = Booking.builder()
                 .bookingCode(bookingCode)
                 .userId(user.getId())
-                .hotelId(String.valueOf(hotel.getId()))
-                .hotelName(hotel.getName())
-                .hotelAddress(hotel.getAddress())
-                .hotelImageUrl(primaryImageUrl(hotel))
-                .roomTypeId(String.valueOf(roomType.getId()))
-                .roomName(roomType.getName())
-                .voucherCode(voucher != null ? voucher.getCode() : null)
+                .hotelId(String.valueOf(context.hotel().getId()))
+                .hotelName(context.hotel().getName())
+                .hotelAddress(context.hotel().getAddress())
+                .hotelImageUrl(primaryImageUrl(context.hotel()))
+                .roomTypeId(String.valueOf(context.roomType().getId()))
+                .roomName(context.roomType().getName())
+                .voucherCode(amounts.promoCode())
                 .inventoryState(BookingInventoryService.HELD)
-                .pointsUsed(usePoints ? POINTS_PER_USE : null)
+                .pointsUsed(amounts.usePoints() ? POINTS_PER_USE : null)
                 .adults(input.getAdults())
                 .children(input.getChildren())
                 .status(BookingStatus.PENDING_PAYMENT)
                 .paymentStatus("UNPAID")
                 .paymentMethod("Chưa chọn")
-                .checkInDate(checkIn)
-                .checkOutDate(checkOut)
-                .numberOfNights((int) nights)
-                .numberOfRooms(rooms)
+                .checkInDate(context.checkIn())
+                .checkOutDate(context.checkOut())
+                .numberOfNights((int) context.nights())
+                .numberOfRooms(context.rooms())
                 .numberOfGuests(input.getAdults() + input.getChildren())
-                .pricePerNight(pricePerNight)
-                .taxes(taxes)
-                .discount(totalDiscount)
-                .total(total)
+                .pricePerNight(amounts.pricePerNight())
+                .subtotal(amounts.subtotal())
+                .taxes(amounts.taxes())
+                .discount(amounts.discount())
+                .total(amounts.total())
                 .holdUntil(holdUntil)
                 .reviewed(false)
                 .contactName(input.getFullName() != null ? input.getFullName() : user.getFullName())
@@ -289,10 +273,11 @@ public class CustomerService {
                 .build();
 
         bookingRepository.save(booking);
-        redisBookingHoldService.releaseTemporaryHold(user.getId(), roomType.getId(), checkIn, checkOut);
+        redisBookingHoldService.releaseTemporaryHold(
+                user.getId(), context.roomType().getId(), context.checkIn(), context.checkOut());
 
         // Trừ điểm sau khi đơn đã lưu, ghi đúng mã đơn thật
-        if (usePoints) {
+        if (amounts.usePoints()) {
             user.setLoyaltyPoints(user.getLoyaltyPoints() - POINTS_PER_USE);
             userRepository.save(user);
             pointHistoryRepository.save(PointHistory.builder()
@@ -306,6 +291,65 @@ public class CustomerService {
         log.info("[CustomerService] Đã tạo booking mới: {} cho user: {}", bookingCode, user.getEmail());
         notifyOnBookingCreated(booking, user);
         return mapToBookingDto(booking);
+    }
+
+    @Transactional(readOnly = true)
+    public BookingQuoteDto quoteBooking(CheckoutInputDto input) {
+        User user = getCurrentUser();
+        CheckoutContext context = validateCheckout(input);
+        BigDecimal stayPricePerRoom = inventoryReservationService.quote(
+                context.roomType().getId(), context.checkIn(), context.checkOut(), context.rooms());
+        BookingAmounts amounts = calculateBookingAmounts(user, input, context, stayPricePerRoom);
+        return BookingQuoteDto.builder()
+                .subtotal(amounts.subtotal())
+                .taxes(amounts.taxes())
+                .promotionDiscount(amounts.promotionDiscount())
+                .pointsDiscount(amounts.pointsDiscount())
+                .discount(amounts.discount())
+                .total(amounts.total())
+                .build();
+    }
+
+    private CheckoutContext validateCheckout(CheckoutInputDto input) {
+        LocalDate checkIn = parseDate(input.getCheckIn(), "nhận phòng");
+        LocalDate checkOut = parseDate(input.getCheckOut(), "trả phòng");
+        if (checkIn.isBefore(LocalDate.now())) {
+            throw new BadRequestException("Ngày nhận phòng không được ở quá khứ.");
+        }
+        long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
+        if (nights < 1) throw new BadRequestException("Ngày trả phòng phải sau ngày nhận phòng.");
+        if (nights > MAX_NIGHTS) throw new BadRequestException("Mỗi đơn đặt tối đa " + MAX_NIGHTS + " đêm.");
+
+        int rooms = input.getRooms();
+        if (rooms < 1 || rooms > MAX_ROOMS) throw new BadRequestException("Số phòng phải từ 1 đến " + MAX_ROOMS + ".");
+        if (input.getAdults() < 1 || input.getChildren() < 0) throw new BadRequestException("Số khách không hợp lệ.");
+
+        Hotel hotel = resolveBookingHotel(input.getHotelId());
+        RoomType roomType = resolveBookingRoomType(input.getRoomTypeId(), hotel);
+        if (input.getAdults() > roomType.getMaxAdults() * rooms) {
+            throw new BadRequestException("Hạng phòng " + roomType.getName() + " tối đa " + roomType.getMaxAdults() + " người lớn/phòng.");
+        }
+        return new CheckoutContext(hotel, roomType, checkIn, checkOut, nights, rooms);
+    }
+
+    private BookingAmounts calculateBookingAmounts(User user, CheckoutInputDto input,
+                                                    CheckoutContext context, BigDecimal stayPricePerRoom) {
+        BigDecimal subtotal = stayPricePerRoom.multiply(BigDecimal.valueOf(context.rooms()));
+        BigDecimal taxes = subtotal.multiply(TAX_RATE).setScale(0, RoundingMode.HALF_UP);
+        AppliedPromotion promotion = resolvePromotion(input.getPromoCode(), context, subtotal);
+
+        boolean usePoints = Boolean.TRUE.equals(input.getUseMeGoPoints());
+        if (usePoints && user.getLoyaltyPoints() < POINTS_PER_USE) {
+            throw new BadRequestException("Bạn không đủ " + POINTS_PER_USE + " điểm MeGo Club.");
+        }
+        BigDecimal pointsDiscount = usePoints ? POINTS_DISCOUNT : BigDecimal.ZERO;
+        BigDecimal discount = promotion.discount().add(pointsDiscount);
+        BigDecimal total = subtotal.add(taxes).subtract(discount).max(BigDecimal.ZERO);
+        BigDecimal pricePerNight = stayPricePerRoom.divide(
+                BigDecimal.valueOf(context.nights()), 0, RoundingMode.HALF_UP);
+        return new BookingAmounts(
+                subtotal, taxes, promotion.code(), promotion.discount(), pointsDiscount,
+                discount, total, pricePerNight, usePoints);
     }
 
     /**
@@ -718,17 +762,16 @@ public class CustomerService {
         if (rawCode == null || rawCode.isBlank()) return null;
         String code = rawCode.trim().toUpperCase();
         PromotionVoucher v = promotionVoucherRepository.findByHotelIdAndCode(hotel.getId(), code)
-                .or(() -> promotionVoucherRepository.findByCodeAndScope(code, com.mego.backend.promotion.internal.domain.VoucherScope.PLATFORM))
-                .orElseThrow(() -> new BadRequestException("Mã khuyến mãi không tồn tại hoặc không áp dụng cho khách sạn này."));
+                .or(() -> promotionVoucherRepository.findByCodeAndScope(
+                        code, com.mego.backend.promotion.internal.domain.VoucherScope.PLATFORM))
+                .orElse(null);
+        if (v == null) return null;
         LocalDate today = LocalDate.now();
         if (!v.isActive()) throw new BadRequestException("Mã khuyến mãi đã ngừng áp dụng.");
         if (v.getStartDate() != null && today.isBefore(v.getStartDate())) throw new BadRequestException("Mã khuyến mãi chưa đến thời gian áp dụng.");
         if (v.getEndDate() != null && today.isAfter(v.getEndDate())) throw new BadRequestException("Mã khuyến mãi đã hết hạn.");
         if (v.getUsageLimit() != null && v.getUsedCount() >= v.getUsageLimit()) throw new BadRequestException("Mã khuyến mãi đã hết lượt sử dụng.");
         if (nights < v.getMinNights()) throw new BadRequestException("Mã khuyến mãi yêu cầu tối thiểu " + v.getMinNights() + " đêm.");
-        if (v.getMinOrderAmount() != null && subtotal.compareTo(v.getMinOrderAmount()) < 0) {
-            throw new BadRequestException("Đơn tối thiểu " + v.getMinOrderAmount().setScale(0, RoundingMode.HALF_UP).toPlainString() + "₫ để dùng mã này.");
-        }
         if (v.getRoomTypeIds() != null && !v.getRoomTypeIds().isEmpty() && !v.getRoomTypeIds().contains(roomType.getId())) {
             throw new BadRequestException("Mã khuyến mãi không áp dụng cho hạng phòng " + roomType.getName() + ".");
         }
@@ -737,6 +780,35 @@ public class CustomerService {
             throw new BadRequestException("Mã khuyến mãi không áp dụng cho ngày nhận phòng đã chọn.");
         }
         return v;
+    }
+
+    private AppliedPromotion resolvePromotion(String rawCode, CheckoutContext context, BigDecimal subtotal) {
+        if (rawCode == null || rawCode.isBlank()) {
+            return new AppliedPromotion(null, BigDecimal.ZERO);
+        }
+        String code = rawCode.trim().toUpperCase(Locale.ROOT);
+        PromotionVoucher voucher = resolveVoucher(
+                code, context.hotel(), context.roomType(), context.checkIn(), (int) context.nights(), subtotal);
+        if (voucher != null) {
+            return new AppliedPromotion(voucher.getCode(), voucherDiscount(voucher, subtotal));
+        }
+        return new AppliedPromotion(code, customerPromoDiscount(code, subtotal));
+    }
+
+    private static BigDecimal customerPromoDiscount(String code, BigDecimal subtotal) {
+        LocalDate expiry;
+        BigDecimal discount;
+        if ("MEGO2026".equals(code)) {
+            expiry = LocalDate.of(2026, 12, 31);
+            discount = BigDecimal.valueOf(100_000);
+        } else if ("SUMMER200".equals(code)) {
+            expiry = LocalDate.of(2026, 8, 31);
+            discount = BigDecimal.valueOf(200_000);
+        } else {
+            throw new BadRequestException("Mã khuyến mãi không tồn tại cho khách sạn này.");
+        }
+        if (LocalDate.now().isAfter(expiry)) throw new BadRequestException("Mã khuyến mãi đã hết hạn.");
+        return discount.min(subtotal);
     }
 
     private static BigDecimal voucherDiscount(PromotionVoucher v, BigDecimal subtotal) {
@@ -1120,8 +1192,8 @@ public class CustomerService {
         LoyaltyDto loyalty = getLoyalty();
 
         List<Map<String, Object>> promoCodes = List.of(
-                Map.of("code", "MEGO2026", "description", "Giảm 100.000₫ cho thành viên mới", "minValue", 1000000, "discount", 100000, "expiresAt", "2026-12-31", "usesLeft", 5),
-                Map.of("code", "SUMMER200", "description", "Giảm 200.000₫ kỳ nghỉ hè", "minValue", 2000000, "discount", 200000, "expiresAt", "2026-08-31", "usesLeft", 2)
+                Map.of("code", "MEGO2026", "description", "Giảm 100.000₫ cho thành viên mới", "discount", 100000, "expiresAt", "2026-12-31", "usesLeft", 5),
+                Map.of("code", "SUMMER200", "description", "Giảm 200.000₫ kỳ nghỉ hè", "discount", 200000, "expiresAt", "2026-08-31", "usesLeft", 2)
         );
 
         Map<String, String> bankTransferInfo = Map.of(
@@ -1222,8 +1294,12 @@ public class CustomerService {
                 .hotelImageUrl(b.getHotelImageUrl())
                 .roomName(b.getRoomName())
                 .pricePerNight(b.getPricePerNight())
+                .subtotal(b.getSubtotal())
                 .taxes(b.getTaxes())
                 .discount(b.getDiscount())
+                .promotionDiscount(promotionDiscountFor(b))
+                .pointsDiscount(b.getPointsUsed() != null && b.getPointsUsed() > 0
+                        ? POINTS_DISCOUNT : BigDecimal.ZERO)
                 .total(b.getTotal())
                 .paymentMethod(b.getPaymentMethod())
                 .paymentStatus(b.getPaymentStatus())
@@ -1246,5 +1322,13 @@ public class CustomerService {
                 .cancellationRefund(b.getCancellationRefund())
                 .cancellationNote(b.getCancellationNote())
                 .build();
+    }
+
+    private static BigDecimal promotionDiscountFor(Booking booking) {
+        BigDecimal discount = booking.getDiscount() != null ? booking.getDiscount() : BigDecimal.ZERO;
+        if (booking.getPointsUsed() != null && booking.getPointsUsed() > 0) {
+            discount = discount.subtract(POINTS_DISCOUNT);
+        }
+        return discount.max(BigDecimal.ZERO);
     }
 }

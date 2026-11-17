@@ -81,6 +81,9 @@ public class Booking extends BaseEntity {
     @Column(name = "price_per_night", precision = 15, scale = 2)
     private BigDecimal pricePerNight;
 
+    @Column(name = "subtotal", precision = 15, scale = 2)
+    private BigDecimal subtotal;
+
     @Column(name = "taxes", precision = 15, scale = 2)
     private BigDecimal taxes;
 

@@ -113,7 +113,7 @@ export const HotelCard = ({ hotel }: HotelCardProps) => {
           {/* Top-Left Badge */}
           {isSale && (
             <span className="absolute top-2.5 left-2.5 px-2 py-1 rounded-md bg-[#1677FF] text-white text-[11px] font-bold shadow-xs flex items-center gap-1">
-              % Tiết kiệm {hotel.discountPercent}%
+              % Giảm đến {hotel.discountPercent}%
             </span>
           )}
           {isBestSeller && (
