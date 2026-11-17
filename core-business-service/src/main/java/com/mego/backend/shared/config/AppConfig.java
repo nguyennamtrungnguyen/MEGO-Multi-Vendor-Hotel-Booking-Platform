@@ -82,6 +82,16 @@ public class AppConfig {
 
                 // ── Customer APIs: bắt buộc đăng nhập (trừ cấu hình giá dùng ở trang đặt phòng) ─
                 .requestMatchers(HttpMethod.GET, "/api/customer/pricing-config").permitAll()
+                .requestMatchers(
+                        "/api/customer/bookings/bank-transfer",
+                        "/api/customer/bookings/*/payment-info",
+                        "/api/customer/bookings/*/payment-state",
+                        "/api/customer/bookings/*/claim-transfer",
+                        "/api/customer/bookings/*/payment-report",
+                        "/api/customer/bookings/*/cancel-flow",
+                        "/api/customer/promo/validate",
+                        "/api/customer/v2/notifications/**"
+                ).hasRole("CUSTOMER")
                 .requestMatchers("/api/customer/**").authenticated()
 
                 // ── Partner APIs ────────────────────────────────────────────────

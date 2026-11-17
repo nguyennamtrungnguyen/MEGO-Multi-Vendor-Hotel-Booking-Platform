@@ -2,6 +2,7 @@ package com.mego.backend.shared.exception;
 
 import com.mego.backend.shared.dto.MessageResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -70,6 +71,25 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<MessageResponse> handleBadRequest(BadRequestException ex) {
         return ResponseEntity.badRequest().body(new MessageResponse(ex.getMessage()));
+    }
+
+    /** Xung đột trạng thái hoặc cập nhật đồng thời – trả 409 kèm latestStatus nếu có. */
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleConflict(ConflictException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("message", ex.getMessage());
+        if (ex.getLatestStatus() != null) {
+            body.put("latestStatus", ex.getLatestStatus());
+        }
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    /** Xung đột ghi đồng thời (@Version) – trả 409. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleOptimisticLock(OptimisticLockingFailureException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("message", "Trạng thái đơn đã thay đổi, vui lòng tải lại và kiểm tra lại.");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
     /** Lỗi nghiệp vụ (email trùng, OTP sai...) – trả 400. */

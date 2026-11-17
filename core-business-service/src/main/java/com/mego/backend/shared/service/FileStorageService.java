@@ -43,11 +43,14 @@ public class FileStorageService {
         return store(file, ALLOWED_EXTENSIONS, 0);
     }
 
-    /**
-     * Lưu file với danh sách đuôi cho phép và giới hạn dung lượng riêng (maxBytes ≤ 0 = không giới hạn thêm).
-     * Dùng cho ticket hỗ trợ (cho phép .log/.txt/.json) và giấy tờ đăng ký đối tác (≤ 15MB).
-     */
     public UploadResponseDto store(MultipartFile file, Set<String> allowedExtensions, long maxBytes) {
+        return store(file, null, allowedExtensions, maxBytes);
+    }
+
+    /**
+     * Lưu file vào thư mục con (VD: "receipts") với danh sách đuôi cho phép và giới hạn dung lượng.
+     */
+    public UploadResponseDto store(MultipartFile file, String subDir, Set<String> allowedExtensions, long maxBytes) {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("Tập tin tải lên không được rỗng.");
         }
@@ -71,10 +74,24 @@ public class FileStorageService {
         }
 
         String safeFileName = UUID.randomUUID().toString() + (extension.isEmpty() ? "" : "." + extension);
+        String cleanSubDir = (subDir != null && !subDir.isBlank())
+                ? subDir.replace("\\", "/").replaceAll("^/+|/+$", "")
+                : null;
+        if (cleanSubDir != null && cleanSubDir.contains("..")) {
+            throw new BadRequestException("Thư mục lưu trữ không hợp lệ.");
+        }
 
         try {
-            Path destinationFile = this.rootLocation.resolve(safeFileName).normalize().toAbsolutePath();
-            if (!destinationFile.getParent().equals(this.rootLocation.toAbsolutePath())) {
+            Path targetDir = cleanSubDir == null
+                    ? this.rootLocation
+                    : this.rootLocation.resolve(cleanSubDir).normalize().toAbsolutePath();
+            if (!targetDir.startsWith(this.rootLocation.toAbsolutePath())) {
+                throw new BadRequestException("Thư mục lưu trữ không hợp lệ.");
+            }
+            Files.createDirectories(targetDir);
+
+            Path destinationFile = targetDir.resolve(safeFileName).normalize().toAbsolutePath();
+            if (!destinationFile.getParent().equals(targetDir)) {
                 throw new BadRequestException("Tên tập tin không hợp lệ.");
             }
 
@@ -82,7 +99,9 @@ public class FileStorageService {
                 Files.copy(inputStream, destinationFile, StandardCopyOption.REPLACE_EXISTING);
             }
 
-            String publicUrl = "/uploads/" + safeFileName;
+            String publicUrl = cleanSubDir == null
+                    ? "/uploads/" + safeFileName
+                    : "/uploads/" + cleanSubDir + "/" + safeFileName;
             log.info("[FileStorageService] File stored successfully: {} -> {}", originalFilename, publicUrl);
 
             return UploadResponseDto.builder()
