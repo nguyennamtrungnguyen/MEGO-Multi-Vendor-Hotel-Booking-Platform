@@ -19,17 +19,39 @@ export const AdminLayout: React.FC = () => {
       ]);
 
       if (Array.isArray(partnersData)) {
+        // Chỉ đếm hồ sơ đối tác ở trạng thái "Chờ thẩm định" (PENDING / VERIFYING)
         const count = partnersData.filter((p: any) => {
-          const s = (p.status || p.approvalStatus || "").toUpperCase();
-          return s === "PENDING" || s === "VERIFYING" || s === "NEEDS_REVISION" || s === "NEED_DOCS";
+          const raw = String(p.status || p.approvalStatus || "").toUpperCase();
+          if (
+            raw === "APPROVED" ||
+            raw === "REJECTED" ||
+            raw === "NEEDS_REVISION" ||
+            raw === "NEED_DOCS" ||
+            raw === "SUSPENDED"
+          ) {
+            return false;
+          }
+          return true;
         }).length;
         setPendingPartnersCount(count);
       }
 
       if (Array.isArray(hotelsData)) {
+        // Chỉ đếm hồ sơ khách sạn ở trạng thái "Chờ xét duyệt" (PENDING)
         const count = hotelsData.filter((h: any) => {
-          const s = (h.status || h.approvalStatus || "").toUpperCase();
-          return s === "PENDING" || s === "SUSPENDED" || s === "NEEDS_REVISION";
+          const raw = String(h.approvalStatus || h.status || "").toUpperCase();
+          if (
+            raw === "APPROVED" ||
+            raw === "LIVE" ||
+            raw === "ACTIVE" ||
+            raw === "NEEDS_REVISION" ||
+            raw === "SUSPENDED" ||
+            raw === "REVISION" ||
+            raw === "REJECTED"
+          ) {
+            return false;
+          }
+          return true;
         }).length;
         setPendingHotelsCount(count);
       }
@@ -40,6 +62,11 @@ export const AdminLayout: React.FC = () => {
 
   useEffect(() => {
     loadCounts();
+    const handleCountsChanged = () => loadCounts();
+    window.addEventListener("mego_admin_counts_changed", handleCountsChanged);
+    return () => {
+      window.removeEventListener("mego_admin_counts_changed", handleCountsChanged);
+    };
   }, [location.pathname]);
 
   return (
