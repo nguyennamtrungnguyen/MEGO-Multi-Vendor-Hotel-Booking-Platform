@@ -265,7 +265,7 @@ export const HotelDetailPage = () => {
     setSearchParams(nextParams, { replace: true, preventScrollReset: true });
   };
 
-  const handleOpenBooking = (room: HotelRoom, quantity: number) => {
+  const handleOpenBooking = async (room: HotelRoom, quantity: number) => {
     if (!hotel) return;
 
     if (!isAuthenticated) {
@@ -285,20 +285,39 @@ export const HotelDetailPage = () => {
       return;
     }
 
-    navigate("/customer/bookingform", {
-      state: {
+    try {
+      await customerApiMethods.holdRoomTemporarily({
         hotelId: hotel.id,
-        hotelName: hotel.name,
-        hotelImageUrl: hotel.coverImage,
         roomTypeId: room.id,
-        roomName: room.name,
-        roomPricePerNight: room.pricePerNight,
         checkIn,
         checkOut,
         rooms: quantity,
-        guests,
-      },
-    });
+        adults: guests,
+      });
+
+      const holdUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      navigate("/customer/bookingform", {
+        state: {
+          hotelId: hotel.id,
+          hotelName: hotel.name,
+          hotelImageUrl: hotel.coverImage,
+          roomTypeId: room.id,
+          roomName: room.name,
+          roomPricePerNight: room.pricePerNight,
+          checkIn,
+          checkOut,
+          rooms: quantity,
+          guests,
+          holdUntil,
+        },
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Phòng này vừa được khách hàng khác giữ chỗ. Vui lòng chọn phòng hoặc ngày khác!";
+      toast.error(message, { position: "top-right", autoClose: 4500 });
+    }
   };
 
   // 4. Hotel Not Found State
