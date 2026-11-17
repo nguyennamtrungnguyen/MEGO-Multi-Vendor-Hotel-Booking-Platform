@@ -1,6 +1,7 @@
 package com.mego.backend.admin.internal.controller;
 
 import com.mego.backend.admin.internal.dto.AdminUserDto;
+import com.mego.backend.admin.internal.dto.CreateAdminStaffRequest;
 import com.mego.backend.admin.internal.dto.SuspendUserRequest;
 import com.mego.backend.admin.internal.service.AdminUserService;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,14 @@ public class AdminUserController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String search) {
         return ResponseEntity.ok(adminUserService.getAllUsers(role, status, search));
+    }
+
+    @PostMapping
+    public ResponseEntity<AdminUserDto> createStaffUser(
+            @RequestBody CreateAdminStaffRequest request,
+            @AuthenticationPrincipal Object principal) {
+        String adminEmail = principal != null ? principal.toString() : "admin@mego.vn";
+        return ResponseEntity.ok(adminUserService.createStaffUser(request, adminEmail));
     }
 
     @PostMapping("/{id}/suspend")

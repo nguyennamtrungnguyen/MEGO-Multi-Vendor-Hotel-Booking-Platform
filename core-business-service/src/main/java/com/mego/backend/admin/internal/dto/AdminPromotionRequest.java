@@ -15,8 +15,12 @@ public class AdminPromotionRequest {
     private String discountDisplay;
     private String discountMaxDisplay;
     private String minSpendDisplay;
-    private int usageLimit;
+    private Integer usageLimit;
     private String budgetTotalDisplay;
     private String status; // active, scheduled, paused
+
+    public int getUsageLimit() {
+        return usageLimit != null ? usageLimit : 1000;
+    }
 }
 

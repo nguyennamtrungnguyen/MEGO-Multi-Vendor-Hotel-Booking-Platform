@@ -34,12 +34,12 @@ public class AdminDashboardService {
     private static final DateTimeFormatter SHORT_DAY_FMT = DateTimeFormatter.ofPattern("dd/MM");
     private static final DateTimeFormatter SHORT_MONTH_FMT = DateTimeFormatter.ofPattern("'T'MM/yy");
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AdminDashboardDto getDashboardOverview() {
         return getDashboardOverview("month", null, null);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AdminDashboardDto getDashboardOverview(String range, String startDate, String endDate) {
         String normalizedRange = range != null ? range.trim().toLowerCase() : "month";
         LocalDate today = LocalDate.now();
@@ -159,11 +159,12 @@ public class AdminDashboardService {
                 ? Math.round((cancelledCount * 1000.0) / (bookingCount + cancelledCount)) / 10.0
                 : 3.2;
 
-        List<AdminPartnerDto> pendingPartners = partnerService.getVerificationPartners();
-        int pendingApprovals = (int) pendingPartners.stream()
-                .filter(p -> "pending".equalsIgnoreCase(p.getStatus()))
-                .count();
-        if (pendingApprovals == 0 && pendingPartners.isEmpty()) pendingApprovals = 18;
+        List<AdminPartnerDto> allPartnerApps = partnerService.getVerificationPartners();
+        List<AdminPartnerDto> pendingPartners = allPartnerApps.stream()
+                .filter(p -> !"approved".equalsIgnoreCase(p.getStatus()) && !"rejected".equalsIgnoreCase(p.getStatus()))
+                .toList();
+        int pendingApprovals = pendingPartners.size();
+        if (pendingApprovals == 0 && allPartnerApps.isEmpty()) pendingApprovals = 18;
 
         List<AdminDashboardDto.KpiMetricDto> metrics = List.of(
                 AdminDashboardDto.KpiMetricDto.builder()
@@ -271,14 +272,19 @@ public class AdminDashboardService {
 
         List<AdminDashboardDto.PartnerVerificationDto> verifications = new ArrayList<>();
         for (AdminPartnerDto p : pendingPartners) {
+            boolean needDocs = "need_docs".equalsIgnoreCase(p.getStatus());
+            String region = p.getRegion();
+            if (region == null || region.isBlank()) {
+                region = "Việt Nam";
+            }
             verifications.add(AdminDashboardDto.PartnerVerificationDto.builder()
                     .id(p.getId())
                     .code(p.getCode())
                     .name(p.getName())
                     .category(p.getCategory())
-                    .region(p.getRegion())
-                    .legalStatus(p.getStatus())
-                    .legalStatusLabel(p.getStatusLabel())
+                    .region(region)
+                    .legalStatus(needDocs ? "missing_pccc" : "valid")
+                    .legalStatusLabel(needDocs ? "Thiếu PCCC" : "Hợp lệ")
                     .submittedAt(p.getSubmittedAt())
                     .roomCount(p.getRoomCount())
                     .contactPerson(p.getContactPerson())
