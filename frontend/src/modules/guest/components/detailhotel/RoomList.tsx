@@ -8,6 +8,7 @@ interface RoomListProps {
   rooms?: HotelRoom[];
   nightsCount: number;
   checkInDate: string;
+  guests?: number;
   selectedRoomId?: string;
   selectedQuantities: Record<string, number>;
   onSelectRoom: (room: HotelRoom, quantity: number) => void;
@@ -20,6 +21,7 @@ export const RoomList = ({
   rooms = [],
   nightsCount,
   checkInDate,
+  guests = 2,
   selectedRoomId,
   selectedQuantities,
   onSelectRoom,
@@ -98,6 +100,7 @@ export const RoomList = ({
               hotelId={hotelId}
               room={room}
               nightsCount={nightsCount}
+              guests={guests}
               selectedRoomId={selectedRoomId}
               selectedQuantities={selectedQuantities}
               onSelectRoom={onSelectRoom}
