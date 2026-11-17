@@ -192,6 +192,30 @@ export const customerApiMethods = {
     return read((data) => data.bookings.find((item) => item.id === id || item.bookingCode === id));
   },
 
+  holdRoomTemporarily: async (input: {
+    hotelId: string;
+    roomTypeId: string;
+    checkIn: string;
+    checkOut: string;
+    rooms: number;
+    adults: number;
+  }): Promise<{ holdUntil?: string; redisHoldUntil?: string; ttlSeconds?: number }> => {
+    try {
+      const res = await apiClient.post<{ holdUntil?: string; redisHoldUntil?: string; ttlSeconds?: number }>(
+        "/customer/bookings/hold",
+        input,
+      );
+      if (res.data) return res.data;
+    } catch (e) {
+      rethrowClientError(e);
+      console.warn("[customerApi] Fallback holdRoomTemporarily:", e);
+    }
+    return {
+      holdUntil: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      ttlSeconds: 600,
+    };
+  },
+
   createBooking: async (input: CheckoutInput): Promise<CustomerBooking> => {
     try {
       const res = await apiClient.post<CustomerBooking>("/customer/bookings", input);
