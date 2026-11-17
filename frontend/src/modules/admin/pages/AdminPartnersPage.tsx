@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
+import { VerificationChecklist } from "../components/verification";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -1543,68 +1544,57 @@ export const AdminPartnersPage: React.FC = () => {
           </div>
         </div>
 
-        {/* C. Bố cục 3 Cột: Navigation (Trái) | Nội dung (Giữa) | Thẩm định (Phải) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* CỘT TRÁI (3 cols) – Navigation 6 mục */}
-          <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-3 space-y-1.5">
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-3 py-2">
-              Danh mục thẩm định
-            </div>
+        {/* Horizontal Navigation Tabs (Đồng bộ chuẩn UI Quản lý Khách sạn) */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-1.5 flex items-center gap-1 overflow-x-auto">
+          {[
+            { key: "overview", label: "1. Tổng quan", badge: null },
+            { key: "business", label: "2. Thông tin doanh nghiệp", badge: null },
+            { key: "representative", label: "3. Người đại diện", badge: null },
+            { key: "bank", label: "4. Tài khoản ngân hàng", badge: null },
+            { key: "legal", label: "5. Hồ sơ pháp lý", badge: selectedPartner.documents.length },
+            { key: "history", label: "6. Lịch sử xét duyệt", badge: selectedPartner.history?.length || 0 },
+          ].map((tab) => {
+            const isActive = activeSection === tab.key;
+            const navSt = getNavStatus(tab.key as DetailSectionKey);
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveSection(tab.key as DetailSectionKey)}
+                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-2 cursor-pointer ${
+                  isActive
+                    ? "bg-blue-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {navSt === "COMPLETED" && (
+                  <span
+                    className={`w-3.5 h-3.5 rounded-full text-[9px] flex items-center justify-center font-black ${
+                      isActive ? "bg-white text-emerald-600" : "bg-emerald-100 text-emerald-700"
+                    }`}
+                  >
+                    ✓
+                  </span>
+                )}
+                {typeof tab.badge === "number" && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                      isActive ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-            {[
-              { key: "overview", label: "1. Tổng quan hồ sơ", icon: "📊" },
-              { key: "business", label: "2. Thông tin doanh nghiệp", icon: "🏢" },
-              { key: "representative", label: "3. Người đại diện pháp luật", icon: "👤" },
-              { key: "bank", label: "4. Tài khoản ngân hàng", icon: "💳" },
-              { key: "legal", label: "5. Hồ sơ pháp lý & PCCC", icon: "📄" },
-              { key: "history", label: "6. Lịch sử xét duyệt", icon: "🕒" },
-            ].map((nav) => {
-              const active = activeSection === nav.key;
-              const navSt = getNavStatus(nav.key as DetailSectionKey);
-
-              return (
-                <button
-                  key={nav.key}
-                  type="button"
-                  onClick={() => setActiveSection(nav.key as DetailSectionKey)}
-                  className={`w-full text-left p-3 rounded-xl text-xs font-bold transition-all flex items-center justify-between gap-2 ${
-                    active
-                      ? "bg-blue-600 text-white shadow-xs"
-                      : "text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 truncate">
-                    <span>{nav.icon}</span>
-                    <span className="truncate">{nav.label}</span>
-                  </div>
-
-                  {navSt === "COMPLETED" && (
-                    <span
-                      className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-black ${
-                        active ? "bg-white text-emerald-600" : "bg-emerald-100 text-emerald-700"
-                      }`}
-                      title="Đã hoàn thành kiểm tra"
-                    >
-                      ✓
-                    </span>
-                  )}
-                  {navSt === "HAS_ISSUES" && (
-                    <span
-                      className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-black ${
-                        active ? "bg-white text-rose-600" : "bg-rose-100 text-rose-700"
-                      }`}
-                      title="Có vấn đề cần xử lý"
-                    >
-                      !
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* CỘT GIỮA (6 cols) – Nội dung chi tiết theo mục đang chọn */}
-          <div className="lg:col-span-6 space-y-6">
+        {/* ── BỐ CỤC 2 CỘT: NỘI DUNG (2 COLS) + CHECKLIST CỐ ĐỊNH (1 COL) ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* CỘT TRÁI (2 cols) – Nội dung chi tiết theo mục đang chọn */}
+          <div className="lg:col-span-2 space-y-6">
             {/* ── TAB 1: TỔNG QUAN HỒ SƠ ───────────────────────────────────── */}
             {activeSection === "overview" && (
               <div className="space-y-6">
@@ -2055,96 +2045,30 @@ export const AdminPartnersPage: React.FC = () => {
             )}
           </div>
 
-          {/* CỘT PHẢI (3 cols) – Khu vực kiểm tra của Admin (Sticky Sidebar) */}
-          <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4 lg:sticky lg:top-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-sm font-black text-slate-900">Checklist Thẩm định</h3>
-                <p className="text-[11px] text-slate-500 mt-0.5">Xác minh 4 tiêu chí bắt buộc</p>
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-black text-xs">
-                {checklistStats.percent}%
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {CHECKLIST_CRITERIA.map((criterion) => {
-                const st = currentChecklist[criterion.key] || "UNCHECKED";
-
-                return (
-                  <div
-                    key={criterion.key}
-                    className={`p-3 rounded-xl border transition-colors ${
-                      st === "VALID"
-                        ? "bg-emerald-50/40 border-emerald-200"
-                        : st === "INVALID"
-                        ? "bg-rose-50/40 border-rose-200"
-                        : "bg-slate-50/70 border-slate-200/80"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-1.5">
-                      <div>
-                        <div className="text-xs font-bold text-slate-900">
-                          {criterion.label} <span className="text-rose-500">*</span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          {criterion.description}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setActiveSection(criterion.sectionTarget)}
-                        className="text-[10px] font-bold text-blue-600 hover:underline shrink-0"
-                      >
-                        Xem →
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-200/50">
-                      <button
-                        type="button"
-                        onClick={() => updateChecklistCriterion(criterion.key, "VALID")}
-                        className={`flex-1 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                          st === "VALID"
-                            ? "bg-emerald-600 text-white"
-                            : "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
-                        }`}
-                      >
-                        ✓ Hợp lệ
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateChecklistCriterion(criterion.key, "INVALID")}
-                        className={`flex-1 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                          st === "INVALID"
-                            ? "bg-rose-600 text-white"
-                            : "bg-white text-rose-700 border border-rose-200 hover:bg-rose-50"
-                        }`}
-                      >
-                        ✕ Không hợp lệ
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Admin Private Note */}
-            <div className="space-y-1.5 pt-2 border-t border-slate-100 text-xs">
-              <label className="font-bold text-slate-700 block">Ghi chú nội bộ Admin</label>
-              <textarea
-                rows={3}
-                value={adminNotesByPartner[selectedPartner.id] || ""}
-                onChange={(e) =>
-                  setAdminNotesByPartner((prev) => ({
-                    ...prev,
-                    [selectedPartner.id]: e.target.value,
-                  }))
-                }
-                placeholder="Nhập ghi chú thẩm định riêng của bạn (chỉ Admin xem được)..."
-                className="w-full p-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              />
-            </div>
+          {/* CỘT PHẢI (1 col): Persistent Sticky Verification Checklist */}
+          <div className="lg:col-span-1">
+            <VerificationChecklist
+              title="Checklist Thẩm định Đối tác"
+              subtitle="Xác minh các tiêu chí pháp lý trước khi phê duyệt"
+              criteria={CHECKLIST_CRITERIA.map((c) => ({
+                key: c.key,
+                label: c.label,
+                description: c.description,
+                required: c.required,
+                tabTarget: c.sectionTarget,
+              }))}
+              checklistState={currentChecklist}
+              onUpdateCriterion={updateChecklistCriterion}
+              onMarkAllValid={markAllChecklistValid}
+              onNavigateTab={(tabKey) => setActiveSection(tabKey as DetailSectionKey)}
+              adminNote={adminNotesByPartner[selectedPartner.id] || ""}
+              onAdminNoteChange={(note) =>
+                setAdminNotesByPartner((prev) => ({
+                  ...prev,
+                  [selectedPartner.id]: note,
+                }))
+              }
+            />
           </div>
         </div>
 
