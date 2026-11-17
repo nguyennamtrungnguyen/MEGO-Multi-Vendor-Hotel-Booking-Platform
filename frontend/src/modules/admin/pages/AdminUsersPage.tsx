@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import { INITIAL_USERS } from "../data/adminMockData";
 import type { AdminUser } from "../types/admin";
 import SuspendUserModal from "../components/users/SuspendUserModal";
+import CreateStaffModal, { type CreateStaffPayload } from "../components/users/CreateStaffModal";
 import adminApi from "../services/adminApi";
 
 export const AdminUsersPage: React.FC = () => {
@@ -11,11 +12,12 @@ export const AdminUsersPage: React.FC = () => {
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [selectedUserForSuspend, setSelectedUserForSuspend] = useState<AdminUser | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
 
   const loadUsers = async () => {
     try {
-      const data = await adminApi.getUsers(roleFilter, statusFilter, search);
-      if (data && data.length > 0) {
+      const data = await adminApi.getUsers("all", "all", "");
+      if (Array.isArray(data) && data.length > 0) {
         setUsers(data);
       }
     } catch (e) {
@@ -25,7 +27,7 @@ export const AdminUsersPage: React.FC = () => {
 
   useEffect(() => {
     loadUsers();
-  }, [roleFilter, statusFilter]);
+  }, []);
 
   const filteredUsers = users.filter((u) => {
     const matchesSearch =
@@ -50,51 +52,97 @@ export const AdminUsersPage: React.FC = () => {
     sendNotification: boolean,
     writeAuditLog: boolean
   ) => {
-    // Gọi backend API
-    await adminApi.suspendUser(userId, { reason, note, duration, writeAuditLog });
-
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === userId) {
-          return {
-            ...u,
-            status: "suspended",
-            suspensionInfo: {
-              reason,
-              note,
-              duration,
-              suspendedAt: new Date().toLocaleString("vi-VN"),
-              suspendedBy: "Super Admin (Vũ Hoàng Nam)",
-            },
-          };
-        }
-        return u;
-      })
-    );
-    toast.error(`Đã đình chỉ tài khoản ${selectedUserForSuspend?.fullName} (${duration}). Phiên JWT đã bị hủy.`);
-    if (sendNotification) {
-      toast.info("Đã gửi email cảnh cáo và SMS thông báo thời hạn khóa.");
+    const targetName = selectedUserForSuspend?.fullName || userId;
+    try {
+      const updated = await adminApi.suspendUser(userId, { reason, note, duration, writeAuditLog });
+      setUsers((prev) =>
+        prev.map((u) => {
+          if (u.id === userId) {
+            if (updated) return updated;
+            return {
+              ...u,
+              status: "suspended",
+              suspensionInfo: {
+                reason,
+                note,
+                duration,
+                suspendedAt: new Date().toLocaleString("vi-VN"),
+                suspendedBy: "Super Admin (Vũ Hoàng Nam)",
+              },
+            };
+          }
+          return u;
+        })
+      );
+      toast.error(`Đã khóa tài khoản "${targetName}" (${duration}). Phiên JWT đã bị thu hồi.`);
+      if (sendNotification) {
+        toast.info("Đã gửi email cảnh cáo và SMS thông báo thời hạn khóa.");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Không thể khóa tài khoản lúc này.");
+    } finally {
+      setSelectedUserForSuspend(null);
     }
-    setSelectedUserForSuspend(null);
   };
 
   const handleUnsuspend = async (userId: string, userName: string) => {
-    // Gọi backend API
-    await adminApi.unsuspendUser(userId);
+    try {
+      const updated = await adminApi.unsuspendUser(userId);
+      setUsers((prev) =>
+        prev.map((u) => {
+          if (u.id === userId) {
+            if (updated) return updated;
+            return {
+              ...u,
+              status: "active",
+              suspensionInfo: undefined,
+            };
+          }
+          return u;
+        })
+      );
+      toast.success(`Đã mở khóa và khôi phục quyền truy cập cho tài khoản "${userName}".`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Không thể mở khóa tài khoản.");
+    }
+  };
 
-    setUsers((prev) =>
-      prev.map((u) => {
-        if (u.id === userId) {
-          return {
-            ...u,
-            status: "active",
-            suspensionInfo: undefined,
-          };
-        }
-        return u;
-      })
-    );
-    toast.success(`Đã mở khóa và khôi phục quyền truy cập cho tài khoản "${userName}".`);
+  const handleCreateStaff = async (payload: CreateStaffPayload) => {
+    try {
+      const created = await adminApi.createStaffUser(payload);
+      if (created) {
+        setUsers((prev) => [created, ...prev]);
+      } else {
+        const fallbackUser: AdminUser = {
+          id: `u-${Date.now()}`,
+          userCode: `USR-${1000 + users.length + 1}`,
+          fullName: payload.rbacRoleCode
+            ? `${payload.fullName} (${payload.rbacRoleCode})`
+            : payload.fullName,
+          email: payload.email,
+          phone: payload.phone,
+          avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
+          location: payload.department || "Khối Vận hành Sàn MeGo",
+          vipTier: "VIP Silver",
+          role: payload.systemRole === "PARTNER_STAFF" ? "partner" : "admin",
+          roleDetail:
+            payload.systemRole === "PARTNER_STAFF" ? "Nhân viên khách sạn" : "Quản trị viên",
+          status: "active",
+          totalBookings: 0,
+          totalSpent: 0,
+          joinedDate: new Date().toLocaleDateString("vi-VN"),
+        };
+        setUsers((prev) => [fallbackUser, ...prev]);
+      }
+      toast.success(
+        `Đã tạo tài khoản "${payload.fullName}" (${payload.email}) thành công! Có thể đăng nhập ngay.`
+      );
+      setIsCreateModalOpen(false);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Không thể tạo tài khoản (kiểm tra email bị trùng)."
+      );
+    }
   };
 
   const totalUsers = users.length;
@@ -122,8 +170,8 @@ export const AdminUsersPage: React.FC = () => {
 
         <button
           type="button"
-          onClick={() => toast.info("Tính năng Thêm tài khoản Admin/Nhân viên nội bộ")}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 self-start sm:self-auto"
+          onClick={() => setIsCreateModalOpen(true)}
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
         >
           <span>+</span>
           <span>Thêm tài khoản Admin/Nhân viên</span>
@@ -339,6 +387,13 @@ export const AdminUsersPage: React.FC = () => {
         isOpen={Boolean(selectedUserForSuspend)}
         onClose={() => setSelectedUserForSuspend(null)}
         onConfirm={handleConfirmSuspend}
+      />
+
+      {/* Create Admin / Staff User Modal */}
+      <CreateStaffModal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onConfirm={handleCreateStaff}
       />
     </div>
   );

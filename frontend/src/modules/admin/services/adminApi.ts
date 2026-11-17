@@ -138,9 +138,31 @@ export const adminApi = {
     }
   },
 
+  createStaffUser: async (req: {
+    fullName: string;
+    email: string;
+    phone: string;
+    password?: string;
+    systemRole: string;
+    rbacRoleCode?: string;
+    department?: string;
+  }): Promise<AdminUser | null> => {
+    try {
+      const res = await apiClient.post("/admin/users", req);
+      return res.data;
+    } catch (err) {
+      rethrowClientError(err);
+      console.warn("[Admin API] createStaffUser fallback:", err);
+      return null;
+    }
+  },
+
   suspendUser: async (id: number | string, req: { reason: string; note: string; duration: string; writeAuditLog?: boolean }) => {
     try {
-      const numericId = typeof id === "string" ? id.replace("u-", "").replace("USR-", "") : id;
+      const numericId =
+        typeof id === "string"
+          ? id.replace("u-0", "").replace("u-", "").replace("USR-", "")
+          : id;
       const res = await apiClient.post(`/admin/users/${numericId}/suspend`, req);
       return res.data;
     } catch (err) {
@@ -152,7 +174,10 @@ export const adminApi = {
 
   unsuspendUser: async (id: number | string) => {
     try {
-      const numericId = typeof id === "string" ? id.replace("u-", "").replace("USR-", "") : id;
+      const numericId =
+        typeof id === "string"
+          ? id.replace("u-0", "").replace("u-", "").replace("USR-", "")
+          : id;
       const res = await apiClient.post(`/admin/users/${numericId}/unsuspend`);
       return res.data;
     } catch (err) {
