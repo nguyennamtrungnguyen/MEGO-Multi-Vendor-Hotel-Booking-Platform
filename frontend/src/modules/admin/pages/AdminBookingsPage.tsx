@@ -7,6 +7,7 @@ import {
   type BookingDetailItem,
   BookingInvoiceModal,
   CancelBookingModal,
+  ExportBookingsModal,
 } from "../components/bookings";
 
 export const AdminBookingsPage: React.FC = () => {
@@ -33,6 +34,7 @@ export const AdminBookingsPage: React.FC = () => {
   const [isDetailDrawerOpen, setIsDetailDrawerOpen] = useState(false);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
 
   // Normalize and load bookings
@@ -339,66 +341,6 @@ export const AdminBookingsPage: React.FC = () => {
     }
   };
 
-  // Export CSV
-  const handleExportCSV = () => {
-    try {
-      const headers = [
-        "Mã đặt phòng",
-        "Tên khách hàng",
-        "Số điện thoại",
-        "Email",
-        "Khách sạn",
-        "Hạng phòng",
-        "Ngày nhận phòng",
-        "Ngày trả phòng",
-        "Số đêm",
-        "Số phòng",
-        "Tổng tiền (VNĐ)",
-        "Phương thức thanh toán",
-        "Trạng thái thanh toán",
-        "Trạng thái đặt phòng",
-        "Ngày tạo đơn",
-      ];
-
-      const rows = filteredOrders.map((o) => [
-        o.bookingCode,
-        `"${o.customerName}"`,
-        `"${o.customerPhone}"`,
-        `"${o.customerEmail}"`,
-        `"${o.hotelName}"`,
-        `"${o.roomType}"`,
-        o.checkIn,
-        o.checkOut,
-        o.numberOfNights || 1,
-        o.numberOfRooms || 1,
-        o.totalAmount,
-        o.paymentMethod,
-        o.paymentStatus,
-        o.bookingStatus,
-        o.createdAt,
-      ]);
-
-      const csvContent =
-        "\uFEFF" +
-        [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
-
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.setAttribute("href", url);
-      link.setAttribute(
-        "download",
-        `mego_bookings_${new Date().toISOString().slice(0, 10)}.csv`
-      );
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toast.success("Xuất danh sách đơn đặt phòng thành công (.csv)!");
-    } catch (err) {
-      toast.error("Lỗi khi xuất file đơn đặt phòng.");
-    }
-  };
-
   // Helper Badges for Table (Synchronized with Customer & Partner modules)
   const renderBookingStatusBadge = (st: string) => {
     const s = st.toUpperCase();
@@ -518,7 +460,7 @@ export const AdminBookingsPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={handleExportCSV}
+            onClick={() => setIsExportModalOpen(true)}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <span>📥</span>
@@ -1056,6 +998,14 @@ export const AdminBookingsPage: React.FC = () => {
         booking={selectedBooking}
         onConfirm={handleConfirmCancel}
         submitting={cancelSubmitting}
+      />
+
+      {/* ── MODAL TÙY CHỌN XUẤT DANH SÁCH (CHỌN NƠI LƯU / DOWNLOADS) ───────── */}
+      <ExportBookingsModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        filteredOrders={filteredOrders as any}
+        allOrders={orders as any}
       />
     </div>
   );
