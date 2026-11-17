@@ -13,6 +13,7 @@ import {
 import { BookingCard } from "../components/BookingCard";
 import { customerApiMethods } from "../services/customerApi";
 import type { BookingStatus, CustomerBooking } from "../types/customer.types";
+import { useAppSelector } from "../../../stores/store";
 
 const tabs: Array<{ label: string; status: BookingStatus | "ALL" }> = [
   { label: "Tất cả", status: "ALL" },
@@ -35,6 +36,7 @@ const dateInputSx = {
 };
 
 export default function MyBookingsPage() {
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
   const [bookings, setBookings] = useState<CustomerBooking[]>([]);
   const [filter, setFilter] = useState<BookingStatus | "ALL">("ALL");
   const [query, setQuery] = useState("");
@@ -53,8 +55,11 @@ export default function MyBookingsPage() {
       .catch(() => setError("Không thể tải đơn đặt phòng."));
 
   useEffect(() => {
-    void load();
-  }, []);
+    document.title = "Đặt chỗ của tôi | MeGo";
+    if (isAuthenticated) {
+      void load();
+    }
+  }, [isAuthenticated]);
 
   const filtered = useMemo(
     () =>
