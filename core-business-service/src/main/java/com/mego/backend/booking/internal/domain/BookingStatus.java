@@ -1,19 +1,17 @@
 package com.mego.backend.booking.internal.domain;
 
 /**
- * Vòng đời của một đơn đặt phòng.
+ * Trạng thái đơn đặt phòng trong MeGo.
+ * Giữ các giá trị cũ và bổ sung luồng thanh toán chuyển khoản có đối tác xác nhận & khiếu nại.
  */
 public enum BookingStatus {
-    /** Đã tạo booking, đang chờ thanh toán (giữ phòng tạm thời ~10 phút). */
     PENDING_PAYMENT,
-    /** Đã thanh toán thành công, booking được xác nhận. */
+    AWAITING_PARTNER_CONFIRM,
     CONFIRMED,
-    /** Khách đã check-in. */
+    REJECTED,
+    PAYMENT_DISPUTED,
     CHECKED_IN,
-    /** Booking hoàn thành (khách đã check-out). */
     COMPLETED,
-    /** Booking bị huỷ bởi khách hoặc hệ thống. */
     CANCELLED,
-    /** Không đến (no-show). */
     NO_SHOW
 }

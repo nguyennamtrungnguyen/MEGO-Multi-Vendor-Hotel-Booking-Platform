@@ -12,5 +12,6 @@ public interface PromotionVoucherRepository extends JpaRepository<PromotionVouch
     List<PromotionVoucher> findByHotelIdOrderByCreatedAtDesc(Long hotelId);
     Optional<PromotionVoucher> findByHotelIdAndCode(Long hotelId, String code);
     boolean existsByHotelIdAndCode(Long hotelId, String code);
+    List<PromotionVoucher> findByCodeIgnoreCase(String code);
 }
 
