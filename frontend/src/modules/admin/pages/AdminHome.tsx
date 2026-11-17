@@ -77,34 +77,32 @@ export const AdminHome: React.FC = () => {
           setRegionalData(data.regionalDistribution);
         }
 
-        // 1. Chuẩn hóa hồ sơ đối tác chờ duyệt
+        // 1. Chuẩn hóa hồ sơ đối tác "Chờ thẩm định" (PENDING / VERIFYING)
         const pendingPartnersList: UnifiedVerificationItem[] = rawPartners
           .filter((p: any) => {
-            const st = String(p.status || "").toUpperCase();
-            return (
-              st === "PENDING" ||
-              st === "VERIFYING" ||
-              st === "NEEDS_REVISION" ||
-              st === "CHO_THAM_DINH" ||
-              st === "CHỜ THẨM ĐỊNH" ||
-              !p.status
-            );
+            const raw = String(p.status || p.approvalStatus || "").toUpperCase();
+            if (
+              raw === "APPROVED" ||
+              raw === "REJECTED" ||
+              raw === "NEEDS_REVISION" ||
+              raw === "NEED_DOCS" ||
+              raw === "SUSPENDED"
+            ) {
+              return false;
+            }
+            return true;
           })
           .map((p: any) => {
             const stRaw = String(p.status || "PENDING").toUpperCase();
             let normStatus: UnifiedVerificationItem["status"] = "PENDING";
             if (stRaw === "VERIFYING" || stRaw === "IN_REVIEW") normStatus = "VERIFYING";
-            else if (stRaw === "NEEDS_REVISION" || stRaw === "SUPPLEMENT_REQUIRED")
-              normStatus = "NEEDS_REVISION";
-            else if (stRaw === "APPROVED") normStatus = "APPROVED";
-            else if (stRaw === "REJECTED") normStatus = "REJECTED";
 
             return {
               id: p.id,
-              code: p.applicationCode || p.code || `#PRQ-${p.id}`,
-              name: p.businessName || p.name || p.companyName || "Đối tác Mới",
-              category: p.businessType || p.category || "Doanh nghiệp",
-              region: p.city || p.province || p.region || "Việt Nam",
+              code: p.code || p.applicationCode || `#PRQ-${p.id}`,
+              name: p.companyName || p.businessName || p.name || "Đối tác Mới",
+              category: p.category || p.businessType || "Doanh nghiệp",
+              region: p.province || p.city || p.region || "Việt Nam",
               legalStatus:
                 p.legalStatus === "invalid" || p.legalStatus === "missing_fire"
                   ? "invalid"
@@ -112,48 +110,41 @@ export const AdminHome: React.FC = () => {
               submittedAt: p.submittedAt || p.createdAt || "Hôm nay",
               status: normStatus,
               type: "PARTNER" as const,
-              partnerName: p.representativeName || p.contactPerson || undefined,
-              progress: p.progress || "4/5 tài liệu",
+              partnerName: p.repName || p.representativeName || p.contactPerson || undefined,
+              progress: p.legalCount || p.progress || "4/4 tài liệu",
             };
           });
 
-        // 2. Chuẩn hóa cơ sở khách sạn chờ duyệt
+        // 2. Chuẩn hóa cơ sở khách sạn "Chờ xét duyệt" (PENDING)
         const pendingHotelsList: UnifiedVerificationItem[] = rawHotels
           .filter((h: any) => {
-            const st = String(h.status || "").toUpperCase();
-            return (
-              st === "PENDING" ||
-              st === "PENDING_APPROVAL" ||
-              st === "VERIFYING" ||
-              st === "NEEDS_REVISION" ||
-              st === "CHO_THAM_DINH" ||
-              st === "CHỜ THẨM ĐỊNH"
-            );
+            const raw = String(h.approvalStatus || h.status || "").toUpperCase();
+            if (
+              raw === "APPROVED" ||
+              raw === "LIVE" ||
+              raw === "ACTIVE" ||
+              raw === "NEEDS_REVISION" ||
+              raw === "SUSPENDED" ||
+              raw === "REVISION" ||
+              raw === "REJECTED"
+            ) {
+              return false;
+            }
+            return true;
           })
           .map((h: any) => {
-            const stRaw = String(h.status || "PENDING").toUpperCase();
-            let normStatus: UnifiedVerificationItem["status"] = "PENDING";
-            if (stRaw === "VERIFYING" || stRaw === "IN_REVIEW") normStatus = "VERIFYING";
-            else if (stRaw === "NEEDS_REVISION" || stRaw === "REVISION_REQUIRED")
-              normStatus = "NEEDS_REVISION";
-            else if (stRaw === "APPROVED" || stRaw === "ACTIVE") normStatus = "APPROVED";
-            else if (stRaw === "REJECTED") normStatus = "REJECTED";
-
             return {
               id: h.id,
-              code: h.hotelCode || h.code || `#HTL-${h.id}`,
+              code: h.code || h.hotelCode || `#HTL-${h.id}`,
               name: h.name || "Khách sạn Mới",
-              category: h.propertyType || h.category || "Khách sạn",
-              region: h.city || h.address || h.province || "Việt Nam",
-              legalStatus:
-                h.legalStatus === "invalid" || h.status === "NEEDS_REVISION"
-                  ? "invalid"
-                  : "valid",
+              category: h.category || h.propertyType || "Khách sạn",
+              region: h.city || h.destinationName || h.province || "Việt Nam",
+              legalStatus: "valid",
               submittedAt: h.submittedAt || h.createdAt || "Hôm nay",
-              status: normStatus,
+              status: "PENDING",
               type: "HOTEL" as const,
-              partnerName: h.partnerName || h.ownerName || undefined,
-              progress: h.progress || "5/5 mục",
+              partnerName: h.partnerName || h.repName || undefined,
+              progress: "7/7 tiêu chí",
             };
           });
 
