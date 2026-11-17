@@ -273,6 +273,18 @@ export const HotelDetailPage = () => {
       return;
     }
 
+    const maxPerRoom = Math.max(1, room.maxGuests || 2);
+    const maxCapacity = maxPerRoom * quantity;
+    if (guests > maxCapacity) {
+      const minRoomsNeeded = Math.ceil(guests / maxPerRoom);
+      toast.error(
+        `Hạng phòng ${room.name} tối đa ${maxPerRoom} người lớn/phòng. Với ${guests} khách, vui lòng chọn tối thiểu ${minRoomsNeeded} phòng hoặc giảm số khách!`,
+        { position: "top-right", autoClose: 4500 },
+      );
+      scrollToSection("rooms-section");
+      return;
+    }
+
     navigate("/customer/bookingform", {
       state: {
         hotelId: hotel.id,
@@ -349,7 +361,7 @@ export const HotelDetailPage = () => {
         />
 
         {/* Sticky Secondary Navigation Bar */}
-        <div className="sticky top-[116px] z-20 bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/80 p-1 mb-6 shadow-xs flex items-center gap-1 overflow-x-auto whitespace-nowrap">
+        <div className="sticky top-[74px] z-20 bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/80 p-1 mb-6 shadow-xs flex items-center gap-1 overflow-x-auto whitespace-nowrap">
           <button
             type="button"
             onClick={() => scrollToSection("overview-section")}
@@ -442,6 +454,7 @@ export const HotelDetailPage = () => {
               rooms={hotel.rooms || []}
               nightsCount={nightsCount}
               checkInDate={checkIn}
+              guests={guests}
               selectedRoomId={activeRoomId ?? undefined}
               selectedQuantities={selectedQuantities}
               onSelectRoom={handleSelectRoom}
@@ -476,7 +489,7 @@ export const HotelDetailPage = () => {
           </div>
 
           {/* ── Right Column (~32%): Sticky Booking Summary Card ── */}
-          <div className="hidden lg:block sticky top-[176px]">
+          <div className="hidden lg:block sticky top-[134px]">
             <BookingSummaryCard
               startingPrice={selectedRoom?.pricePerNight ?? hotel.pricePerNight}
               selectedRoom={selectedRoom}
