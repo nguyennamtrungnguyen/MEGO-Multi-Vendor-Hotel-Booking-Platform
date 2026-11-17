@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 
-export interface CreateStaffPayload {
+export interface CreateAdminPayload {
   fullName: string;
   email: string;
   phone: string;
@@ -9,13 +9,13 @@ export interface CreateStaffPayload {
   department: string;
 }
 
-interface CreateStaffModalProps {
+interface CreateAdminModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (payload: CreateStaffPayload) => Promise<void> | void;
+  onConfirm: (payload: CreateAdminPayload) => Promise<void> | void;
 }
 
-export const CreateStaffModal: React.FC<CreateStaffModalProps> = ({
+export const CreateAdminModal: React.FC<CreateAdminModalProps> = ({
   isOpen,
   onClose,
   onConfirm,
@@ -213,4 +213,4 @@ export const CreateStaffModal: React.FC<CreateStaffModalProps> = ({
   );
 };
 
-export default CreateStaffModal;
+export default CreateAdminModal;

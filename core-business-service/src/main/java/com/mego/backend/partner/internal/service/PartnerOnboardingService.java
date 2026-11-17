@@ -228,7 +228,7 @@ public class PartnerOnboardingService {
         }
     }
 
-    private static Map<String, Object> readSnapshot(String json) {
+    public static Map<String, Object> readSnapshot(String json) {
         if (json == null || json.isBlank()) return Map.of();
         try {
             return JSON.readValue(json, new TypeReference<Map<String, Object>>() {});
