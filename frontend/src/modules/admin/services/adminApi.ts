@@ -18,7 +18,6 @@ import {
 import type {
   AdminUser,
   BookingOrderItem,
-  PromotionCampaign,
   AdminRoleItem,
   RolePermissionModule,
   AuditLogEntry,
@@ -315,7 +314,7 @@ export const adminApi = {
     }
   },
 
-  createPromotion: async (data: Partial<PromotionCampaign>) => {
+  createPromotion: async (data: any) => {
     try {
       const res = await apiClient.post("/admin/promotions", data);
       return res.data;
