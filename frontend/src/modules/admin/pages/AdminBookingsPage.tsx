@@ -254,8 +254,8 @@ export const AdminBookingsPage: React.FC = () => {
 
     orders.forEach((o) => {
       const bs = o.bookingStatus.toUpperCase();
-      if (bs === "PENDING") pendingCount++;
-      else if (bs === "CONFIRMED" || bs === "COMPLETED") confirmedCount++;
+      if (bs === "PENDING" || bs === "PENDING_PAYMENT") pendingCount++;
+      else if (bs === "CONFIRMED" || bs === "COMPLETED" || bs === "CHECKED_IN") confirmedCount++;
       else if (bs === "CANCELLED") cancelledCount++;
 
       if (o.paymentStatus.toUpperCase() === "PAID") {
@@ -263,12 +263,22 @@ export const AdminBookingsPage: React.FC = () => {
       }
     });
 
+    const formatVndShort = (val: number) => {
+      if (val >= 1_000_000_000) {
+        return (val / 1_000_000_000).toFixed(2).replace(".", ",") + " tỷ ₫";
+      }
+      if (val >= 1_000_000) {
+        return (val / 1_000_000).toFixed(2).replace(".", ",") + " tr ₫";
+      }
+      return val.toLocaleString("vi-VN") + " ₫";
+    };
+
     return {
-      totalBookings: "14.820", // Dữ liệu minh họa hệ thống theo yêu cầu
-      pendingBookings: "125",
-      confirmedBookings: "1.250",
-      cancelledBookings: "85",
-      totalRevenueVND: "2,45 tỷ ₫",
+      totalBookings: orders.length.toLocaleString("vi-VN"),
+      pendingBookings: pendingCount.toLocaleString("vi-VN"),
+      confirmedBookings: confirmedCount.toLocaleString("vi-VN"),
+      cancelledBookings: cancelledCount.toLocaleString("vi-VN"),
+      totalRevenueVND: formatVndShort(totalRevenue),
       realCount: orders.length,
       realRevenue: totalRevenue,
     };
