@@ -186,6 +186,13 @@ export const HotelsPage = () => {
       }
     } catch (err) {
       console.error("[HotelsPage] AI Search error:", err);
+      setSearchResult({
+        items: [],
+        total: 0,
+        page: 1,
+        limit: 15,
+        totalPages: 0,
+      });
       setLoadError("Không thể tìm kiếm khách sạn. Vui lòng thử lại.");
     } finally {
       setIsAiLoading(false);

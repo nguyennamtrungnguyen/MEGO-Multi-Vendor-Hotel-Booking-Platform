@@ -33,7 +33,6 @@ export const HotelAiVectorSearchBar: React.FC<HotelAiVectorSearchBarProps> = ({
   };
 
   const handleSelectPrompt = (prompt: string) => {
-    // Bỏ emoji ở đầu nếu có
     const cleanPrompt = prompt.replace(/^[\p{Emoji}\s]+/u, "").trim();
     setInputVal(cleanPrompt);
     onSearch(cleanPrompt);

@@ -275,7 +275,7 @@ export const HotelCard = ({ hotel }: HotelCardProps) => {
 
         {/* Middle: Policy Benefit Badge */}
         <div className="text-right hidden sm:block">
-          {hotel.policies.freeCancellation ? (
+          {hotel.policies?.freeCancellation ? (
             <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-semibold bg-emerald-50 px-2 py-0.5 rounded">
               <CheckCircle2 className="w-3 h-3" />
               Miễn phí hủy phòng trước 24h
