@@ -1,5 +1,6 @@
 import React from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
 interface AdminSidebarProps {
   isOpen: boolean;
@@ -13,6 +14,21 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   pendingPartnersCount = 5,
 }) => {
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    onCloseMobile();
+    try {
+      localStorage.removeItem("mego_auth_user");
+      localStorage.removeItem("mego_auth_token");
+      localStorage.removeItem("mego_admin_token");
+      sessionStorage.clear();
+    } catch {
+      // Storage unavailable
+    }
+    toast.success("Đã đăng xuất khỏi tài khoản Quản trị viên.");
+    navigate("/admin/login");
+  };
 
   const navGroups = [
     {
@@ -112,15 +128,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             </svg>
           ),
         },
-        {
-          name: "Cổng bảo mật (2FA Login)",
-          path: "/admin/login",
-          icon: (
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-            </svg>
-          ),
-        },
       ],
     },
   ];
@@ -208,6 +215,23 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               })}
             </div>
           ))}
+        </div>
+
+        {/* Logout Action Item */}
+        <div className="px-3 py-2 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <svg className="w-4 h-4 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              <span>Đăng xuất</span>
+            </div>
+            <span className="text-[10px] text-slate-400 font-mono">Thoát</span>
+          </button>
         </div>
 
         {/* Bottom Gateway / Support Card */}

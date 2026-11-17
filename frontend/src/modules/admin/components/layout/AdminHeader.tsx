@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { SECURITY_ALERTS } from "../../data/adminMockData";
 
 interface AdminHeaderProps {
@@ -25,6 +26,20 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleSidebar }) => 
     const timer = setInterval(updateTime, 1000);
     return () => clearInterval(timer);
   }, []);
+
+  const handleLogout = () => {
+    setShowProfileMenu(false);
+    try {
+      localStorage.removeItem("mego_auth_user");
+      localStorage.removeItem("mego_auth_token");
+      localStorage.removeItem("mego_admin_token");
+      sessionStorage.clear();
+    } catch {
+      // Storage unavailable
+    }
+    toast.success("Đã đăng xuất khỏi tài khoản Quản trị viên.");
+    navigate("/admin/login");
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,19 +186,21 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleSidebar }) => 
                   <span>📜</span> Nhật ký Audit Log
                 </Link>
                 <Link
-                  to="/admin/login"
-                  onClick={() => setShowProfileMenu(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-lg"
-                >
-                  <span>🔐</span> Cổng bảo mật (2FA)
-                </Link>
-                <Link
                   to="/"
                   onClick={() => setShowProfileMenu(false)}
                   className="flex items-center gap-2 px-3 py-2 text-xs text-blue-600 hover:bg-blue-50 rounded-lg"
                 >
                   <span>🏨</span> Về trang khách (Guest)
                 </Link>
+                <div className="pt-1 mt-1 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer text-left"
+                  >
+                    <span>🚪</span> Đăng xuất
+                  </button>
+                </div>
               </div>
             </div>
           )}
