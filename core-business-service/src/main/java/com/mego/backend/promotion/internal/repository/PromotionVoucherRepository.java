@@ -1,5 +1,6 @@
 package com.mego.backend.promotion.internal.repository;
 
+import com.mego.backend.promotion.internal.domain.VoucherScope;
 import com.mego.backend.promotion.internal.entity.PromotionVoucher;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -12,5 +13,11 @@ public interface PromotionVoucherRepository extends JpaRepository<PromotionVouch
     List<PromotionVoucher> findByHotelIdOrderByCreatedAtDesc(Long hotelId);
     Optional<PromotionVoucher> findByHotelIdAndCode(Long hotelId, String code);
     boolean existsByHotelIdAndCode(Long hotelId, String code);
+
+    List<PromotionVoucher> findByScopeOrderByCreatedAtDesc(VoucherScope scope);
+    List<PromotionVoucher> findAllByOrderByCreatedAtDesc();
+    Optional<PromotionVoucher> findByCodeAndScope(String code, VoucherScope scope);
+    Optional<PromotionVoucher> findFirstByCodeIgnoreCase(String code);
+    boolean existsByCodeIgnoreCase(String code);
 }
 
