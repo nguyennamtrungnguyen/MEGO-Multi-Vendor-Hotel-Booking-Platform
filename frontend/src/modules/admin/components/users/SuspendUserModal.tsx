@@ -21,8 +21,6 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
   onClose,
   onConfirm,
 }) => {
-  if (!isOpen || !user) return null;
-
   const [reason, setReason] = useState<string>(
     "Spam đặt phòng và hủy hàng loạt (No-show / DoS Inventory)"
   );
@@ -32,6 +30,8 @@ export const SuspendUserModal: React.FC<SuspendUserModalProps> = ({
   const [duration, setDuration] = useState<"7_days" | "30_days" | "permanent">("30_days");
   const [sendNotification, setSendNotification] = useState<boolean>(true);
   const [writeAuditLog, setWriteAuditLog] = useState<boolean>(true);
+
+  if (!isOpen || !user) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
