@@ -17,7 +17,6 @@ import {
 } from "../data/adminMockData";
 import type {
   AdminUser,
-  HotelListingItem,
   BookingOrderItem,
   PromotionCampaign,
   AdminRoleItem,
@@ -196,8 +195,8 @@ export const adminApi = {
     }
   },
 
-  // ── 3. Hotel Moderation (P36) ──────────────────────────────────────────
-  getHotels: async (status?: string, city?: string, search?: string): Promise<HotelListingItem[]> => {
+  // ── 3. Hotel Moderation & Onboarding (P36/P42) ─────────────────────────
+  getHotels: async (status?: string, city?: string, search?: string): Promise<any[]> => {
     try {
       const res = await apiClient.get("/admin/hotels", { params: { status, city, search } });
       return res.data;
@@ -208,10 +207,24 @@ export const adminApi = {
     }
   },
 
-  updateHotelStatus: async (id: number | string, status: string, note?: string) => {
+  updateHotelStatus: async (
+    id: number | string,
+    status: string,
+    reason?: string,
+    note?: string,
+    revisionItems?: string[]
+  ) => {
     try {
-      const numericId = typeof id === "string" ? id.replace("htl-", "").replace("HTL-", "") : id;
-      const res = await apiClient.put(`/admin/hotels/${numericId}/status`, { status, note });
+      const numericId =
+        typeof id === "string"
+          ? id.replace("htl-", "").replace("#HTL-", "").replace("HTL-", "")
+          : id;
+      const res = await apiClient.put(`/admin/hotels/${numericId}/status`, {
+        status,
+        reason,
+        note,
+        revisionItems,
+      });
       return res.data;
     } catch (err) {
       rethrowClientError(err);

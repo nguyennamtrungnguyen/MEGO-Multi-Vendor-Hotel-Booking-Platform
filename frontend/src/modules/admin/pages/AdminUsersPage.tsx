@@ -160,14 +160,14 @@ export const AdminUsersPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Quản lý Tài khoản & Phân quyền
+              Quản lý Tài khoản Người dùng
             </h1>
             <span className="text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
               v2.4
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Tra cứu, kiểm duyệt đặc quyền VIP, cấp phát vai trò và xử lý vi phạm tài khoản toàn sàn.
+            Tra cứu tài khoản Khách hàng, Đối tác, cấp phát Quản trị viên và xử lý vi phạm tài khoản toàn sàn.
           </p>
         </div>
 

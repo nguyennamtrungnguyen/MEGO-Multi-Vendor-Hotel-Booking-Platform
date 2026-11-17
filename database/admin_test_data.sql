@@ -149,7 +149,7 @@ SET @pp_nt = COALESCE((SELECT id FROM partner_profiles WHERE user_id = @u_partne
 SET @pp_dl = COALESCE((SELECT id FROM partner_profiles WHERE user_id = @u_partner_dl LIMIT 1), 1);
 SET @pp_hl = COALESCE((SELECT id FROM partner_profiles WHERE user_id = @u_partner_hl LIMIT 1), 1);
 
--- Thêm 8 khách sạn ở đủ trạng thái: APPROVED (Live), PENDING (Chờ duyệt), SUSPENDED (Tạm khóa)
+-- Thêm 9 khách sạn ở đủ 4 trạng thái: PENDING (Chờ xét duyệt), APPROVED (Đã phê duyệt), SUSPENDED (Yêu cầu bổ sung / NEEDS_REVISION), REJECTED (Đã từ chối)
 INSERT INTO hotel_hotels (
     partner_profile_id, destination_id, name, slug, address,
     latitude, longitude, star_rating, description,
@@ -157,18 +157,20 @@ INSERT INTO hotel_hotels (
     approval_status, reject_reason, active, avg_rating, review_count,
     created_at, updated_at
 ) VALUES
-(@pp_pq, @dest_pq, 'Grand Ocean Luxury Resort & Villas Phú Quốc', 'grand-ocean-luxury-resort-phu-quoc', 'Bãi Trường, Xã Dương Tơ, TP. Phú Quốc, Tỉnh Kiên Giang', 10.1982000, 103.9631000, 5, 'Khu nghỉ dưỡng 5 sao ven biển Bãi Trường sở hữu 120 biệt thự hướng biển kiến trúc Indochine đương đại, hồ bơi vô cực tràn bờ và hệ thống An Wellness Spa.', '14:00', '12:00', 8.50, 'resort', 'PENDING', NULL, 1, 4.92, 128, NOW() - INTERVAL 10 DAY, NOW()),
-(@pp_dn, @dest_dn, 'Danang Bay Sapphire Retreat & Spa', 'danang-bay-sapphire-retreat-spa', '115 Võ Nguyên Giáp, Quận Ngũ Hành Sơn, Đà Nẵng', 16.0389000, 108.2468000, 5, 'Khu nghỉ dưỡng ven biển Mỹ Khê với phong cách Scandinavian tối giản, hồ bơi vô cực tầng thượng ngắm trọn bán đảo Sơn Trà.', '14:00', '12:00', 3.20, 'resort', 'APPROVED', NULL, 1, 4.85, 342, NOW() - INTERVAL 45 DAY, NOW()),
-(@pp_nt, @dest_nt, 'Vinpearl Luxury & Spa Nha Trang Bay', 'vinpearl-luxury-spa-nha-trang-bay', 'Đảo Hòn Tre, Phường Vĩnh Nguyên, TP. Nha Trang, Khánh Hòa', 12.2156000, 109.2412000, 5, 'Quần thể nghỉ dưỡng biệt lập trên đảo Hòn Tre với bãi biển riêng dài 800m, công viên giải trí và bến du thuyền quốc tế.', '14:00', '12:00', 5.00, 'resort', 'APPROVED', NULL, 1, 4.90, 510, NOW() - INTERVAL 60 DAY, NOW()),
-(@pp_nt, @dest_nt, 'Ninh Van Heritage Cliff Eco-Resort', 'ninh-van-heritage-cliff-eco-resort', 'Bán đảo Vịnh Ninh Vân, Thị xã Ninh Hòa, Khánh Hòa', 12.3567000, 109.2810000, 5, 'Khu nghỉ dưỡng sinh thái biệt lập tựa lưng vào vách đá tự nhiên nhìn thẳng ra vịnh Ninh Vân, di chuyển bằng tàu cao tốc riêng.', '14:00', '12:00', 18.00, 'villa', 'PENDING', NULL, 1, 4.95, 64, NOW() - INTERVAL 4 DAY, NOW()),
-(@pp_dl, @dest_dl, 'Dalat Edensee Pine Lake Resort & Spa', 'dalat-edensee-pine-lake-resort', 'Khu chức năng VII.2 Hồ Tuyền Lâm, Phường 4, TP. Đà Lạt, Lâm Đồng', 11.8942000, 108.4315000, 5, 'Làng biệt thự châu Âu cổ kính nằm ẩn mình giữa rừng thông xanh mát bên bờ hồ Tuyền Lâm thơ mộng.', '14:00', '12:00', 7.40, 'resort', 'APPROVED', NULL, 1, 4.78, 215, NOW() - INTERVAL 35 DAY, NOW()),
-(@pp_sp, @dest_sp, 'Fansipan Horizon Boutique Hotel Sa Pa', 'fansipan-horizon-boutique-hotel-sapa', '086 Đường Mường Hoa, Thị xã Sa Pa, Tỉnh Lào Cai', 22.3312000, 103.8489000, 4, 'Khách sạn boutique ngắm trọn thung lũng Mường Hoa và đỉnh Fansipan, hiện đang tạm ngưng nhận khách để nâng cấp hệ thống sưởi sàn và PCCC.', '14:00', '12:00', 1.20, 'hotel', 'SUSPENDED', 'Tạm ngưng mở bán để bảo trì hệ thống PCCC và sưởi sàn mùa đông theo yêu cầu thanh tra.', 0, 4.45, 89, NOW() - INTERVAL 28 DAY, NOW()),
-(@pp_dn, @dest_dn, 'Han River Dragon Bridge Boutique Hotel', 'han-river-dragon-bridge-boutique-hotel', '45 Trần Hưng Đạo, Quận Sơn Trà, Đà Nẵng', 16.0612000, 108.2310000, 4, 'Khách sạn 4 sao tọa lạc ngay bờ Đông sông Hàn, tầm nhìn trực diện Cầu Rồng phun lửa cuối tuần.', '14:00', '12:00', 0.80, 'hotel', 'PENDING', NULL, 1, 4.70, 95, NOW() - INTERVAL 3 DAY, NOW()),
-(@pp_hl, @dest_hl, 'Ha Long Royal Marina Hotel & Suites', 'ha-long-royal-marina-hotel-suites', 'Khu đô thị Hùng Thắng, Phường Bãi Cháy, TP. Hạ Long, Quảng Ninh', 20.9541000, 107.0189000, 4, 'Khách sạn hướng vịnh Hạ Long bị tạm đình chỉ do đối tác vi phạm chính sách hủy đơn của khách hàng.', '14:00', '12:00', 2.50, 'hotel', 'SUSPENDED', 'Đình chỉ niêm yết 30 ngày do tự ý hủy 5 booking đã xác nhận trong dịp lễ.', 0, 3.80, 42, NOW() - INTERVAL 40 DAY, NOW())
+(@pp_pq, @dest_pq, 'Grand Ocean Luxury Resort & Villas Phú Quốc', 'grand-ocean-luxury-resort-phu-quoc', 'Bãi Trường, Xã Dương Tơ, TP. Phú Quốc, Tỉnh Kiên Giang', 10.1982000, 103.9631000, 5, 'Khu nghỉ dưỡng 5 sao ven biển Bãi Trường sở hữu 120 biệt thự hướng biển kiến trúc Indochine đương đại, hồ bơi vô cực tràn bờ và hệ thống An Wellness Spa.', '14:00', '12:00', 8.50, 'Resort nghỉ dưỡng 5 sao', 'PENDING', NULL, 1, 4.92, 128, NOW() - INTERVAL 2 DAY, NOW()),
+(@pp_dn, @dest_dn, 'Danang Bay Sapphire Retreat & Spa', 'danang-bay-sapphire-retreat-spa', '115 Võ Nguyên Giáp, Quận Ngũ Hành Sơn, Đà Nẵng', 16.0389000, 108.2468000, 5, 'Khu nghỉ dưỡng ven biển Mỹ Khê với phong cách Scandinavian tối giản, hồ bơi vô cực tầng thượng ngắm trọn bán đảo Sơn Trà.', '14:00', '12:00', 3.20, 'Resort nghỉ dưỡng 5 sao', 'APPROVED', NULL, 1, 4.85, 342, NOW() - INTERVAL 45 DAY, NOW()),
+(@pp_nt, @dest_nt, 'Vinpearl Luxury & Spa Nha Trang Bay', 'vinpearl-luxury-spa-nha-trang-bay', 'Đảo Hòn Tre, Phường Vĩnh Nguyên, TP. Nha Trang, Khánh Hòa', 12.2156000, 109.2412000, 5, 'Quần thể nghỉ dưỡng biệt lập trên đảo Hòn Tre với bãi biển riêng dài 800m, công viên giải trí và bến du thuyền quốc tế.', '14:00', '12:00', 5.00, 'Resort & Villas 5 sao', 'APPROVED', NULL, 1, 4.90, 510, NOW() - INTERVAL 60 DAY, NOW()),
+(@pp_nt, @dest_nt, 'Ninh Van Heritage Cliff Eco-Resort', 'ninh-van-heritage-cliff-eco-resort', 'Bán đảo Vịnh Ninh Vân, Thị xã Ninh Hòa, Khánh Hòa', 12.3567000, 109.2810000, 5, 'Khu nghỉ dưỡng sinh thái biệt lập tựa lưng vào vách đá tự nhiên nhìn thẳng ra vịnh Ninh Vân, di chuyển bằng tàu cao tốc riêng.', '14:00', '12:00', 18.00, 'Eco Luxury Resort', 'PENDING', NULL, 1, 4.95, 64, NOW() - INTERVAL 1 DAY, NOW()),
+(@pp_dl, @dest_dl, 'Dalat Edensee Pine Lake Resort & Spa', 'dalat-edensee-pine-lake-resort', 'Khu chức năng VII.2 Hồ Tuyền Lâm, Phường 4, TP. Đà Lạt, Lâm Đồng', 11.8942000, 108.4315000, 5, 'Làng biệt thự châu Âu cổ kính nằm ẩn mình giữa rừng thông xanh mát bên bờ hồ Tuyền Lâm thơ mộng.', '14:00', '12:00', 7.40, 'Resort đồi thông 5 sao', 'APPROVED', NULL, 1, 4.78, 215, NOW() - INTERVAL 35 DAY, NOW()),
+(@pp_sp, @dest_sp, 'Fansipan Horizon Boutique Hotel Sa Pa', 'fansipan-horizon-boutique-hotel-sapa', '086 Đường Mường Hoa, Thị xã Sa Pa, Tỉnh Lào Cai', 22.3312000, 103.8489000, 4, 'Khách sạn boutique ngắm trọn thung lũng Mường Hoa và đỉnh Fansipan, được thiết kế kết hợp đá bản địa và gỗ thông tự nhiên.', '14:00', '12:00', 1.20, 'Boutique Hotel 4 sao', 'SUSPENDED', 'Yêu cầu bổ sung Biên bản nghiệm thu PCCC năm 2026 có đóng dấu mộc đỏ và cập nhật lại ảnh sảnh lễ tân độ phân giải cao.', 0, 4.45, 89, NOW() - INTERVAL 8 DAY, NOW()),
+(@pp_dn, @dest_dn, 'Han River Dragon Bridge Boutique Hotel', 'han-river-dragon-bridge-boutique-hotel', '45 Trần Hưng Đạo, Quận Sơn Trà, Đà Nẵng', 16.0612000, 108.2310000, 4, 'Khách sạn 4 sao tọa lạc ngay bờ Đông sông Hàn, tầm nhìn trực diện Cầu Rồng phun lửa cuối tuần.', '14:00', '12:00', 0.80, 'Khách sạn 4 sao', 'PENDING', NULL, 1, 4.70, 95, NOW() - INTERVAL 3 DAY, NOW()),
+(@pp_hl, @dest_hl, 'Ha Long Royal Marina Hotel & Suites', 'ha-long-royal-marina-hotel-suites', 'Khu đô thị Hùng Thắng, Phường Bãi Cháy, TP. Hạ Long, Quảng Ninh', 20.9541000, 107.0189000, 4, 'Khách sạn hướng vịnh Hạ Long cần bổ sung lại giấy chứng nhận đủ điều kiện An ninh trật tự và cập nhật tọa độ GPS.', '14:00', '12:00', 2.50, 'Khách sạn & Suites 4 sao', 'SUSPENDED', 'Yêu cầu bổ sung: Giấy chứng nhận An ninh trật tự bản scan bị mờ và thiếu chữ ký người đại diện pháp luật.', 0, 3.80, 42, NOW() - INTERVAL 12 DAY, NOW()),
+(@pp_hl, @dest_hl, 'Halong Sunset Hostel & Homestay', 'halong-sunset-hostel-homestay', 'Ngõ 18 Đường Hạ Long, Phường Bãi Cháy, TP. Hạ Long, Quảng Ninh', 20.9510000, 107.0210000, 2, 'Cơ sở lưu trú homestay quy mô nhỏ 12 phòng đăng ký mở bán trên sàn MeGo.', '14:00', '12:00', 3.10, 'Homestay / Hostel', 'REJECTED', 'Từ chối phê duyệt: Giấy phép đăng ký kinh doanh hết hiệu lực, không có hồ sơ PCCC và sử dụng hình ảnh phòng nghỉ không đúng thực tế.', 0, 0.00, 0, NOW() - INTERVAL 15 DAY, NOW())
 ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     address = VALUES(address),
     star_rating = VALUES(star_rating),
+    property_type = VALUES(property_type),
     approval_status = VALUES(approval_status),
     reject_reason = VALUES(reject_reason),
     active = VALUES(active),
@@ -176,11 +178,94 @@ ON DUPLICATE KEY UPDATE
     review_count = VALUES(review_count),
     updated_at = NOW();
 
--- Thêm ảnh đại diện cho các khách sạn vừa tạo nếu chưa có ảnh
+-- Lấy ID các khách sạn để nạp đầy đủ 7 Tab dữ liệu (Hình ảnh, Hạng phòng, Tiện nghi, Chính sách)
+SET @h_pq = (SELECT id FROM hotel_hotels WHERE slug = 'grand-ocean-luxury-resort-phu-quoc' LIMIT 1);
+SET @h_dn = (SELECT id FROM hotel_hotels WHERE slug = 'danang-bay-sapphire-retreat-spa' LIMIT 1);
+SET @h_nt = (SELECT id FROM hotel_hotels WHERE slug = 'vinpearl-luxury-spa-nha-trang-bay' LIMIT 1);
+SET @h_nv = (SELECT id FROM hotel_hotels WHERE slug = 'ninh-van-heritage-cliff-eco-resort' LIMIT 1);
+SET @h_dl = (SELECT id FROM hotel_hotels WHERE slug = 'dalat-edensee-pine-lake-resort' LIMIT 1);
+SET @h_sp = (SELECT id FROM hotel_hotels WHERE slug = 'fansipan-horizon-boutique-hotel-sapa' LIMIT 1);
+SET @h_hr = (SELECT id FROM hotel_hotels WHERE slug = 'han-river-dragon-bridge-boutique-hotel' LIMIT 1);
+SET @h_hl = (SELECT id FROM hotel_hotels WHERE slug = 'ha-long-royal-marina-hotel-suites' LIMIT 1);
+SET @h_rj = (SELECT id FROM hotel_hotels WHERE slug = 'halong-sunset-hostel-homestay' LIMIT 1);
+
+-- 3B. THƯ VIỆN HÌNH ẢNH KHÁCH SẠN (hotel_images - Đầy đủ 6 nhóm ảnh cho từng khách sạn)
+DELETE FROM hotel_images WHERE hotel_id IN (@h_pq, @h_dn, @h_nt, @h_nv, @h_dl, @h_sp, @h_hr, @h_hl, @h_rj);
+
 INSERT INTO hotel_images (hotel_id, url, caption, is_primary, sort_order, created_at, updated_at)
-SELECT h.id, 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1000&auto=format&fit=crop&q=80', 'Toàn cảnh khu nghỉ dưỡng', 1, 0, NOW(), NOW()
+SELECT h.id, 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1000&auto=format&fit=crop&q=80', 'Ảnh đại diện phối cảnh tổng thể khu nghỉ dưỡng', 1, 0, NOW(), NOW() FROM hotel_hotels h
+UNION ALL
+SELECT h.id, 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=1000&auto=format&fit=crop&q=80', 'Kiến trúc mặt tiền & Không gian bên ngoài khách sạn', 0, 1, NOW(), NOW() FROM hotel_hotels h
+UNION ALL
+SELECT h.id, 'https://images.unsplash.com/photo-1582719508461-905c673771fd?w=1000&auto=format&fit=crop&q=80', 'Sảnh lễ tân Grand Lobby & Khu vực đón tiếp', 0, 2, NOW(), NOW() FROM hotel_hotels h
+UNION ALL
+SELECT h.id, 'https://images.unsplash.com/photo-1590490360182-c33d57733427?w=1000&auto=format&fit=crop&q=80', 'Không gian nội thất phòng nghỉ Deluxe & Suite', 0, 3, NOW(), NOW() FROM hotel_hotels h
+UNION ALL
+SELECT h.id, 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1000&auto=format&fit=crop&q=80', 'Nhà hàng ẩm thực Á - Âu & Quầy Buffet sáng', 0, 4, NOW(), NOW() FROM hotel_hotels h
+UNION ALL
+SELECT h.id, 'https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=1000&auto=format&fit=crop&q=80', 'Hồ bơi vô cực ngoài trời & Khu vực Wellness Spa', 0, 5, NOW(), NOW() FROM hotel_hotels h;
+
+-- 3C. CHÍNH SÁCH KHÁCH SẠN (hotel_policies - Tab 5)
+INSERT INTO hotel_policies (
+    hotel_id, check_in_from, check_in_until, check_out_until,
+    free_cancel_before_hours, cancellation_fee_percent,
+    allow_pay_at_hotel, refundable, require_manual_cancel_approval,
+    child_policy, pet_policy, other_rules, created_at, updated_at
+)
+SELECT
+    h.id, '14:00:00', '23:30:00', '12:00:00',
+    48, 50.00,
+    b'1', b'1', b'0',
+    'Miễn phí tối đa 02 trẻ em dưới 6 tuổi ngủ chung giường với bố mẹ. Trẻ từ 6–11 tuổi phụ thu ăn sáng 200.000đ/trẻ/đêm.',
+    'Không cho phép mang theo thú cưng (chó, mèo, vật nuôi) vào khuôn viên khu nghỉ dưỡng.',
+    'Khách nhận phòng chính phải từ đủ 18 tuổi trở lên, xuất trình CCCD/Hộ chiếu hợp lệ và đặt cọc 1.000.000đ/phòng khi làm thủ tục Check-in. Cấm hút thuốc trong phòng nghỉ.',
+    NOW(), NOW()
 FROM hotel_hotels h
-WHERE NOT EXISTS (SELECT 1 FROM hotel_images img WHERE img.hotel_id = h.id);
+ON DUPLICATE KEY UPDATE
+    check_in_from = VALUES(check_in_from),
+    check_out_until = VALUES(check_out_until),
+    free_cancel_before_hours = VALUES(free_cancel_before_hours),
+    child_policy = VALUES(child_policy),
+    pet_policy = VALUES(pet_policy),
+    other_rules = VALUES(other_rules),
+    updated_at = NOW();
+
+-- 3D. DANH MỤC TIỆN NGHI & DỊCH VỤ (hotel_catalog_amenities & hotel_hotel_amenities - Tab 4)
+INSERT INTO hotel_catalog_amenities (name, category, icon, scope, created_at, updated_at) VALUES
+('Wi-Fi tốc độ cao miễn phí', 'Tiện nghi chung', '📶', 'HOTEL', NOW(), NOW()),
+('Bãi đỗ xe ô tô miễn phí', 'Tiện nghi chung', '🚗', 'HOTEL', NOW(), NOW()),
+('Điều hòa trung tâm & Lọc không khí', 'Tiện nghi chung', '❄️', 'HOTEL', NOW(), NOW()),
+('Nhà hàng Buffet Á - Âu', 'Ăn uống', '🍽️', 'HOTEL', NOW(), NOW()),
+('Rooftop Sky Bar & Lounge', 'Ăn uống', '🍸', 'HOTEL', NOW(), NOW()),
+('Hồ bơi vô cực ngoài trời', 'Giải trí', '🏊', 'HOTEL', NOW(), NOW()),
+('Bãi biển riêng & Ghế tắm nắng', 'Giải trí', '🏖️', 'HOTEL', NOW(), NOW()),
+('Phòng tập Gym & Fitness 24/7', 'Thể thao và sức khỏe', '🏋️', 'HOTEL', NOW(), NOW()),
+('Trung tâm Wellness Spa & Massage', 'Thể thao và sức khỏe', '💆', 'HOTEL', NOW(), NOW()),
+('Lễ tân & Bảo vệ trực 24/7', 'Dịch vụ lễ tân', '🛎️', 'HOTEL', NOW(), NOW()),
+('Dịch vụ xe đưa đón sân bay', 'Tiện ích khác', '🚐', 'HOTEL', NOW(), NOW())
+ON DUPLICATE KEY UPDATE
+    category = VALUES(category),
+    icon = VALUES(icon),
+    updated_at = NOW();
+
+INSERT IGNORE INTO hotel_hotel_amenities (hotel_id, amenity_id)
+SELECT h.id, a.id
+FROM hotel_hotels h
+CROSS JOIN hotel_catalog_amenities a
+WHERE a.scope = 'HOTEL';
+
+-- 3E. CƠ CẤU HẠNG PHÒNG & QUỸ PHÒNG (inventory_room_types - Tab 1 & Tab 2)
+DELETE FROM inventory_room_types WHERE hotel_id IN (@h_pq, @h_dn, @h_nt, @h_nv, @h_dl, @h_sp, @h_hr, @h_hl, @h_rj);
+
+INSERT INTO inventory_room_types (
+    hotel_id, name, bed_type, area_m2, max_adults, max_children,
+    total_rooms, base_price, description, active, created_at, updated_at
+)
+SELECT h.id, 'Deluxe Ocean / Mountain View', '1 Giường King hoặc 2 Giường Twin', 38.00, 2, 1, 25, 1650000.00, 'Phòng tiêu chuẩn cao cấp có ban công riêng thoáng đãng.', b'1', NOW(), NOW() FROM hotel_hotels h
+UNION ALL
+SELECT h.id, 'Premier Panorama Suite', '1 Giường King cỡ lớn', 56.00, 2, 2, 15, 2850000.00, 'Phòng Suite rộng rãi có phòng khách tách biệt và bồn tắm nằm.', b'1', NOW(), NOW() FROM hotel_hotels h
+UNION ALL
+SELECT h.id, 'Executive Family Pool Villa (2BR)', '2 Giường King', 120.00, 4, 2, 8, 5400000.00, 'Biệt thự gia đình 2 phòng ngủ kèm hồ bơi riêng biệt.', b'1', NOW(), NOW() FROM hotel_hotels h;
 
 -- =====================================================================================
 -- 4. ĐƠN ĐẶT PHÒNG TOÀN SÀN (booking_bookings) - Phục vụ Admin Bookings, Finance & Dashboard
