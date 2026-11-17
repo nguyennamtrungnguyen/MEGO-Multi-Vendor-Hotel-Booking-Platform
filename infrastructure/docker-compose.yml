@@ -140,8 +140,12 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       - SERVER_PORT=8081
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
       - DB_USERNAME=${DB_USERNAME:-root}
       - DB_PASSWORD=${DB_PASSWORD:-mego_root_pass_2026}
       - SPRING_DATASOURCE_URL=jdbc:mariadb://mariadb:3306/${DB_NAME:-mego_hotel_system}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
