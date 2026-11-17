@@ -78,15 +78,29 @@ export const HotelsService = {
   },
 
   async searchByVector(query: string, limit: number = 10): Promise<HotelItem[]> {
-    try {
-      const res = await apiClient.get<HotelItem[]>("/hotels/vector-search", {
-        params: { q: query, limit },
-      });
-      return Array.isArray(res.data) ? res.data : [];
-    } catch (err) {
-      console.warn("[HotelsService] Vector search error:", err);
-      return [];
+    const res = await apiClient.get<HotelItem[]>("/hotels/vector-search", {
+      params: { q: query, limit },
+    });
+    if (!Array.isArray(res.data)) {
+      throw new Error("Kết quả tìm kiếm AI trả về không hợp lệ.");
     }
+    return Promise.all(
+      res.data.map(async (vectorHotel) => {
+        const hotelKey = vectorHotel.slug || vectorHotel.id;
+        const hotel = await HotelsService.fetchHotelById(hotelKey);
+        const resolvedKeys = [hotel.id, hotel.slug]
+          .filter(Boolean)
+          .map((key) => key.toLowerCase());
+        if (!resolvedKeys.includes(hotelKey.toLowerCase())) {
+          throw new Error(`Không tìm thấy khách sạn khớp với kết quả AI: ${hotelKey}`);
+        }
+        return {
+          ...hotel,
+          matchScore: vectorHotel.matchScore,
+          matchReason: vectorHotel.matchReason,
+        };
+      }),
+    );
   },
 
   async fetchFeaturedHotels(city?: string): Promise<HotelItem[]> {

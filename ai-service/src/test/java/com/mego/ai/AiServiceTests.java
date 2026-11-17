@@ -190,6 +190,21 @@ class AiServiceTests {
     }
 
     @Test
+    void shouldReturnRenderableHotelWhenCoreDetailsAreUnavailable() {
+        hotelVectorSyncService.syncHotelDto(sampleFuramaHotel(), false);
+        when(coreBusinessClient.fetchAllHotels()).thenReturn(List.of());
+
+        List<HotelSummaryDto> results = vectorSearchController
+                .searchByVectorGet("khách sạn lãng mạn view biển đà nẵng có hồ bơi", null, 5, 0.01)
+                .getBody();
+
+        assertThat(results).isNotEmpty();
+        assertThat(results.getFirst().getAddress()).isNotBlank();
+        assertThat(results.getFirst().getPolicies()).isNotNull();
+        assertThat(results.getFirst().getPolicies().getCheckInTime()).isNotBlank();
+    }
+
+    @Test
     void shouldUseVerifiedContextAndGracefullyFallbackWhenCoreServiceFails() {
         CoreHotelDto furama = sampleFuramaHotel();
         hotelVectorSyncService.syncHotelDto(furama, false);

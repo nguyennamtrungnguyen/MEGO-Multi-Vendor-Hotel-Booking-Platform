@@ -122,7 +122,6 @@ public class HotelVectorSearchService {
                 ? h.getAvgRating()
                 : BigDecimal.valueOf(9.2);
 
-        String coverImage = getDefaultCoverImage(slug);
         List<String> amenities = (h.getAmenities() != null && !h.getAmenities().isEmpty())
                 ? h.getAmenities()
                 : List.of("Hồ bơi chân mây", "Ăn sáng buffet", "Đưa đón sân bay", "Wi-Fi miễn phí", "Spa & Gym");
@@ -139,8 +138,6 @@ public class HotelVectorSearchService {
                 .rating(rating)
                 .reviewCount(h.getReviewCount() > 0 ? h.getReviewCount() : 650)
                 .ratingText(rating.compareTo(BigDecimal.valueOf(9.5)) >= 0 ? "Tuyệt hảo" : "Xuất sắc")
-                .images(List.of(coverImage))
-                .coverImage(coverImage)
                 .amenities(amenities)
                 .description(h.getDescription())
                 .shortDescription(h.getDescription() != null && h.getDescription().length() > 80
@@ -177,7 +174,6 @@ public class HotelVectorSearchService {
         String slug = first.hotelSlug() != null ? first.hotelSlug() : "hotel-" + hotelId;
         String city = first.city() != null ? first.city() : "Đà Nẵng";
         BigDecimal price = first.minPrice() != null ? first.minPrice() : BigDecimal.valueOf(1450000);
-        String coverImage = getDefaultCoverImage(slug);
 
         return HotelSummaryDto.builder()
                 .id(slug)
@@ -185,19 +181,25 @@ public class HotelVectorSearchService {
                 .slug(slug)
                 .city(city)
                 .district("Trung tâm")
+                .address("Thông tin địa chỉ chưa được cập nhật")
                 .propertyType("hotel")
                 .stars(first.starRating() > 0 ? first.starRating() : 5)
                 .rating(BigDecimal.valueOf(9.3))
                 .reviewCount(520)
                 .ratingText("Xuất sắc")
-                .images(List.of(coverImage))
-                .coverImage(coverImage)
                 .amenities(List.of("Hồ bơi chân mây", "Ăn sáng buffet", "Wi-Fi miễn phí"))
                 .description(first.contentText())
                 .shortDescription(first.contentText())
                 .pricePerNight(price)
                 .isPopular(true)
                 .badge("AI Gợi ý")
+                .policies(HotelSummaryDto.HotelPolicyDto.builder()
+                        .freeCancellation(false)
+                        .payAtHotel(false)
+                        .breakfastIncluded(false)
+                        .checkInTime("14:00")
+                        .checkOutTime("12:00")
+                        .build())
                 .build();
     }
 
@@ -236,21 +238,5 @@ public class HotelVectorSearchService {
         return "Khớp ngữ nghĩa: " + String.join(" • ", highlights);
     }
 
-    private String getDefaultCoverImage(String slug) {
-        if ("furama-resort-da-nang".equals(slug)) {
-            return "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80";
-        } else if ("intercontinental-danang-sun-peninsula".equals(slug)) {
-            return "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=800&q=80";
-        } else if ("jw-marriott-phu-quoc".equals(slug)) {
-            return "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=800&q=80";
-        } else if ("vinpearl-resort-spa-nha-trang".equals(slug)) {
-            return "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=800&q=80";
-        } else if ("dalat-edensee-lake-resort".equals(slug)) {
-            return "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80";
-        } else if ("the-imperial-hotel-vung-tau".equals(slug)) {
-            return "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?auto=format&fit=crop&w=800&q=80";
-        }
-        return "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80";
-    }
 }
 
