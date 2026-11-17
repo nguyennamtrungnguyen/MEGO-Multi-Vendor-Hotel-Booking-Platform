@@ -1,6 +1,9 @@
 package com.mego.backend.partner.internal.service;
 
 import com.mego.backend.partner.internal.domain.PartnerPermission;
+import com.mego.backend.booking.BookingDecisionEvent;
+import com.mego.backend.promotion.internal.repository.PromotionVoucherRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import com.mego.backend.booking.internal.domain.BookingStatus;
 import com.mego.backend.booking.internal.entity.Booking;
 import com.mego.backend.booking.internal.entity.BookingEvent;
@@ -41,6 +44,8 @@ public class PartnerBookingService {
     private final com.mego.backend.shared.outbox.OutboxEventService outboxEventService;
     private final PartnerAuthHelper authHelper;
     private final com.mego.backend.booking.BookingInventoryService bookingInventoryService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final PromotionVoucherRepository promotionVoucherRepository;
 
     /** Đơn của khách sạn (đã kiểm quyền sở hữu), đọc cả đơn cũ lưu slug. */
     private List<Booking> hotelBookings(Long hotelId) {
@@ -95,6 +100,8 @@ public class PartnerBookingService {
                         return b.getStatus() == BookingStatus.CHECKED_IN && today.equals(b.getCheckOutDate() != null ? b.getCheckOutDate().toString() : "");
                     case "NEEDS_ACTION":
                         return "PENDING".equalsIgnoreCase(b.getCancellationStatus());
+                    case "AWAITING_PAYMENT":
+                        return isAwaitingPayment(b);
                 }
             }
 
@@ -129,6 +136,7 @@ public class PartnerBookingService {
         int inHouse = 0;
         int departingToday = 0;
         int pendingCancellations = 0;
+        int awaitingPayments = 0;
         int overdueArrivals = 0;
 
         for (Booking b : all) {
@@ -147,6 +155,9 @@ public class PartnerBookingService {
             if ("PENDING".equalsIgnoreCase(b.getCancellationStatus())) {
                 pendingCancellations++;
             }
+            if (isAwaitingPayment(b)) {
+                awaitingPayments++;
+            }
             if (b.getStatus() == BookingStatus.CONFIRMED && inDate.compareTo(today) < 0) {
                 overdueArrivals++;
             }
@@ -163,6 +174,7 @@ public class PartnerBookingService {
                 .totalRooms(totalRooms)
                 .departingToday(departingToday)
                 .pendingCancellations(pendingCancellations)
+                .awaitingPayments(awaitingPayments)
                 .overdueArrivals(overdueArrivals)
                 .resolvedLast7Days(5)
                 .build();
@@ -175,11 +187,15 @@ public class PartnerBookingService {
         String today = LocalDate.now().toString();
 
         List<BookingDto> pending = new ArrayList<>();
+        List<BookingDto> awaiting = new ArrayList<>();
         List<BookingDto> overdue = new ArrayList<>();
         List<BookingDto> resolved = new ArrayList<>();
 
         for (Booking b : all) {
             String inDate = b.getCheckInDate() != null ? b.getCheckInDate().toString() : "";
+            if (isAwaitingPayment(b)) {
+                awaiting.add(toBookingDto(b));
+            }
             if ("PENDING".equalsIgnoreCase(b.getCancellationStatus())) {
                 pending.add(toBookingDto(b));
             } else if (b.getStatus() == BookingStatus.CONFIRMED && inDate.compareTo(today) < 0) {
@@ -193,6 +209,7 @@ public class PartnerBookingService {
 
         return BookingActionQueueDto.builder()
                 .pendingCancellations(pending)
+                .awaitingPayments(awaiting)
                 .overdueArrivals(overdue)
                 .resolved(resolved)
                 .build();
@@ -212,6 +229,9 @@ public class PartnerBookingService {
 
         if (b.getStatus() != BookingStatus.CONFIRMED) {
             throw new BadRequestException("Chỉ có thể check-in đơn ở trạng thái CONFIRMED.");
+        }
+        if ("PENDING".equalsIgnoreCase(b.getCancellationStatus())) {
+            throw new BadRequestException("Đơn đang có yêu cầu hủy chờ duyệt, hãy xử lý yêu cầu trước.");
         }
 
         if (roomId == null) {
@@ -305,33 +325,83 @@ public class PartnerBookingService {
         return toBookingDto(b);
     }
 
+    /** Đơn khách đã thanh toán, đang chờ khách sạn xác nhận đã nhận tiền. */
+    static boolean isAwaitingPayment(Booking b) {
+        return b.getStatus() == BookingStatus.PENDING_PAYMENT && "AWAITING_CONFIRMATION".equals(b.getPaymentStatus());
+    }
+
+    private static void requireAwaitingPayment(Booking b) {
+        if (!isAwaitingPayment(b)) {
+            throw new BadRequestException("Đơn không ở trạng thái chờ xác nhận thanh toán.");
+        }
+    }
+
+    /** Số tiền khách đã trả. Đơn chờ xác nhận chưa ghi nhận tiền: tính theo tổng tiền đơn (khách báo đã thanh toán). */
+    static BigDecimal amountPaid(Booking b) {
+        if (b.getPaidAmount() != null && b.getPaidAmount().signum() > 0) return b.getPaidAmount();
+        if ("AWAITING_CONFIRMATION".equals(b.getPaymentStatus()) && b.getTotal() != null) return b.getTotal();
+        return BigDecimal.ZERO;
+    }
+
+    /** Số tiền hoàn do khách sạn nhập: số nguyên, 0…số khách đã thanh toán. */
+    static BigDecimal validateRefund(BigDecimal refund, BigDecimal paid) {
+        if (refund == null) throw new BadRequestException("Vui lòng nhập số tiền hoàn cho khách.");
+        if (refund.signum() < 0 || refund.stripTrailingZeros().scale() > 0) {
+            throw new BadRequestException("Số tiền hoàn phải là số nguyên ≥ 0.");
+        }
+        if (refund.compareTo(paid) > 0) {
+            throw new BadRequestException("Số tiền hoàn không vượt quá số khách đã thanh toán (" + vnd(paid) + ").");
+        }
+        return refund;
+    }
+
+    private static String vnd(BigDecimal amount) {
+        return java.text.NumberFormat.getInstance(Locale.forLanguageTag("vi-VN")).format(amount == null ? BigDecimal.ZERO : amount) + " ₫";
+    }
+
+    /**
+     * Duyệt yêu cầu hủy: khách sạn nhập SỐ TIỀN HOÀN cho khách (0…số đã thanh toán). Phần còn lại khách sạn giữ,
+     * lưu thành phí hủy để sổ doanh thu ghi nhận. Chỉ duyệt đơn đang có yêu cầu chờ và chưa nhận phòng.
+     */
     @Transactional
-    public BookingDto approveCancellation(Long id, BigDecimal penaltyAmount, String note) {
+    public BookingDto approveCancellation(Long id, BigDecimal refundAmount, String note) {
         authHelper.requirePermission(PartnerPermission.BOOKING_CANCEL_NOSHOW);
         Booking b = ownedBooking(id);
 
+        if (!"PENDING".equalsIgnoreCase(b.getCancellationStatus())) {
+            throw new BadRequestException("Đơn không có yêu cầu hủy đang chờ duyệt.");
+        }
+        if (b.getStatus() != BookingStatus.CONFIRMED && b.getStatus() != BookingStatus.PENDING_PAYMENT) {
+            throw new BadRequestException("Chỉ duyệt hủy cho đơn chưa nhận phòng.");
+        }
+        BigDecimal paid = amountPaid(b);
+        BigDecimal refund = validateRefund(refundAmount, paid);
+        BigDecimal penalty = paid.subtract(refund);
+        String cleanNote = note != null && !note.isBlank() ? note.trim() : null;
+
         b.setStatus(BookingStatus.CANCELLED);
         b.setCancellationStatus("APPROVED");
-        b.setCancellationPenalty(penaltyAmount);
-        bookingInventoryService.release(b);
-        BigDecimal paid = b.getPaidAmount() != null ? b.getPaidAmount() : BigDecimal.ZERO;
-        b.setCancellationRefund(paid.subtract(penaltyAmount != null ? penaltyAmount : BigDecimal.ZERO));
+        b.setCancellationPenalty(penalty);
+        b.setCancellationRefund(refund);
         b.setCancellationDecidedAt(LocalDateTime.now());
-        b.setCancellationNote(note);
+        b.setCancellationNote(cleanNote);
+        if (paid.signum() > 0) {
+            b.setPaymentStatus(refund.compareTo(paid) == 0 ? "REFUNDED" : refund.signum() > 0 ? "PARTIALLY_REFUNDED" : "PAID");
+        }
+        bookingInventoryService.release(b);
 
         bookingRepository.save(b);
-        Long parsedHotelId = null;
-        if (b.getHotelId() != null && b.getHotelId().matches("\\d+")) {
-            parsedHotelId = Long.parseLong(b.getHotelId());
-        }
         outboxEventService.recordBookingCancelled(
                 b.getId(),
                 b.getBookingCode(),
                 b.getUserId(),
-                parsedHotelId,
-                note != null ? note : "Partner approved cancellation"
+                authHelper.resolveHotelId(b.getHotelId()),
+                cleanNote != null ? cleanNote : "Partner approved cancellation"
         );
-        recordEvent(b.getId(), "Khách sạn", "Duyệt yêu cầu hủy phòng. Phí phạt: " + penaltyAmount + " ₫");
+        recordEvent(b.getId(), "Khách sạn", "Duyệt yêu cầu hủy phòng. Hoàn cho khách: " + vnd(refund)
+                + (penalty.signum() > 0 ? " · Giữ lại: " + vnd(penalty) : ""));
+        eventPublisher.publishEvent(new BookingDecisionEvent(
+                b.getId(), b.getBookingCode(), b.getUserId(), BookingDecisionEvent.Type.CANCELLATION_APPROVED, refund, cleanNote));
         return toBookingDto(b);
     }
 
@@ -340,13 +410,83 @@ public class PartnerBookingService {
         authHelper.requirePermission(PartnerPermission.BOOKING_CANCEL_NOSHOW);
         Booking b = ownedBooking(id);
 
+        if (!"PENDING".equalsIgnoreCase(b.getCancellationStatus())) {
+            throw new BadRequestException("Đơn không có yêu cầu hủy đang chờ duyệt.");
+        }
+        String text = note == null ? "" : note.trim();
+        if (text.length() < 5) throw new BadRequestException("Nhập lý do từ chối (ít nhất 5 ký tự) để gửi cho khách.");
+        if (text.length() > 1000) throw new BadRequestException("Lý do tối đa 1.000 ký tự.");
+
         b.setCancellationStatus("REJECTED");
         b.setCancellationDecidedAt(LocalDateTime.now());
-        b.setCancellationNote(note);
+        b.setCancellationNote(text);
 
         bookingRepository.save(b);
-        recordEvent(b.getId(), "Khách sạn", "Từ chối yêu cầu hủy phòng. Ghi chú: " + note);
+        recordEvent(b.getId(), "Khách sạn", "Từ chối yêu cầu hủy phòng. Lý do: " + text);
+        eventPublisher.publishEvent(new BookingDecisionEvent(
+                b.getId(), b.getBookingCode(), b.getUserId(), BookingDecisionEvent.Type.CANCELLATION_REJECTED, null, text));
         return toBookingDto(b);
+    }
+
+    /**
+     * Khách sạn xác nhận đã nhận tiền: đơn chờ xác nhận → CONFIRMED + PAID, chuyển phòng giữ thành đã bán.
+     * Xác nhận được cả khi khách chưa tải ảnh giao dịch (khách sạn tự đối chiếu sao kê).
+     */
+    @Transactional
+    public BookingDto confirmPayment(Long id) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_CANCEL_NOSHOW);
+        Booking b = ownedBooking(id);
+        requireAwaitingPayment(b);
+
+        b.setPaymentStatus("PAID");
+        b.setPaidAmount(b.getTotal() != null ? b.getTotal() : BigDecimal.ZERO);
+        b.setPaymentNote(null);
+        b.setStatus(BookingStatus.CONFIRMED);
+        b.setHoldUntil(null);
+        bookingInventoryService.markSold(b);
+        consumeVoucher(b);
+
+        bookingRepository.save(b);
+        outboxEventService.recordBookingConfirmed(
+                b.getId(),
+                b.getBookingCode(),
+                b.getUserId(),
+                authHelper.resolveHotelId(b.getHotelId()),
+                PartnerAuthHelper.parseNumericId(b.getRoomTypeId()),
+                b.getTotal()
+        );
+        recordEvent(b.getId(), "Khách sạn", "Đã xác nhận nhận thanh toán " + vnd(b.getTotal()));
+        eventPublisher.publishEvent(new BookingDecisionEvent(
+                b.getId(), b.getBookingCode(), b.getUserId(), BookingDecisionEvent.Type.PAYMENT_CONFIRMED, b.getTotal(), null));
+        return toBookingDto(b);
+    }
+
+    /** Khách sạn chưa nhận được tiền / ảnh không khớp: từ chối kèm lý do, khách tải lại ảnh trong thời gian giữ phòng. */
+    @Transactional
+    public BookingDto rejectPayment(Long id, String reason) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_CANCEL_NOSHOW);
+        Booking b = ownedBooking(id);
+        requireAwaitingPayment(b);
+        String text = reason == null ? "" : reason.trim();
+        if (text.length() < 5) throw new BadRequestException("Nhập lý do từ chối (ít nhất 5 ký tự) để gửi cho khách.");
+        if (text.length() > 500) throw new BadRequestException("Lý do tối đa 500 ký tự.");
+
+        b.setPaymentStatus("REJECTED");
+        b.setPaymentNote(text);
+        bookingRepository.save(b);
+        recordEvent(b.getId(), "Khách sạn", "Từ chối xác nhận thanh toán. Lý do: " + text);
+        eventPublisher.publishEvent(new BookingDecisionEvent(
+                b.getId(), b.getBookingCode(), b.getUserId(), BookingDecisionEvent.Type.PAYMENT_REJECTED, null, text));
+        return toBookingDto(b);
+    }
+
+    private void consumeVoucher(Booking b) {
+        Long hotelId = authHelper.resolveHotelId(b.getHotelId());
+        if (b.getVoucherCode() == null || hotelId == null) return;
+        promotionVoucherRepository.findByHotelIdAndCode(hotelId, b.getVoucherCode()).ifPresent(v -> {
+            v.setUsedCount(v.getUsedCount() + 1);
+            promotionVoucherRepository.save(v);
+        });
     }
 
     @Transactional
@@ -445,12 +585,13 @@ public class PartnerBookingService {
         CancellationDto cancellation = null;
         if (b.getCancellationStatus() != null) {
             cancellation = CancellationDto.builder()
-                    .requestedAt(b.getUpdatedAt() != null ? b.getUpdatedAt().toString() : "")
+                    .requestedAt(b.getCancellationRequestedAt() != null ? b.getCancellationRequestedAt().toString()
+                            : b.getUpdatedAt() != null ? b.getUpdatedAt().toString() : "")
                     .reason(b.getCancellationReason() != null ? b.getCancellationReason() : "")
                     .status(b.getCancellationStatus())
                     .penaltyAmount(b.getCancellationPenalty())
                     .refundAmount(b.getCancellationRefund())
-                    .refundStatus("PROCESSED")
+                    .refundStatus(b.getCancellationRefund() != null && b.getCancellationRefund().signum() > 0 ? "PROCESSED" : null)
                     .decidedAt(b.getCancellationDecidedAt() != null ? b.getCancellationDecidedAt().toString() : null)
                     .note(b.getCancellationNote())
                     .build();
@@ -496,6 +637,9 @@ public class PartnerBookingService {
                 .noShowAt(b.getNoShowAt() != null ? b.getNoShowAt().toString() : null)
                 .expectedArrival(b.getExpectedArrival())
                 .history(history)
+                .paymentProofUrl(b.getPaymentProofUrl())
+                .paymentProofAt(b.getPaymentProofAt() != null ? b.getPaymentProofAt().toString() : null)
+                .paymentNote(b.getPaymentNote())
                 .build();
     }
 }
