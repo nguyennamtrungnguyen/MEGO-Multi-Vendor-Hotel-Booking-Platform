@@ -91,6 +91,15 @@ export const getPricingConfig = async () => {
   return read((data) => data.pricingConfig ?? { taxRate: 0.1, serviceFeeRate: 0, holdMinutes: 10 });
 };
 
+export const PROOF_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Ảnh giao dịch phải là file ảnh, tối đa 5 MB. Trả về lỗi hiển thị cho khách, hoặc null nếu hợp lệ. */
+export const validateProofImage = (file: File): string | null => {
+  if (!file.type.startsWith("image/")) return "Vui lòng chọn file ảnh (JPG, PNG, WEBP...).";
+  if (file.size > PROOF_MAX_BYTES) return "Ảnh giao dịch tối đa 5 MB.";
+  return null;
+};
+
 export const customerApiMethods = {
   getData: async (): Promise<CustomerData> => {
     try {
@@ -308,9 +317,10 @@ export const customerApiMethods = {
     });
   },
 
-  cancelBooking: async (id: string): Promise<CustomerBooking> => {
+  /** Đơn đã thanh toán / chờ xác nhận thanh toán: chỉ gửi yêu cầu hủy, khách sạn quyết định số tiền hoàn. */
+  cancelBooking: async (id: string, reason?: string): Promise<CustomerBooking> => {
     try {
-      const res = await apiClient.post<CustomerBooking>(`/customer/bookings/${encodeURIComponent(id)}/cancel`);
+      const res = await apiClient.post<CustomerBooking>(`/customer/bookings/${encodeURIComponent(id)}/cancel`, { reason });
       if (res.data) {
         updateCustomerData((data) => {
           const item = data.bookings.find((b) => b.id === id || b.bookingCode === id);
@@ -333,10 +343,48 @@ export const customerApiMethods = {
     });
   },
 
-  confirmPayment: async (id: string, method: string): Promise<CustomerBooking> => {
+  /** Tải ảnh giao dịch lên máy chủ, trả về đường dẫn ảnh. */
+  uploadProofImage: async (file: File): Promise<string> => {
+    const problem = validateProofImage(file);
+    if (problem) throw new Error(problem);
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const res = await apiClient.post<{ url: string }>("/upload", formData, { headers: { "Content-Type": "multipart/form-data" } });
+      if (!res.data?.url) throw new Error("Không nhận được đường dẫn ảnh.");
+      return res.data.url;
+    } catch (e) {
+      rethrowClientError(e);
+      throw new Error("Không tải được ảnh giao dịch. Vui lòng thử lại.", { cause: e });
+    }
+  },
+
+  /** Thêm / thay ảnh giao dịch sau khi đã gửi thanh toán (không bắt buộc khi thanh toán). */
+  addPaymentProof: async (id: string, url: string): Promise<CustomerBooking> => {
+    try {
+      const res = await apiClient.post<CustomerBooking>(`/customer/bookings/${encodeURIComponent(id)}/payment-proof`, { url });
+      updateCustomerData((data) => {
+        const item = data.bookings.find((b) => b.id === id || b.bookingCode === id);
+        if (item) Object.assign(item, res.data);
+      });
+      return res.data;
+    } catch (e) {
+      rethrowClientError(e);
+      throw new Error("Không gửi được ảnh giao dịch. Vui lòng thử lại.", { cause: e });
+    }
+  },
+
+  submitPaymentProof: async (id: string, file: File): Promise<CustomerBooking> => {
+    const url = await customerApiMethods.uploadProofImage(file);
+    return customerApiMethods.addPaymentProof(id, url);
+  },
+
+  /** Thanh toán trả trước: đơn chờ khách sạn xác nhận; `proofUrl` (ảnh giao dịch) không bắt buộc. */
+  confirmPayment: async (id: string, method: string, proofUrl?: string): Promise<CustomerBooking> => {
     try {
       const res = await apiClient.post<CustomerBooking>(`/customer/bookings/${encodeURIComponent(id)}/confirm-payment`, {
         paymentMethod: method,
+        proofUrl,
       });
       if (res.data) {
         updateCustomerData((data) => {
@@ -359,9 +407,8 @@ export const customerApiMethods = {
       }
       item.paymentMethod = method;
       const isPayAtHotel = method.toLowerCase().includes("kh");
-      const isBankTransfer = method.toLowerCase().includes("chuy");
-      item.paymentStatus = isPayAtHotel || isBankTransfer ? "PENDING" : "PAID";
-      item.status = isPayAtHotel || item.paymentStatus === "PAID" ? "CONFIRMED" : "PENDING_PAYMENT";
+      item.paymentStatus = isPayAtHotel ? "PENDING" : "AWAITING_CONFIRMATION";
+      item.status = isPayAtHotel ? "CONFIRMED" : "PENDING_PAYMENT";
       return { item, expired: false };
     });
     if (result.expired) throw new Error("Booking hold has expired.");

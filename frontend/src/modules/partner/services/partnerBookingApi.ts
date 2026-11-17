@@ -9,7 +9,7 @@ import type {
   PageDto,
   SurchargeType,
 } from "../types/backend.types";
-import { isOverdueArrival, penaltyError } from "../utils/cancellationRules";
+import { amountPaid, isOverdueArrival, refundError } from "../utils/cancellationRules";
 import { addDays, dateRange, formatDate, formatVnd, todayIso } from "../utils/formatters";
 import { mockDelay, PARTNER_USE_MOCK, PartnerApiError, partnerRequest } from "./partnerHttp";
 import { releaseInventoryInMockDb } from "./partnerInventoryApi";
@@ -75,6 +75,8 @@ const matchesQuick = (booking: BookingDto, quick: BookingListFilters["quick"], t
       return booking.status === "CHECKED_IN" && booking.checkOut === today;
     case "NEEDS_ACTION":
       return booking.hasPendingCancellation || booking.overdueArrival;
+    case "AWAITING_PAYMENT":
+      return booking.status === "PENDING_PAYMENT" && booking.paymentStatus === "AWAITING_CONFIRMATION";
     default:
       return true;
   }
@@ -272,18 +274,44 @@ export const partnerBookingApi = {
     });
   },
 
-  /** POST /api/partner/bookings/{id}/cancellation/approve  body: { penaltyAmount, note } */
-  async approveCancellation(bookingId: number, penaltyAmount: number, note: string): Promise<BookingDto> {
+  /** POST /api/partner/bookings/{id}/payment/confirm : khách sạn xác nhận đã nhận tiền → đơn CONFIRMED */
+  async confirmPayment(bookingId: number): Promise<BookingDto> {
+    if (!PARTNER_USE_MOCK) return partnerRequest("post", `/partner/bookings/${bookingId}/payment/confirm`, "Không xác nhận được thanh toán.");
+    await mockDelay(450);
+    return mutateBooking(bookingId, (booking) => {
+      if (booking.status !== "PENDING_PAYMENT" || booking.paymentStatus !== "AWAITING_CONFIRMATION") fail("Đơn không ở trạng thái chờ xác nhận thanh toán.");
+      Object.assign(booking, { status: "CONFIRMED", paymentStatus: "PAID", paidAmount: booking.totalAmount, paymentNote: null });
+      return `Đã xác nhận nhận thanh toán ${formatVnd(booking.totalAmount)}.`;
+    });
+  },
+
+  /** POST /api/partner/bookings/{id}/payment/reject  body: { reason } (≥ 5 ký tự) : khách tải lại ảnh giao dịch */
+  async rejectPayment(bookingId: number, reason: string): Promise<BookingDto> {
+    if (!PARTNER_USE_MOCK) return partnerRequest("post", `/partner/bookings/${bookingId}/payment/reject`, "Không từ chối được thanh toán.", { reason });
+    await mockDelay(450);
+    return mutateBooking(bookingId, (booking) => {
+      if (booking.status !== "PENDING_PAYMENT" || booking.paymentStatus !== "AWAITING_CONFIRMATION") fail("Đơn không ở trạng thái chờ xác nhận thanh toán.");
+      const text = reason.trim();
+      if (text.length < 5) fail("Nhập lý do từ chối (ít nhất 5 ký tự) để gửi cho khách.");
+      Object.assign(booking, { paymentStatus: "REJECTED", paymentNote: text });
+      return `Từ chối xác nhận thanh toán: ${text}`;
+    });
+  },
+
+  /** POST /api/partner/bookings/{id}/cancellation/approve  body: { refundAmount, note } : khách sạn nhập số tiền hoàn cho khách */
+  async approveCancellation(bookingId: number, refundAmount: number, note: string): Promise<BookingDto> {
     if (!PARTNER_USE_MOCK) {
-      return partnerRequest("post", `/partner/bookings/${bookingId}/cancellation/approve`, "Không duyệt được yêu cầu hủy.", { penaltyAmount, note });
+      return partnerRequest("post", `/partner/bookings/${bookingId}/cancellation/approve`, "Không duyệt được yêu cầu hủy.", { refundAmount, note });
     }
     await mockDelay(500);
     return mutateBooking(bookingId, (booking, db) => {
       if (!booking.cancellation || booking.cancellation.status !== "PENDING") fail("Đơn không có yêu cầu hủy đang chờ duyệt.");
       if (booking.status !== "CONFIRMED" && booking.status !== "PENDING_PAYMENT") fail("Chỉ duyệt hủy cho đơn chưa nhận phòng.");
-      const problem = penaltyError(penaltyAmount, booking.paidAmount);
+      const paid = amountPaid(booking);
+      const problem = refundError(refundAmount, paid);
       if (problem) fail(problem);
-      const refund = booking.paidAmount - penaltyAmount;
+      const refund = refundAmount;
+      const penaltyAmount = paid - refund;
       const released = releaseInventoryInMockDb(db, booking.roomTypeId, remainingNights(booking, todayIso()), booking.roomCount);
       booking.cancellation = {
         ...booking.cancellation!,
@@ -291,8 +319,8 @@ export const partnerBookingApi = {
         refundStatus: refund > 0 ? "PENDING" : null, decidedAt: new Date().toISOString(), note: note.trim() || null,
       };
       booking.status = "CANCELLED";
-      if (booking.paidAmount > 0) booking.paymentStatus = refund === booking.paidAmount ? "REFUNDED" : refund > 0 ? "PARTIALLY_REFUNDED" : "SUCCESS";
-      return `Duyệt hủy: phí ${formatVnd(penaltyAmount)}, hoàn ${formatVnd(refund)}; trả ${released} đêm về tồn kho.`;
+      if (paid > 0) booking.paymentStatus = refund === paid ? "REFUNDED" : refund > 0 ? "PARTIALLY_REFUNDED" : "PAID";
+      return `Duyệt hủy: hoàn ${formatVnd(refund)}, giữ lại ${formatVnd(penaltyAmount)}; trả ${released} đêm về tồn kho.`;
     });
   },
 

@@ -51,5 +51,9 @@ public class BookingDto {
     private String noShowAt;
     private String expectedArrival;
     private List<BookingEventDto> history;
+    /** Ảnh giao dịch khách tải lên (null nếu chưa có), thời điểm tải và lý do từ chối thanh toán. */
+    private String paymentProofUrl;
+    private String paymentProofAt;
+    private String paymentNote;
 }
 

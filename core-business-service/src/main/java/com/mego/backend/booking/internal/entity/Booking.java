@@ -189,5 +189,19 @@ public class Booking extends BaseEntity {
     /** Số điểm MeGo Club đã dùng cho đơn (để hoàn khi hủy). */
     @Column(name = "points_used")
     private Integer pointsUsed;
+
+    /** Ảnh giao dịch khách tải lên để khách sạn đối chiếu (không bắt buộc, thêm sau được). */
+    @Column(name = "payment_proof_url", length = 1000)
+    private String paymentProofUrl;
+
+    @Column(name = "payment_proof_at")
+    private LocalDateTime paymentProofAt;
+
+    /** Lý do khách sạn từ chối xác nhận thanh toán. */
+    @Column(name = "payment_note", length = 500)
+    private String paymentNote;
+
+    @Column(name = "cancellation_requested_at")
+    private LocalDateTime cancellationRequestedAt;
 }
 

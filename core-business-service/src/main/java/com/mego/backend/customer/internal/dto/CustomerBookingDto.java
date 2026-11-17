@@ -41,5 +41,15 @@ public class CustomerBookingDto {
     private String guestName;
     private String specialRequest;
     private boolean payAtHotel;
+    /** Ảnh giao dịch khách đã tải (null nếu chưa có) và lý do khách sạn từ chối thanh toán. */
+    private String paymentProofUrl;
+    private String paymentProofAt;
+    private String paymentNote;
+    /** Yêu cầu hủy: PENDING (chờ khách sạn), APPROVED, REJECTED; null nếu chưa yêu cầu. */
+    private String cancellationStatus;
+    private String cancellationReason;
+    private String cancellationRequestedAt;
+    private java.math.BigDecimal cancellationRefund;
+    private String cancellationNote;
 }
 

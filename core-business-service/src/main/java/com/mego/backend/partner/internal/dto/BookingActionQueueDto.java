@@ -10,6 +10,7 @@ import java.util.List;
 @Builder
 public class BookingActionQueueDto {
     private List<BookingDto> pendingCancellations;
+    private List<BookingDto> awaitingPayments;
     private List<BookingDto> overdueArrivals;
     private List<BookingDto> resolved;
 }

@@ -1,5 +1,7 @@
 export type BookingStatus = "PENDING_PAYMENT" | "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED";
-export type PaymentStatus = "UNPAID" | "PENDING" | "PAID" | "REFUNDED";
+/** AWAITING_CONFIRMATION: khách đã thanh toán, chờ khách sạn xác nhận; REJECTED: khách sạn từ chối, cần gửi lại ảnh. */
+export type PaymentStatus = "UNPAID" | "PENDING" | "AWAITING_CONFIRMATION" | "REJECTED" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
+export type CancellationStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type MemberTier = "BRONZE" | "SILVER" | "GOLD" | "DIAMOND";
 
 export interface CustomerProfile {
@@ -20,6 +22,11 @@ export interface CustomerBooking {
   discount: number; total: number; paymentMethod: string; paymentStatus: PaymentStatus; cancellationPolicy: string;
   holdUntil: string | null; reviewed: boolean; contactName: string; contactEmail: string; contactPhone: string;
   guestName: string; specialRequest: string; payAtHotel: boolean;
+  /** Ảnh giao dịch khách đã tải lên và lý do khách sạn từ chối thanh toán */
+  paymentProofUrl?: string | null; paymentProofAt?: string | null; paymentNote?: string | null;
+  /** Yêu cầu hủy: khách sạn xác nhận và nhập số tiền hoàn */
+  cancellationStatus?: CancellationStatus | null; cancellationReason?: string | null; cancellationRequestedAt?: string | null;
+  cancellationRefund?: number | null; cancellationNote?: string | null;
 }
 export interface WishlistHotel { id: string; hotelId: string; name: string; location: string; stars: number; rating: number; priceFrom: number; imageUrl: string; addedAt: string; }
 export interface PromoCode { code: string; description: string; minValue: number; discount: number; expiresAt: string; usesLeft: number; }

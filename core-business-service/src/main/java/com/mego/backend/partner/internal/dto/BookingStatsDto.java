@@ -16,6 +16,8 @@ public class BookingStatsDto {
     private int totalRooms;
     private int departingToday;
     private int pendingCancellations;
+    /** Đơn khách đã thanh toán, đang chờ khách sạn xác nhận. */
+    private int awaitingPayments;
     private int overdueArrivals;
     private int resolvedLast7Days;
 }

@@ -12,8 +12,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Mỗi phút hủy các đơn chờ thanh toán chưa trả tiền đã quá {@code holdUntil}, để phòng đang giữ
- * được trả lại cho khách khác. Đơn chuyển khoản (paymentStatus = PENDING) không bị hủy tự động.
+ * Mỗi phút hủy các đơn chờ thanh toán đã quá {@code holdUntil}, để phòng đang giữ được trả lại cho khách khác:
+ * chưa thanh toán (UNPAID), khách sạn chưa xác nhận trong 24 giờ (AWAITING_CONFIRMATION) hoặc bị từ chối mà khách
+ * không gửi lại (REJECTED).
  */
 @Component
 @RequiredArgsConstructor
@@ -25,8 +26,8 @@ public class BookingHoldExpiryJob {
 
     @Scheduled(fixedDelayString = "${app.booking.hold-expiry-check-ms:60000}", initialDelay = 30000)
     public void releaseExpiredHolds() {
-        List<Booking> expired = bookingRepository.findByStatusAndPaymentStatusAndHoldUntilBefore(
-                BookingStatus.PENDING_PAYMENT, "UNPAID", LocalDateTime.now());
+        List<Booking> expired = bookingRepository.findByStatusAndPaymentStatusInAndHoldUntilBefore(
+                BookingStatus.PENDING_PAYMENT, List.of("UNPAID", "AWAITING_CONFIRMATION", "REJECTED"), LocalDateTime.now());
         for (Booking booking : expired) {
             try {
                 customerService.expireHold(booking);

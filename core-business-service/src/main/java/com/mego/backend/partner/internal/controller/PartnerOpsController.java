@@ -139,12 +139,29 @@ public class PartnerOpsController {
 
     @PostMapping("/bookings/{id}/cancellation/approve")
     public ResponseEntity<BookingDto> approveCancellation(@PathVariable Long id, @RequestBody Map<String, Object> body) {
-        BigDecimal penalty = BigDecimal.ZERO;
-        if (body.get("penaltyAmount") != null) {
-            penalty = new BigDecimal(body.get("penaltyAmount").toString());
+        // Khách sạn nhập SỐ TIỀN HOÀN cho khách (phần còn lại khách sạn giữ lại)
+        BigDecimal refund = null;
+        if (body.get("refundAmount") != null) {
+            try {
+                refund = new BigDecimal(body.get("refundAmount").toString());
+            } catch (NumberFormatException e) {
+                throw new com.mego.backend.shared.exception.BadRequestException("Số tiền hoàn không hợp lệ.");
+            }
         }
         String note = (String) body.get("note");
-        return ResponseEntity.ok(bookingService.approveCancellation(id, penalty, note));
+        return ResponseEntity.ok(bookingService.approveCancellation(id, refund, note));
+    }
+
+    /** Xác nhận đã nhận tiền của đơn khách đã thanh toán (chờ xác nhận) → đơn CONFIRMED. */
+    @PostMapping("/bookings/{id}/payment/confirm")
+    public ResponseEntity<BookingDto> confirmPayment(@PathVariable Long id) {
+        return ResponseEntity.ok(bookingService.confirmPayment(id));
+    }
+
+    /** Từ chối xác nhận thanh toán (body {reason}); khách tải lại ảnh giao dịch. */
+    @PostMapping("/bookings/{id}/payment/reject")
+    public ResponseEntity<BookingDto> rejectPayment(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        return ResponseEntity.ok(bookingService.rejectPayment(id, body.get("reason")));
     }
 
     @PostMapping("/bookings/{id}/cancellation/reject")

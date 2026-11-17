@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "react-toastify";
 import AddPhotoAlternateOutlined from "@mui/icons-material/AddPhotoAlternateOutlined";
 import ArrowBackIosNewRounded from "@mui/icons-material/ArrowBackIosNewRounded";
@@ -6,7 +6,7 @@ import ArrowForwardIosRounded from "@mui/icons-material/ArrowForwardIosRounded";
 import DeleteOutlineOutlined from "@mui/icons-material/DeleteOutlineOutlined";
 import StarRounded from "@mui/icons-material/StarRounded";
 import partnerHotelApi from "../../services/partnerHotelApi";
-import apiClient from "../../../../services/apiClient";
+import { uploadImage } from "../../services/partnerUploadApi";
 import type { HotelDto, HotelImageRequest } from "../../types/backend.types";
 import { inputClassName } from "../onboarding/formStyles";
 import SaveBar from "../shared/SaveBar";
@@ -21,16 +21,6 @@ const normalize = (images: HotelImageRequest[]): HotelImageRequest[] => {
   return images.map((image, index) => ({ ...image, sortOrder: index, primary: hasPrimary ? image.primary : index === 0 }));
 };
 
-const isHttpUrl = (value: string) => {
-  if (value.startsWith("/uploads/")) return true;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" || url.protocol === "http:";
-  } catch {
-    return false;
-  }
-};
-
 interface ImagesTabProps {
   hotel: HotelDto;
   onSaved: (hotel: HotelDto) => void;
@@ -39,53 +29,41 @@ interface ImagesTabProps {
 
 export const ImagesTab = ({ hotel, onSaved, onDirtyChange }: ImagesTabProps) => {
   const [images, setImages] = useState<HotelImageRequest[]>(() => toRequests(hotel));
-  const [newUrl, setNewUrl] = useState("");
-  const [urlError, setUrlError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dirty = JSON.stringify(images) !== JSON.stringify(toRequests(hotel));
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (images.length >= MAX_IMAGES) {
+  const handleFilesSelected = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (files.length === 0) return;
+    const room = MAX_IMAGES - images.length;
+    if (room <= 0) {
       toast.error(`Tối đa ${MAX_IMAGES} ảnh cho mỗi khách sạn.`);
       return;
     }
+    if (files.length > room) toast.warning(`Chỉ thêm được ${room} ảnh nữa, các ảnh dư đã bị bỏ qua.`);
     setUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await apiClient.post<{ url: string }>("/upload", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      if (res.data?.url) {
-        const url = res.data.url;
-        setImages((current) => normalize([...current, { url, caption: file.name.replace(/\.[^/.]+$/, ""), primary: false, sortOrder: current.length }]));
-        toast.success("Tải ảnh từ máy lên thành công!");
+    const added: HotelImageRequest[] = [];
+    for (const file of files.slice(0, room)) {
+      try {
+        const url = await uploadImage(file);
+        added.push({ url, caption: file.name.replace(/\.[^/.]+$/, ""), primary: false, sortOrder: 0 });
+      } catch (error) {
+        toast.error(`${file.name}: ${error instanceof Error ? error.message : "Không tải được ảnh."}`);
       }
-    } catch {
-      toast.error("Không thể tải ảnh lên máy chủ. Vui lòng thử lại.");
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
     }
+    if (added.length > 0) {
+      setImages((current) => normalize([...current, ...added.map((image, index) => ({ ...image, sortOrder: current.length + index }))]));
+      toast.success(`Đã tải ${added.length} ảnh từ máy lên.`);
+    }
+    setUploading(false);
   };
 
   useEffect(() => {
     onDirtyChange(dirty);
   }, [dirty, onDirtyChange]);
-
-  const addImage = () => {
-    const url = newUrl.trim();
-    if (!isHttpUrl(url)) return setUrlError("Nhập đường dẫn ảnh hợp lệ, bắt đầu bằng https://");
-    if (images.some((image) => image.url === url)) return setUrlError("Ảnh này đã có trong thư viện.");
-    if (images.length >= MAX_IMAGES) return setUrlError(`Tối đa ${MAX_IMAGES} ảnh cho mỗi khách sạn.`);
-    setImages((current) => normalize([...current, { url, caption: null, primary: false, sortOrder: current.length }]));
-    setNewUrl("");
-    setUrlError(null);
-  };
 
   const move = (index: number, offset: number) => setImages((current) => {
     const next = [...current];
@@ -120,40 +98,31 @@ export const ImagesTab = ({ hotel, onSaved, onDirtyChange }: ImagesTabProps) => 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="rounded-2xl border border-slate-200 p-4">
-        <label htmlFor="hotel-image-url" className="block text-sm font-semibold text-slate-700">Thêm ảnh khách sạn</label>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-          <input
-            id="hotel-image-url"
-            value={newUrl}
-            onChange={(event) => { setNewUrl(event.target.value); setUrlError(null); }}
-            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addImage(); } }}
-            placeholder="https://... hoặc đường dẫn ảnh"
-            className={inputClassName(!!urlError, false)}
-          />
-          <button type="button" onClick={addImage} className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-50 px-4 py-2.5 text-sm font-semibold text-[#1677FF] hover:bg-blue-100 cursor-pointer">
-            <AddPhotoAlternateOutlined sx={{ fontSize: 18 }} /> Thêm link
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-slate-700">Thêm ảnh khách sạn</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Chọn ảnh từ máy (JPG, PNG, WEBP, tối đa 5 MB mỗi ảnh, chọn được nhiều ảnh một lần). Ảnh đầu tiên được chọn làm ảnh đại diện nếu chưa chọn.
+            </p>
+          </div>
           <input
             type="file"
             ref={fileInputRef}
             className="hidden"
             accept="image/*"
-            onChange={handleFileUpload}
+            multiple
+            onChange={(event) => { void handleFilesSelected(event); }}
           />
           <button
             type="button"
-            disabled={uploading}
+            disabled={uploading || images.length >= MAX_IMAGES}
             onClick={() => fileInputRef.current?.click()}
             className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-600 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
           >
-            <AddPhotoAlternateOutlined sx={{ fontSize: 18 }} /> {uploading ? "Đang tải..." : "Tải ảnh từ máy"}
+            <AddPhotoAlternateOutlined sx={{ fontSize: 18 }} /> {uploading ? "Đang tải ảnh..." : "Chọn ảnh từ máy"}
           </button>
         </div>
-        {urlError ? (
-          <p className="mt-1.5 text-xs font-semibold text-red-500">{urlError}</p>
-        ) : (
-          <p className="mt-1.5 text-xs text-slate-500">Hỗ trợ dán đường dẫn ảnh hoặc tải trực tiếp ảnh từ máy tính. Ảnh đầu tiên được chọn làm ảnh đại diện nếu chưa chọn.</p>
-        )}
+        <p className="mt-2 text-right text-xs text-slate-500">{images.length}/{MAX_IMAGES} ảnh</p>
       </div>
 
       {images.length === 0 ? (

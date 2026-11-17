@@ -26,6 +26,7 @@ import {
 import { customerApiMethods } from "../services/customerApi";
 import type { CustomerBooking } from "../types/customer.types";
 import { calcCancelFee } from "../utils/cancelPolicy";
+import PaymentProofCard from "../components/PaymentProofCard";
 import { formatDate, formatVnd } from "../utils/formatters";
 export default function BookingDetailPage() {
   const { bookingId = "" } = useParams();
@@ -33,6 +34,7 @@ export default function BookingDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("Thay đổi kế hoạch");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewRating, setReviewRating] = useState<number>(5);
   const [reviewComment, setReviewComment] = useState<string>("");
@@ -92,6 +94,8 @@ export default function BookingDetailPage() {
     booking.checkIn,
     booking.paymentStatus === "PAID",
   );
+  // Đã trả tiền / chờ xác nhận thanh toán: hủy phải qua khách sạn, khách sạn nhập số tiền hoàn
+  const needsApproval = booking.paymentStatus === "PAID" || booking.paymentStatus === "AWAITING_CONFIRMATION";
   const earnedPoints = Math.floor(booking.total / 10000);
   const downloadVoucher = () => {
     toast.info("Đang mở hộp thoại lưu E-Voucher PDF.");
@@ -223,8 +227,29 @@ export default function BookingDetailPage() {
               <Button fullWidth variant="contained" onClick={downloadVoucher} sx={{ minHeight: 38, borderRadius: "8px", bgcolor: "#1769ff", boxShadow: "0 4px 10px rgba(23,105,255,.2)", py: 1.05, fontSize: 12, fontWeight: 700, textTransform: "none", "&:hover": { bgcolor: "#0f5de0" } }}>⇩&nbsp; Tải E-Voucher PDF</Button>
               <Button fullWidth variant="outlined" onClick={() => toast.success("Đã mở trình soạn email gửi voucher.")} sx={{ minHeight: 38, borderRadius: "8px", borderColor: "#e8edfb", bgcolor: "#f1f4ff", color: "#0f62fe", py: 1.05, fontSize: 12, fontWeight: 600, textTransform: "none", "&:hover": { borderColor: "#cbd9ff", bgcolor: "#eaf0ff" } }}><Mail className="mr-2 h-4 w-4" /> Gửi lại vé qua Email</Button>
               <Button fullWidth variant="outlined" href={`tel:${booking.contactPhone}`} sx={{ minHeight: 38, borderRadius: "8px", borderColor: "#e8edfb", bgcolor: "#f1f4ff", color: "#334155", py: 1.05, fontSize: 12, fontWeight: 500, textTransform: "none", "&:hover": { borderColor: "#cbd9ff", bgcolor: "#eaf0ff" } }}><Phone className="mr-2 h-4 w-4 text-[#0f62fe]" /> Hỗ trợ VIP 24/7 (Miễn cước 1900 1234)</Button>
-              {["PENDING_PAYMENT", "CONFIRMED"].includes(booking.status) && <><Button fullWidth color="error" variant="outlined" onClick={() => setCancelOpen(true)} sx={{ minHeight: 38, borderRadius: "8px", borderColor: "#ffd9d9", bgcolor: "#ffebeb", color: "#ef4444", py: 1.05, fontSize: 12, fontWeight: 700, textTransform: "none", "&:hover": { borderColor: "#ffc1c1", bgcolor: "#ffe2e2" } }}>⊗&nbsp; Yêu cầu Hủy phòng</Button><p className="text-center text-xs text-slate-500">Hủy miễn phí đến {formatDate(booking.checkIn)}</p></>}
+              {["PENDING_PAYMENT", "CONFIRMED"].includes(booking.status) && booking.cancellationStatus !== "PENDING" && <><Button fullWidth color="error" variant="outlined" onClick={() => setCancelOpen(true)} sx={{ minHeight: 38, borderRadius: "8px", borderColor: "#ffd9d9", bgcolor: "#ffebeb", color: "#ef4444", py: 1.05, fontSize: 12, fontWeight: 700, textTransform: "none", "&:hover": { borderColor: "#ffc1c1", bgcolor: "#ffe2e2" } }}>⊗&nbsp; Yêu cầu Hủy phòng</Button><p className="text-center text-xs text-slate-500">Hủy miễn phí đến {formatDate(booking.checkIn)}</p></>}
             </section>
+            {booking.status === "PENDING_PAYMENT" && (booking.paymentStatus === "AWAITING_CONFIRMATION" || booking.paymentStatus === "REJECTED") && (
+              <PaymentProofCard booking={booking} onUpdated={setBooking} />
+            )}
+            {booking.cancellationStatus === "PENDING" && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+                <b>Đã gửi yêu cầu hủy, chờ khách sạn xác nhận</b>
+                <p className="mt-1">Khách sạn sẽ xác nhận và quyết định số tiền hoàn cho bạn. Lý do của bạn: {booking.cancellationReason || "—"}</p>
+              </div>
+            )}
+            {booking.cancellationStatus === "REJECTED" && booking.status !== "CANCELLED" && (
+              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-xs text-red-700">
+                <b>Khách sạn đã từ chối yêu cầu hủy</b>
+                <p className="mt-1">Lý do: {booking.cancellationNote || "—"}</p>
+              </div>
+            )}
+            {booking.status === "CANCELLED" && booking.cancellationStatus === "APPROVED" && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800">
+                <b>Khách sạn đã duyệt hủy · Số tiền hoàn: {formatVnd(booking.cancellationRefund ?? 0)}</b>
+                {booking.cancellationNote && <p className="mt-1">Ghi chú: {booking.cancellationNote}</p>}
+              </div>
+            )}
             <div className="rounded-lg bg-blue-50 p-4 text-xs text-slate-600"><ShieldCheck className="mr-2 inline h-4 w-4 text-[#0F62FE]" /><b className="text-slate-800">Bảo đảm an tâm phòng 100% MeGo</b><p className="mt-2">Nếu khách sạn không đúng mô tả, MeGo hỗ trợ hoàn tiền hoặc tìm nơi nghỉ thay thế.</p></div>
             {booking.status === "COMPLETED" && !booking.reviewed && <Button fullWidth variant="contained" onClick={() => setReviewOpen(true)} sx={{ borderRadius: "8px", bgcolor: "#0F62FE" }}>Viết đánh giá kỳ nghỉ</Button>}
           </aside>
@@ -233,16 +258,28 @@ export default function BookingDetailPage() {
       <Dialog open={cancelOpen} onClose={() => setCancelOpen(false)}>
         <DialogTitle>Xác nhận hủy phòng</DialogTitle>
         <DialogContent>
-          <p>{quote.message}</p>
-          <p>
-            Phí hủy: {formatVnd(quote.fee)} · Hoàn dự kiến:{" "}
-            {formatVnd(quote.refund)}
-          </p>
+          {needsApproval ? (
+            <>
+              <p>
+                Yêu cầu hủy sẽ được gửi tới khách sạn. Khách sạn xác nhận và quyết định số tiền hoàn cho bạn;
+                đơn vẫn được giữ cho tới khi khách sạn duyệt.
+              </p>
+              <p className="mt-2 text-sm text-slate-500">
+                Tham khảo theo chính sách: phí hủy {formatVnd(quote.fee)} · hoàn khoảng {formatVnd(quote.refund)} (số cuối cùng do khách sạn nhập).
+              </p>
+            </>
+          ) : (
+            <>
+              <p>{quote.message}</p>
+              <p>Đơn chưa thanh toán nên sẽ được hủy ngay và không phát sinh hoàn tiền.</p>
+            </>
+          )}
           <TextField
             select
             fullWidth
             label="Lý do hủy"
-            defaultValue="Thay đổi kế hoạch"
+            value={cancelReason}
+            onChange={(event) => setCancelReason(event.target.value)}
             className="mt-3"
           >
             <MenuItem value="Thay đổi kế hoạch">Thay đổi kế hoạch</MenuItem>
@@ -257,11 +294,11 @@ export default function BookingDetailPage() {
             disabled={!quote.eligible}
             onClick={() =>
               void customerApiMethods
-                .cancelBooking(booking.id)
+                .cancelBooking(booking.id, cancelReason)
                 .then((item) => {
                   setBooking(item);
                   setCancelOpen(false);
-                  toast.success("Đã hủy đặt phòng.");
+                  toast.success(needsApproval ? "Đã gửi yêu cầu hủy tới khách sạn." : "Đã hủy đặt phòng.");
                 })
                 .catch((reason: unknown) =>
                   toast.error(
@@ -272,7 +309,7 @@ export default function BookingDetailPage() {
                 )
             }
           >
-            Xác nhận hủy
+            {needsApproval ? "Gửi yêu cầu hủy" : "Xác nhận hủy"}
           </Button>
         </DialogActions>
       </Dialog>
