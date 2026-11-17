@@ -5,7 +5,7 @@ import AccessTimeOutlined from "@mui/icons-material/AccessTimeOutlined";
 import CalculateOutlined from "@mui/icons-material/CalculateOutlined";
 import partnerBookingApi from "../../services/partnerBookingApi";
 import type { BookingDto, HotelPolicyDto } from "../../types/backend.types";
-import { penaltyError, quoteCancellation } from "../../utils/cancellationRules";
+import { amountPaid, quoteCancellation, refundError } from "../../utils/cancellationRules";
 import { addDays, formatDate, formatDayMonth, formatTime, formatVnd, todayIso } from "../../utils/formatters";
 import { MEMBER_TIER_META, PAYMENT_METHOD_LABELS } from "./bookingMeta";
 
@@ -54,27 +54,28 @@ interface CardProps {
   onDone: () => void;
 }
 
-/** Thẻ yêu cầu hủy chờ duyệt: bảng tính phí theo chính sách + chỉnh tay + duyệt / từ chối. */
+/** Thẻ yêu cầu hủy chờ duyệt: gợi ý hoàn tiền theo chính sách, khách sạn nhập số tiền hoàn rồi duyệt / từ chối. */
 export const CancellationRequestCard = ({ booking, policy, now, onDone }: CardProps) => {
   const requestedAt = booking.cancellation?.requestedAt ?? booking.createdAt;
-  const quote = quoteCancellation(booking, policy, requestedAt);
-  const [penalty, setPenalty] = useState(String(quote.penalty));
+  const paid = amountPaid(booking);
+  const quote = quoteCancellation({ ...booking, paidAmount: paid }, policy, requestedAt);
+  const [refundInput, setRefundInput] = useState(String(quote.refund));
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const sla = slaLabel(requestedAt, now);
-  const penaltyValue = Number(penalty);
-  const penaltyProblem = penalty.trim() === "" ? "Nhập phí hủy." : penaltyError(penaltyValue, booking.paidAmount);
-  const refund = penaltyProblem ? null : booking.paidAmount - penaltyValue;
-  const adjusted = !penaltyProblem && penaltyValue !== quote.penalty;
+  const refundValue = Number(refundInput);
+  const refundProblem = refundInput.trim() === "" ? "Nhập số tiền hoàn cho khách." : refundError(refundValue, paid);
+  const kept = refundProblem ? null : paid - refundValue;
+  const adjusted = !refundProblem && refundValue !== quote.refund;
 
   const approve = async () => {
-    if (penaltyProblem) return setError(penaltyProblem);
-    if (adjusted && note.trim().length < 5) return setError("Phí hủy khác chính sách: ghi rõ lý do điều chỉnh (ít nhất 5 ký tự).");
-    if (!window.confirm(`Duyệt hủy đơn #${booking.code}?\nPhí hủy: ${formatVnd(penaltyValue)} · Hoàn cho khách: ${formatVnd(refund ?? 0)}.\nPhòng các đêm còn lại sẽ được mở bán lại.`)) return;
+    if (refundProblem) return setError(refundProblem);
+    if (adjusted && note.trim().length < 5) return setError("Số tiền hoàn khác gợi ý theo chính sách: ghi rõ lý do (ít nhất 5 ký tự).");
+    if (!window.confirm(`Duyệt hủy đơn #${booking.code}?\nHoàn cho khách: ${formatVnd(refundValue)}${kept ? ` · Khách sạn giữ lại: ${formatVnd(kept)}` : ""}.\nPhòng các đêm còn lại sẽ được mở bán lại.`)) return;
     setBusy(true);
     try {
-      await partnerBookingApi.approveCancellation(booking.id, penaltyValue, note);
+      await partnerBookingApi.approveCancellation(booking.id, refundValue, note);
       toast.success(`Đã duyệt hủy đơn #${booking.code}.`);
       onDone();
     } catch (err) {
@@ -116,38 +117,39 @@ export const CancellationRequestCard = ({ booking, policy, now, onDone }: CardPr
       </blockquote>
 
       <div className="rounded-2xl border border-slate-200 p-4">
-        <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-900"><CalculateOutlined sx={{ fontSize: 18 }} className="text-[#1677FF]" /> Tính phí hủy</p>
+        <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-900"><CalculateOutlined sx={{ fontSize: 18 }} className="text-[#1677FF]" /> Số tiền hoàn cho khách</p>
         <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
           <div>
-            <p className="text-xs text-slate-500">Theo chính sách</p>
-            <p className="font-bold text-slate-900">{formatVnd(quote.penalty)}</p>
-            <p className="text-xs text-slate-500">{quote.explanation}</p>
+            <p className="text-xs text-slate-500">Khách đã thanh toán</p>
+            <p className="font-bold text-slate-900">{formatVnd(paid)}</p>
+            {booking.paymentStatus === "AWAITING_CONFIRMATION" && <p className="text-xs font-semibold text-amber-600">Khách báo đã thanh toán, bạn chưa xác nhận đã nhận tiền.</p>}
+            <p className="text-xs text-slate-500">Gợi ý theo chính sách: hoàn {formatVnd(quote.refund)}. {quote.explanation}</p>
           </div>
           <label className="text-xs text-slate-500">
-            Phí hủy áp dụng (VND)
+            Số tiền hoàn cho khách (VND)
             <input
               type="number"
               inputMode="numeric"
               min={0}
-              max={booking.paidAmount}
+              max={paid}
               step={1000}
-              value={penalty}
-              onChange={(event) => { setPenalty(event.target.value); setError(null); }}
-              className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:ring-2 ${penaltyProblem ? "border-red-400 focus:ring-red-200" : "border-slate-200 bg-slate-50/60 focus:border-[#1677FF] focus:ring-blue-100"}`}
+              value={refundInput}
+              onChange={(event) => { setRefundInput(event.target.value); setError(null); }}
+              className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:ring-2 ${refundProblem ? "border-red-400 focus:ring-red-200" : "border-slate-200 bg-slate-50/60 focus:border-[#1677FF] focus:ring-blue-100"}`}
             />
-            {penaltyProblem ? <span className="mt-1 block font-semibold text-red-500">{penaltyProblem}</span> : adjusted && <span className="mt-1 block font-semibold text-amber-600">Khác mức chính sách</span>}
+            {refundProblem ? <span className="mt-1 block font-semibold text-red-500">{refundProblem}</span> : adjusted && <span className="mt-1 block font-semibold text-amber-600">Khác gợi ý theo chính sách</span>}
           </label>
           <div>
-            <p className="text-xs text-slate-500">Hoàn cho khách</p>
-            <p className="text-lg font-extrabold text-emerald-600">{refund === null ? "—" : formatVnd(refund)}</p>
-            {booking.paidAmount === 0 && <p className="text-xs text-slate-500">Khách chưa thanh toán trước, không phát sinh hoàn tiền.</p>}
+            <p className="text-xs text-slate-500">Khách sạn giữ lại</p>
+            <p className="text-lg font-extrabold text-slate-900">{kept === null ? "—" : formatVnd(kept)}</p>
+            {paid === 0 && <p className="text-xs text-slate-500">Khách chưa thanh toán trước, không phát sinh hoàn tiền.</p>}
           </div>
         </div>
       </div>
 
       <label className="block text-sm font-semibold text-slate-700">
         Ghi chú gửi khách
-        <textarea value={note} onChange={(event) => { setNote(event.target.value); setError(null); }} rows={2} maxLength={500} placeholder="Bắt buộc khi từ chối hoặc khi chỉnh phí khác chính sách" className={`${textareaClass} border-slate-200 focus:border-[#1677FF]`} />
+        <textarea value={note} onChange={(event) => { setNote(event.target.value); setError(null); }} rows={2} maxLength={500} placeholder="Bắt buộc khi từ chối hoặc khi số tiền hoàn khác gợi ý theo chính sách" className={`${textareaClass} border-slate-200 focus:border-[#1677FF]`} />
       </label>
       {error && <p role="alert" className="text-sm font-semibold text-red-500">{error}</p>}
 
@@ -156,7 +158,7 @@ export const CancellationRequestCard = ({ booking, policy, now, onDone }: CardPr
           Từ chối hủy
         </button>
         <button type="button" disabled={busy} onClick={() => { void approve(); }} className="rounded-xl bg-red-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-50">
-          Duyệt hủy · hoàn {refund === null ? "—" : formatVnd(refund)}
+          Duyệt hủy · hoàn {refundProblem ? "—" : formatVnd(refundValue)}
         </button>
       </div>
     </article>

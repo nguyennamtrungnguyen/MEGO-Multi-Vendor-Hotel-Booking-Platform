@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Button, CircularProgress } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
-import { customerApiMethods } from "../services/customerApi";
+import AddPhotoAlternateOutlined from "@mui/icons-material/AddPhotoAlternateOutlined";
+import { customerApiMethods, validateProofImage } from "../services/customerApi";
 import type { CustomerBooking, CustomerData } from "../types/customer.types";
 import type { RoomSelection } from "../types/customer.types";
 import BookingSummary from "../components/BookingSummary";
@@ -25,6 +26,24 @@ export default function Payment() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const proofInputRef = useRef<HTMLInputElement>(null);
+  const proofPreview = useMemo(() => (proofFile ? URL.createObjectURL(proofFile) : null), [proofFile]);
+  useEffect(() => () => {
+    if (proofPreview) URL.revokeObjectURL(proofPreview);
+  }, [proofPreview]);
+  const pickProof = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const problem = validateProofImage(file);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError("");
+    setProofFile(file);
+  };
   const { expired } = useBookingHold(booking?.holdUntil ?? null);
   useEffect(() => {
     if (!bookingId) return;
@@ -56,7 +75,11 @@ export default function Payment() {
     setBusy(true);
     setError("");
     try {
-      if (success) await customerApiMethods.confirmPayment(booking.id, method);
+      if (success) {
+        // Ảnh giao dịch không bắt buộc: có thì tải lên cùng lúc, không thì thêm sau ở chi tiết đơn
+        const proofUrl = proofFile ? await customerApiMethods.uploadProofImage(proofFile) : undefined;
+        await customerApiMethods.confirmPayment(booking.id, method, proofUrl);
+      }
       navigate(
         `/customer/payment-result?status=${success ? "success" : "failed"}&bookingCode=${encodeURIComponent(booking.bookingCode)}&bookingId=${encodeURIComponent(booking.id)}&vnp_ResponseCode=${success ? "00" : "24"}`,
         { replace: true },
@@ -155,6 +178,35 @@ export default function Payment() {
                 disabled={!canPayAtHotel}
               />
             </div>
+            {method !== "Thanh toán tại khách sạn" && (
+              <div className="mt-4 rounded-lg border border-dashed border-[#bcd0ff] bg-white p-4 text-sm shadow-sm">
+                <p className="font-semibold text-[#17233c]">Ảnh giao dịch <span className="font-normal text-slate-500">(không bắt buộc)</span></p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Khách sạn sẽ kiểm tra giao dịch rồi xác nhận đơn. Bạn có thể tải ảnh chuyển khoản / biên lai ngay bây giờ
+                  hoặc bổ sung sau trong chi tiết đơn.
+                </p>
+                <input ref={proofInputRef} type="file" accept="image/*" className="hidden" onChange={pickProof} />
+                {proofFile && proofPreview ? (
+                  <div className="mt-3 flex items-center gap-3">
+                    <img src={proofPreview} alt="Ảnh giao dịch đã chọn" className="h-16 w-16 rounded-lg border object-cover" />
+                    <span className="min-w-0 flex-1 truncate text-xs text-slate-600">{proofFile.name}</span>
+                    <Button size="small" color="error" onClick={() => setProofFile(null)} sx={{ textTransform: "none" }}>
+                      Bỏ ảnh
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<AddPhotoAlternateOutlined />}
+                    onClick={() => proofInputRef.current?.click()}
+                    sx={{ mt: 2, borderRadius: "8px", textTransform: "none", fontWeight: 600 }}
+                  >
+                    Chọn ảnh giao dịch
+                  </Button>
+                )}
+              </div>
+            )}
             {error && (
               <p
                 role="alert"

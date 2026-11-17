@@ -62,6 +62,17 @@ export const quoteCancellation = (
   };
 };
 
+/** Số khách đã trả; đơn chờ khách sạn xác nhận chưa ghi nhận tiền thì tính theo tổng đơn (giống backend). */
+export const amountPaid = (booking: Pick<BookingDto, "paidAmount" | "paymentStatus" | "totalAmount">): number =>
+  booking.paidAmount > 0 ? booking.paidAmount : booking.paymentStatus === "AWAITING_CONFIRMATION" ? booking.totalAmount : 0;
+
+/** Số tiền hoàn do khách sạn nhập: số nguyên trong 0…số khách đã trả. */
+export const refundError = (refund: number, paidAmount: number): string | null => {
+  if (!Number.isFinite(refund) || !Number.isInteger(refund) || refund < 0) return "Số tiền hoàn phải là số nguyên ≥ 0.";
+  if (refund > paidAmount) return `Số tiền hoàn không vượt quá số khách đã thanh toán (${paidAmount.toLocaleString("vi-VN")} ₫).`;
+  return null;
+};
+
 /** Phí phạt do đối tác tự chỉnh phải nằm trong 0…đã thanh toán. */
 export const penaltyError = (penalty: number, paidAmount: number): string | null => {
   if (!Number.isFinite(penalty) || !Number.isInteger(penalty) || penalty < 0) return "Phí phạt phải là số nguyên ≥ 0.";

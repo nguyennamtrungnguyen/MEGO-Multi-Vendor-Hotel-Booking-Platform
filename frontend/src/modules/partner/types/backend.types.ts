@@ -261,7 +261,17 @@ export type BookingStatus = "PENDING_PAYMENT" | "CONFIRMED" | "CHECKED_IN" | "CO
 /** Khớp enum PaymentMethod */
 export type PaymentMethod = "VNPAY" | "BANK_TRANSFER" | "PAY_AT_HOTEL";
 /** Khớp enum PaymentStatus */
-export type PaymentStatus = "PENDING" | "SUCCESS" | "FAILED" | "REFUNDED" | "PARTIALLY_REFUNDED";
+export type PaymentStatus =
+  | "PENDING"
+  | "SUCCESS"
+  | "PAID"
+  | "FAILED"
+  | "REFUNDED"
+  | "PARTIALLY_REFUNDED"
+  /** Khách đã thanh toán, chờ khách sạn xác nhận đã nhận tiền */
+  | "AWAITING_CONFIRMATION"
+  /** Khách sạn từ chối xác nhận, khách cần gửi lại ảnh giao dịch */
+  | "REJECTED";
 /** Khớp enum RefundStatus */
 export type RefundStatus = "PENDING" | "PROCESSED" | "REJECTED";
 
@@ -345,9 +355,13 @@ export interface BookingDto extends BookingSummaryDto {
   /** Giờ khách báo đến muộn (HH:mm) trong ngày nhận phòng */
   expectedArrival: string | null;
   history: BookingEventDto[];
+  /** Ảnh giao dịch khách tải lên (null nếu chưa có), thời điểm tải và lý do khách sạn từ chối thanh toán */
+  paymentProofUrl?: string | null;
+  paymentProofAt?: string | null;
+  paymentNote?: string | null;
 }
 
-export type BookingQuickFilter = "ARRIVING_TODAY" | "IN_HOUSE" | "DEPARTING_TODAY" | "NEEDS_ACTION";
+export type BookingQuickFilter = "ARRIVING_TODAY" | "IN_HOUSE" | "DEPARTING_TODAY" | "NEEDS_ACTION" | "AWAITING_PAYMENT";
 
 export interface BookingListFilters {
   status?: BookingStatus;
@@ -376,6 +390,8 @@ export interface BookingStatsDto {
   totalRooms: number;
   departingToday: number;
   pendingCancellations: number;
+  /** Đơn khách đã thanh toán, chờ khách sạn xác nhận */
+  awaitingPayments?: number;
   overdueArrivals: number;
   /** Số đơn đã xử lý hủy / No-show trong 7 ngày qua */
   resolvedLast7Days: number;
@@ -384,6 +400,7 @@ export interface BookingStatsDto {
 /** Hàng đợi cho màn Hủy & No-Show */
 export interface BookingActionQueueDto {
   pendingCancellations: BookingDto[];
+  awaitingPayments?: BookingDto[];
   overdueArrivals: BookingDto[];
   /** Đã duyệt / từ chối hủy hoặc ghi No-show trong 30 ngày */
   resolved: BookingDto[];
