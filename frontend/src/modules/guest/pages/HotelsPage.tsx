@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { X, Sparkles } from "../../../components/common/Icons";
+import { X } from "../../../components/common/Icons";
 import {
   HotelFilters,
   HotelFiltersDrawer,
@@ -387,8 +387,15 @@ export const HotelsPage = () => {
             {/* AI Search Active Banner */}
             {isAiSearchActive && (
               <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-100/90 shadow-xs">
-                <div className="flex items-center gap-2 text-xs sm:text-sm text-indigo-950 font-medium">
-                  <Sparkles className="w-4 h-4 text-indigo-600 shrink-0 animate-pulse" />
+                <div className="flex items-center gap-2.5 text-xs sm:text-sm text-indigo-950 font-medium">
+                  <img
+                    src="/assets/mego-ai.png"
+                    onError={(e) => {
+                      e.currentTarget.src = "/mego-ai.png";
+                    }}
+                    alt="MEGO AI"
+                    className="w-5 h-5 rounded-full object-cover shrink-0 ring-1 ring-indigo-400"
+                  />
                   <span>
                     Kết quả tìm kiếm AI cho:{" "}
                     <strong className="text-indigo-700">"{aiQuery}"</strong> — Tìm thấy{" "}

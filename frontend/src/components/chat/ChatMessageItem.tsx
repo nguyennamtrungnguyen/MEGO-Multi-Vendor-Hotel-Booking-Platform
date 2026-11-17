@@ -249,9 +249,55 @@ export default function ChatMessageItem({
         display: "flex",
         flexDirection: "column",
         alignItems: isUser ? "flex-end" : "flex-start",
-        gap: 1,
+        gap: 0.75,
       }}
     >
+      {/* Với tin nhắn từ Assistant: Hiển thị avatar MEGO AI và tên */}
+      {!isUser && (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, ml: 0.25, mb: -0.25 }}>
+          <Box
+            component="img"
+            src="/assets/mego-ai.png"
+            alt="MEGO AI"
+            sx={{
+              width: 24,
+              height: 24,
+              borderRadius: "50%",
+              border: "1.5px solid #E2E8F0",
+              boxShadow: "0 1px 3px rgba(0, 0, 0, 0.08)",
+              objectFit: "cover",
+              bgcolor: "#FFFFFF",
+            }}
+            onError={(e: any) => {
+              e.currentTarget.src = "/mego-ai.png";
+            }}
+          />
+          <Typography
+            component="span"
+            sx={{
+              fontSize: "0.74rem",
+              fontWeight: 700,
+              color: "#334155",
+              display: "flex",
+              alignItems: "center",
+              gap: 0.5,
+            }}
+          >
+            MEGO AI
+            <Box
+              component="span"
+              sx={{
+                fontSize: "0.62rem",
+                color: "#64748B",
+                fontWeight: 500,
+              }}
+            >
+              • Trợ lý ảo
+            </Box>
+          </Typography>
+        </Box>
+      )}
+
       {/* Nội dung tin nhắn văn bản — phân tách rõ Tên, Hạng sao & Giá tiền */}
       <Box
         sx={{

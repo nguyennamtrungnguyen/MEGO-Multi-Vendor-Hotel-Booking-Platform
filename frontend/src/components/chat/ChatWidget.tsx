@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import { Box, Fab, Grow, ThemeProvider, Tooltip, useMediaQuery, useTheme } from "@mui/material";
-import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import CloseIcon from "@mui/icons-material/Close";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -85,11 +84,53 @@ function ChatWidgetContent() {
             aria-expanded={isOpen}
             aria-controls={isOpen ? "mego-chat-panel" : undefined}
             sx={{
-              boxShadow: 6,
+              position: "relative",
+              p: 0,
+              width: 60,
+              height: 60,
+              boxShadow: "0 8px 24px rgba(37, 99, 235, 0.35)",
+              border: "2.5px solid #FFFFFF",
+              transition: "transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out",
+              "&:hover": {
+                transform: "scale(1.06)",
+                boxShadow: "0 12px 28px rgba(37, 99, 235, 0.45)",
+              },
               "&:focus-visible": { outline: `3px solid ${theme.palette.primary.dark}`, outlineOffset: 3 },
             }}
           >
-            {isOpen ? <CloseIcon /> : <AutoAwesomeIcon />}
+            {isOpen ? (
+              <CloseIcon sx={{ fontSize: 26 }} />
+            ) : (
+              <>
+                <Box
+                  component="img"
+                  src="/assets/mego-ai.png"
+                  alt="MEGO AI"
+                  sx={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    borderRadius: "50%",
+                  }}
+                  onError={(e: any) => {
+                    e.currentTarget.src = "/mego-ai.png";
+                  }}
+                />
+                <Box
+                  sx={{
+                    position: "absolute",
+                    bottom: 2,
+                    right: 2,
+                    width: 13,
+                    height: 13,
+                    borderRadius: "50%",
+                    bgcolor: "#10B981",
+                    border: "2px solid #FFFFFF",
+                    boxShadow: "0 0 0 2px rgba(16, 185, 129, 0.3)",
+                  }}
+                />
+              </>
+            )}
           </Fab>
         </Tooltip>
       </Box>

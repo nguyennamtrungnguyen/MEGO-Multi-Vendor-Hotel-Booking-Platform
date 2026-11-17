@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Alert, Box, Button, IconButton, Paper, Tooltip, Typography, useTheme } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
-import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
@@ -124,10 +123,51 @@ export default function ChatPanel({
           color: "primary.contrastText",
         }}
       >
-        <AutoAwesomeIcon aria-hidden="true" />
-        <Typography id="mego-chat-title" variant="subtitle1" sx={{ color: "inherit", flex: 1, fontWeight: 700 }}>
-          {t("chat.assistantName")}
-        </Typography>
+        <Box
+          component="img"
+          src="/assets/mego-ai.png"
+          alt="MEGO AI"
+          sx={{
+            width: 34,
+            height: 34,
+            borderRadius: "50%",
+            border: "2px solid rgba(255, 255, 255, 0.9)",
+            boxShadow: "0 2px 8px rgba(0, 0, 0, 0.2)",
+            objectFit: "cover",
+            bgcolor: "#fff",
+            flexShrink: 0,
+          }}
+          onError={(e: any) => {
+            e.currentTarget.src = "/mego-ai.png";
+          }}
+        />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+            <Typography id="mego-chat-title" variant="subtitle1" sx={{ color: "inherit", fontWeight: 700, fontSize: "0.95rem", lineHeight: 1.2 }}>
+              {t("chat.assistantName")}
+            </Typography>
+            <Box
+              component="span"
+              sx={{
+                fontSize: "0.62rem",
+                fontWeight: 700,
+                px: 0.7,
+                py: 0.15,
+                borderRadius: "6px",
+                bgcolor: "rgba(255, 255, 255, 0.2)",
+                border: "1px solid rgba(255, 255, 255, 0.35)",
+                color: "#FFFFFF",
+                letterSpacing: "0.03em",
+              }}
+            >
+              AI 2.0
+            </Box>
+          </Box>
+          <Typography variant="caption" sx={{ color: "rgba(255, 255, 255, 0.9)", fontSize: "0.72rem", display: "flex", alignItems: "center", gap: 0.5 }}>
+            <Box component="span" sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "#4ADE80", display: "inline-block" }} />
+            Trợ lý thông minh • Sẵn sàng hỗ trợ
+          </Typography>
+        </Box>
         <Tooltip title={t("chat.clear")}>
           <span>
             <IconButton
@@ -157,9 +197,55 @@ export default function ChatPanel({
 
       {messages.length === 0 ? (
         <Box sx={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", overflowY: "auto" }}>
-          <Box sx={{ px: 2, pt: 2, pb: 1.5 }}>
-            <Typography variant="h6" sx={{ mb: 0.5 }}>{t("chat.greeting")}</Typography>
-            <Typography variant="body2" color="text.secondary">{t("chat.intro")}</Typography>
+          <Box sx={{ px: 2.5, pt: 3, pb: 2, textAlign: "center" }}>
+            <Box
+              sx={{
+                position: "relative",
+                display: "inline-block",
+                mb: 1.5,
+              }}
+            >
+              <Box
+                component="img"
+                src="/assets/mego-ai.png"
+                alt="MEGO AI Avatar"
+                sx={{
+                  width: 72,
+                  height: 72,
+                  borderRadius: "50%",
+                  border: "3px solid #FFFFFF",
+                  boxShadow: "0 8px 24px rgba(37, 99, 235, 0.22)",
+                  objectFit: "cover",
+                  bgcolor: "#FFFFFF",
+                  animation: "mego-float 3s ease-in-out infinite",
+                  "@keyframes mego-float": {
+                    "0%, 100%": { transform: "translateY(0px)" },
+                    "50%": { transform: "translateY(-6px)" },
+                  },
+                }}
+                onError={(e: any) => {
+                  e.currentTarget.src = "/mego-ai.png";
+                }}
+              />
+              <Box
+                sx={{
+                  position: "absolute",
+                  bottom: 3,
+                  right: 3,
+                  width: 16,
+                  height: 16,
+                  borderRadius: "50%",
+                  bgcolor: "#10B981",
+                  border: "2.5px solid #FFFFFF",
+                }}
+              />
+            </Box>
+            <Typography variant="h6" sx={{ fontWeight: 800, fontSize: "1.05rem", color: "text.primary", mb: 0.5 }}>
+              {t("chat.greeting")}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ fontSize: "0.82rem", lineHeight: 1.5, maxWidth: 320, mx: "auto" }}>
+              {t("chat.intro")}
+            </Typography>
           </Box>
           <SuggestedPrompts role={role} onSelect={onSend} />
         </Box>

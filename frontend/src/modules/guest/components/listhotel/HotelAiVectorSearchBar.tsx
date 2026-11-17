@@ -50,9 +50,14 @@ export const HotelAiVectorSearchBar: React.FC<HotelAiVectorSearchBarProps> = ({
         {/* Header Title with AI Badges */}
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white shadow-sm">
-              <Sparkles className="h-4 w-4 animate-pulse text-amber-300" />
-            </span>
+            <img
+              src="/assets/mego-ai.png"
+              onError={(e) => {
+                e.currentTarget.src = "/mego-ai.png";
+              }}
+              alt="MEGO AI"
+              className="h-8 w-8 rounded-xl object-cover ring-2 ring-indigo-500/20 shadow-sm"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm sm:text-base font-bold text-slate-900">

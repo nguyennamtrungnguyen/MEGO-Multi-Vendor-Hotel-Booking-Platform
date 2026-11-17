@@ -6,7 +6,23 @@ export default function TypingIndicator() {
   const theme = useTheme();
 
   return (
-    <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, px: 0.5 }}>
+    <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, px: 0.5, py: 0.5 }}>
+      <Box
+        component="img"
+        src="/assets/mego-ai.png"
+        alt="MEGO AI"
+        sx={{
+          width: 22,
+          height: 22,
+          borderRadius: "50%",
+          border: "1.5px solid #E2E8F0",
+          objectFit: "cover",
+          bgcolor: "#FFFFFF",
+        }}
+        onError={(e: any) => {
+          e.currentTarget.src = "/mego-ai.png";
+        }}
+      />
       <Box sx={{ display: "flex", gap: 0.4 }} aria-hidden="true">
         {[0, 1, 2].map((index) => (
           <Box
