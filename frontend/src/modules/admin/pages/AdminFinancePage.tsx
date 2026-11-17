@@ -35,6 +35,19 @@ export interface FinancialTransactionItem {
   statusLabel: string;
 }
 
+export interface SegmentItem {
+  name: string;
+  shortName: string;
+  icon: string;
+  color: string;
+  hexColor: string;
+  textColor: string;
+  pct: string;
+  pctNum: number;
+  gmv: string;
+  comm: string;
+}
+
 const DEFAULT_PARTNERS_BASE: PartnerRevenueItem[] = [
   {
     id: "p-01",
@@ -231,6 +244,7 @@ const PERIOD_DATA = {
     chartTitle: "Tăng Trưởng Dòng Tiền & Doanh Thu Trong Ngày (18/11/2026)",
     chartSub: "Theo dõi lượng đặt phòng, hoa hồng thu và giải ngân theo 4 khung giờ trong ngày",
     chartMax: 0.8,
+    yTicks: ["0.8 Tỷ", "0.6 Tỷ", "0.4 Tỷ", "0.2 Tỷ", "0 ₫"],
     chartColumns: [
       { week: "00:00 - 06:00", sub: "Đêm & sáng sớm", gmv: 0.28, comm: 0.035, payout: 0.21, growth: "+5.1%" },
       { week: "06:00 - 12:00", sub: "Buổi sáng", gmv: 0.52, comm: 0.065, payout: 0.40, growth: "+11.2%" },
@@ -239,10 +253,10 @@ const PERIOD_DATA = {
     ],
     avgText: "Doanh thu TB: ~202,5 Triệu Hoa hồng / Ngày",
     segments: [
-      { name: "Resort & Khách sạn 5 sao", color: "bg-blue-600", textColor: "text-blue-700", pct: "52,6%", gmv: "852 Tr ₫", comm: "106,5 Tr ₫" },
-      { name: "Khách sạn 3 – 4 sao", color: "bg-emerald-500", textColor: "text-emerald-600", pct: "30,4%", gmv: "492 Tr ₫", comm: "61,5 Tr ₫" },
-      { name: "Boutique Hotel", color: "bg-amber-500", textColor: "text-amber-600", pct: "11,1%", gmv: "180 Tr ₫", comm: "22,5 Tr ₫" },
-      { name: "Homestay & Villa", color: "bg-indigo-500", textColor: "text-indigo-600", pct: "5,9%", gmv: "96 Tr ₫", comm: "12,0 Tr ₫" },
+      { name: "Resort & Khách sạn 5 sao", shortName: "Resort 5 Sao", icon: "🏰", color: "bg-blue-600", hexColor: "#2563eb", textColor: "text-blue-700", pct: "52,6%", pctNum: 52.6, gmv: "852 Tr ₫", comm: "106,5 Tr ₫" },
+      { name: "Khách sạn 3 – 4 sao", shortName: "KS 3-4 Sao", icon: "🏢", color: "bg-emerald-500", hexColor: "#10b981", textColor: "text-emerald-600", pct: "30,4%", pctNum: 30.4, gmv: "492 Tr ₫", comm: "61,5 Tr ₫" },
+      { name: "Boutique Hotel", shortName: "Boutique", icon: "🏨", color: "bg-amber-500", hexColor: "#f59e0b", textColor: "text-amber-600", pct: "11,1%", pctNum: 11.1, gmv: "180 Tr ₫", comm: "22,5 Tr ₫" },
+      { name: "Homestay & Villa", shortName: "Homestay", icon: "🏡", color: "bg-indigo-500", hexColor: "#6366f1", textColor: "text-indigo-600", pct: "5,9%", pctNum: 5.9, gmv: "96 Tr ₫", comm: "12,0 Tr ₫" },
     ],
     vatAndFee: "-16.200.000 ₫",
     transactions: [
@@ -304,6 +318,7 @@ const PERIOD_DATA = {
     chartTitle: "Tăng Trưởng Dòng Tiền & Doanh Thu 7 Ngày Qua",
     chartSub: "So sánh tương quan GMV, hoa hồng MeGo và chi trả đối tác từ Thứ 2 đến Chủ nhật",
     chartMax: 2.5,
+    yTicks: ["2.5 Tỷ", "1.9 Tỷ", "1.3 Tỷ", "0.6 Tỷ", "0 ₫"],
     chartColumns: [
       { week: "Thứ 2", sub: "12/11", gmv: 1.42, comm: 0.18, payout: 1.10, growth: "+8.2%" },
       { week: "Thứ 3", sub: "13/11", gmv: 1.55, comm: 0.19, payout: 1.20, growth: "+9.5%" },
@@ -315,10 +330,10 @@ const PERIOD_DATA = {
     ],
     avgText: "Doanh thu TB: ~211,6 Triệu Hoa hồng / Ngày",
     segments: [
-      { name: "Resort & Khách sạn 5 sao", color: "bg-blue-600", textColor: "text-blue-700", pct: "52,6%", gmv: "6,23 Tỷ ₫", comm: "779 Tr ₫" },
-      { name: "Khách sạn 3 – 4 sao", color: "bg-emerald-500", textColor: "text-emerald-600", pct: "30,4%", gmv: "3,60 Tỷ ₫", comm: "450 Tr ₫" },
-      { name: "Boutique Hotel", color: "bg-amber-500", textColor: "text-amber-600", pct: "11,1%", gmv: "1,32 Tỷ ₫", comm: "164 Tr ₫" },
-      { name: "Homestay & Villa", color: "bg-indigo-500", textColor: "text-indigo-600", pct: "5,9%", gmv: "700 Tr ₫", comm: "88 Tr ₫" },
+      { name: "Resort & Khách sạn 5 sao", shortName: "Resort 5 Sao", icon: "🏰", color: "bg-blue-600", hexColor: "#2563eb", textColor: "text-blue-700", pct: "52,6%", pctNum: 52.6, gmv: "6,23 Tỷ ₫", comm: "779 Tr ₫" },
+      { name: "Khách sạn 3 – 4 sao", shortName: "KS 3-4 Sao", icon: "🏢", color: "bg-emerald-500", hexColor: "#10b981", textColor: "text-emerald-600", pct: "30,4%", pctNum: 30.4, gmv: "3,60 Tỷ ₫", comm: "450 Tr ₫" },
+      { name: "Boutique Hotel", shortName: "Boutique", icon: "🏨", color: "bg-amber-500", hexColor: "#f59e0b", textColor: "text-amber-600", pct: "11,1%", pctNum: 11.1, gmv: "1,32 Tỷ ₫", comm: "164 Tr ₫" },
+      { name: "Homestay & Villa", shortName: "Homestay", icon: "🏡", color: "bg-indigo-500", hexColor: "#6366f1", textColor: "text-indigo-600", pct: "5,9%", pctNum: 5.9, gmv: "700 Tr ₫", comm: "88 Tr ₫" },
     ],
     vatAndFee: "-118.500.000 ₫",
     transactions: [
@@ -404,6 +419,7 @@ const PERIOD_DATA = {
     chartTitle: "Tăng Trưởng Dòng Tiền & Doanh Thu Đối Soát Tháng 11/2026",
     chartSub: "So sánh tương quan giữa Tổng giá trị đặt phòng (GMV), Doanh thu hoa hồng và Tiền chuyển cho đối tác",
     chartMax: 16.0,
+    yTicks: ["16 Tỷ", "12 Tỷ", "8 Tỷ", "4 Tỷ", "0 ₫"],
     chartColumns: [
       { week: "Tuần 1", sub: "01 - 07/11", gmv: 11.45, comm: 1.45, payout: 8.85, growth: "+12.4%" },
       { week: "Tuần 2", sub: "08 - 14/11", gmv: 12.65, comm: 1.58, payout: 9.82, growth: "+14.8%" },
@@ -412,10 +428,10 @@ const PERIOD_DATA = {
     ],
     avgText: "Doanh thu TB: ~1,52 Tỷ Hoa hồng / Tuần",
     segments: [
-      { name: "Resort & Khách sạn 5 sao", color: "bg-blue-600", textColor: "text-blue-700", pct: "52,6%", gmv: "25,60 Tỷ ₫", comm: "3,20 Tỷ ₫" },
-      { name: "Khách sạn 3 – 4 sao", color: "bg-emerald-500", textColor: "text-emerald-600", pct: "30,4%", gmv: "14,80 Tỷ ₫", comm: "2,15 Tỷ ₫" },
-      { name: "Boutique Hotel", color: "bg-amber-500", textColor: "text-amber-600", pct: "11,1%", gmv: "5,40 Tỷ ₫", comm: "0,48 Tỷ ₫" },
-      { name: "Homestay & Villa", color: "bg-indigo-500", textColor: "text-indigo-600", pct: "5,9%", gmv: "2,85 Tỷ ₫", comm: "0,25 Tỷ ₫" },
+      { name: "Resort & Khách sạn 5 sao", shortName: "Resort 5 Sao", icon: "🏰", color: "bg-blue-600", hexColor: "#2563eb", textColor: "text-blue-700", pct: "52,6%", pctNum: 52.6, gmv: "25,60 Tỷ ₫", comm: "3,20 Tỷ ₫" },
+      { name: "Khách sạn 3 – 4 sao", shortName: "KS 3-4 Sao", icon: "🏢", color: "bg-emerald-500", hexColor: "#10b981", textColor: "text-emerald-600", pct: "30,4%", pctNum: 30.4, gmv: "14,80 Tỷ ₫", comm: "2,15 Tỷ ₫" },
+      { name: "Boutique Hotel", shortName: "Boutique", icon: "🏨", color: "bg-amber-500", hexColor: "#f59e0b", textColor: "text-amber-600", pct: "11,1%", pctNum: 11.1, gmv: "5,40 Tỷ ₫", comm: "0,48 Tỷ ₫" },
+      { name: "Homestay & Villa", shortName: "Homestay", icon: "🏡", color: "bg-indigo-500", hexColor: "#6366f1", textColor: "text-indigo-600", pct: "5,9%", pctNum: 5.9, gmv: "2,85 Tỷ ₫", comm: "0,25 Tỷ ₫" },
     ],
     vatAndFee: "-486.500.000 ₫",
     transactions: [
@@ -501,6 +517,7 @@ const PERIOD_DATA = {
     chartTitle: "Tăng Trưởng Dòng Tiền & Doanh Thu Quý 4/2026",
     chartSub: "Tổng kết GMV, hoa hồng MeGo và chi trả đối tác theo từng tháng trong Quý 4",
     chartMax: 60.0,
+    yTicks: ["60 Tỷ", "45 Tỷ", "30 Tỷ", "15 Tỷ", "0 ₫"],
     chartColumns: [
       { week: "Tháng 10", sub: "01 - 31/10", gmv: 45.2, comm: 5.65, payout: 35.2, growth: "+14.2%" },
       { week: "Tháng 11 [Đỉnh]", sub: "01 - 30/11", gmv: 51.8, comm: 6.48, payout: 40.4, highlight: true, growth: "+26.8%" },
@@ -508,10 +525,10 @@ const PERIOD_DATA = {
     ],
     avgText: "Doanh thu TB: ~5,93 Tỷ Hoa hồng / Tháng",
     segments: [
-      { name: "Resort & Khách sạn 5 sao", color: "bg-blue-600", textColor: "text-blue-700", pct: "52,6%", gmv: "74,96 Tỷ ₫", comm: "9,37 Tỷ ₫" },
-      { name: "Khách sạn 3 – 4 sao", color: "bg-emerald-500", textColor: "text-emerald-600", pct: "30,4%", gmv: "43,32 Tỷ ₫", comm: "5,42 Tỷ ₫" },
-      { name: "Boutique Hotel", color: "bg-amber-500", textColor: "text-amber-600", pct: "11,1%", gmv: "15,82 Tỷ ₫", comm: "1,98 Tỷ ₫" },
-      { name: "Homestay & Villa", color: "bg-indigo-500", textColor: "text-indigo-600", pct: "5,9%", gmv: "8,41 Tỷ ₫", comm: "1,05 Tỷ ₫" },
+      { name: "Resort & Khách sạn 5 sao", shortName: "Resort 5 Sao", icon: "🏰", color: "bg-blue-600", hexColor: "#2563eb", textColor: "text-blue-700", pct: "52,6%", pctNum: 52.6, gmv: "74,96 Tỷ ₫", comm: "9,37 Tỷ ₫" },
+      { name: "Khách sạn 3 – 4 sao", shortName: "KS 3-4 Sao", icon: "🏢", color: "bg-emerald-500", hexColor: "#10b981", textColor: "text-emerald-600", pct: "30,4%", pctNum: 30.4, gmv: "43,32 Tỷ ₫", comm: "5,42 Tỷ ₫" },
+      { name: "Boutique Hotel", shortName: "Boutique", icon: "🏨", color: "bg-amber-500", hexColor: "#f59e0b", textColor: "text-amber-600", pct: "11,1%", pctNum: 11.1, gmv: "15,82 Tỷ ₫", comm: "1,98 Tỷ ₫" },
+      { name: "Homestay & Villa", shortName: "Homestay", icon: "🏡", color: "bg-indigo-500", hexColor: "#6366f1", textColor: "text-indigo-600", pct: "5,9%", pctNum: 5.9, gmv: "8,41 Tỷ ₫", comm: "1,05 Tỷ ₫" },
     ],
     vatAndFee: "-1.425.000.000 ₫",
     transactions: [
@@ -584,7 +601,6 @@ async function saveOrDownloadFile(
       return;
     } catch (err: any) {
       if (err.name === "AbortError") {
-        // Người dùng chủ động đóng hộp thoại lưu
         return;
       }
       console.warn("showSaveFilePicker bị từ chối, chuyển sang tải mặc định:", err);
@@ -617,6 +633,15 @@ export const AdminFinancePage: React.FC = () => {
   // Drawer chi tiết đối soát đối tác
   const [selectedPartner, setSelectedPartner] = useState<PartnerRevenueItem | null>(null);
 
+  // Chế độ xem biểu đồ kết hợp: 'combo' (Cột + Spline Curve) hoặc 'area' (Diện tích mượt mà)
+  const [chartMode, setChartMode] = useState<"combo" | "area">("combo");
+
+  // Hover item trên biểu đồ chính
+  const [activeColIdx, setActiveColIdx] = useState<number | null>(null);
+
+  // Hover phân khúc trên biểu đồ Donut
+  const [hoveredSegment, setHoveredSegment] = useState<string | null>(null);
+
   // Lấy cấu hình kỳ hiện tại
   const currentPeriod = PERIOD_DATA[periodTab];
 
@@ -637,7 +662,17 @@ export const AdminFinancePage: React.FC = () => {
       };
     });
     setPartners(updated);
+    setActiveColIdx(null);
   }, [periodTab, currentPeriod.multiplier]);
+
+  // Phân khúc đang được chọn/hover để hiển thị ở tâm Donut (mặc định lấy phân khúc dẫn đầu)
+  const activeSegmentData = useMemo(() => {
+    if (hoveredSegment) {
+      const found = currentPeriod.segments.find((s) => s.name === hoveredSegment);
+      if (found) return found;
+    }
+    return currentPeriod.segments[0];
+  }, [hoveredSegment, currentPeriod.segments]);
 
   // Bộ lọc bảng đối soát
   const filteredPartners = useMemo(() => {
@@ -682,14 +717,12 @@ export const AdminFinancePage: React.FC = () => {
 
   /**
    * XUẤT EXCEL (.xlsx / .csv với BOM UTF-8)
-   * Xuất danh sách đối soát thực tế của kỳ đang chọn
    */
   const handleExportExcel = async () => {
     try {
       const nowStr = new Date().toISOString().slice(0, 10);
       const fileName = `Bao_Cao_Doi_Soat_Tai_Chinh_MeGo_${periodTab}_${nowStr}.csv`;
 
-      // Tạo nội dung CSV chuẩn UTF-8 có BOM
       const BOM = "\uFEFF";
       const rows: string[][] = [
         ["CÔNG TY CỔ PHẦN DU LỊCH VÀ CÔNG NGHỆ MEGO - MEGO TRAVEL & HOSPITALITY"],
@@ -734,7 +767,6 @@ export const AdminFinancePage: React.FC = () => {
         ]);
       });
 
-      // Tổng kết dòng cuối
       const totalOrders = filteredPartners.reduce((acc, curr) => acc + curr.orderCount, 0);
       const totalGmvVal = filteredPartners.reduce((acc, curr) => acc + curr.totalGmv, 0);
       const totalCommVal = filteredPartners.reduce((acc, curr) => acc + curr.commissionAmount, 0);
@@ -787,7 +819,6 @@ export const AdminFinancePage: React.FC = () => {
 
   /**
    * XUẤT BÁO CÁO THUẾ GTGT & DOANH THU HOA HỒNG (PDF / PRINT)
-   * Tạo văn bản báo cáo thuế chính thức, kích hoạt Print/Save-as-PDF và tải tệp bản sao về Downloads
    */
   const handleExportPdf = async () => {
     try {
@@ -969,7 +1000,6 @@ export const AdminFinancePage: React.FC = () => {
 </body>
 </html>`;
 
-      // 1. Mở cửa sổ in chuyên nghiệp để người dùng có thể "Save as PDF"
       const printWindow = window.open("", "_blank");
       if (printWindow) {
         printWindow.document.open();
@@ -981,7 +1011,6 @@ export const AdminFinancePage: React.FC = () => {
         }, 350);
       }
 
-      // 2. Đồng thời tải bản sao HTML / PDF về thư mục Downloads (hoặc mở Save Dialog)
       const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8;" });
       await saveOrDownloadFile(blob, fileName, {
         description: "Báo cáo thuế & doanh thu MeGo (.html / .pdf)",
@@ -1043,6 +1072,40 @@ export const AdminFinancePage: React.FC = () => {
       toast.error("Không thể xuất bảng kê lúc này.");
     }
   };
+
+  // ── TÍNH TOÁN TỌA ĐỘ VÀ ĐƯỜNG CONG SVG CHO BIỂU ĐỒ 1 (KHU VỰC 2) ──
+  const svgW = 720;
+  const svgH = 260;
+  const padLeft = 60;
+  const padRight = 30;
+  const padTop = 25;
+  const padBottom = 45;
+  const innerW = svgW - padLeft - padRight;
+  const innerH = svgH - padTop - padBottom;
+  const colCount = currentPeriod.chartColumns.length;
+
+  const pointsGmv = currentPeriod.chartColumns.map((col, idx) => {
+    const x = padLeft + (idx + 0.5) * (innerW / colCount);
+    const y = padTop + innerH - (col.gmv / currentPeriod.chartMax) * innerH;
+    return { x, y, ...col };
+  });
+
+  // Đường cong Spline Bezier
+  const splinePath = pointsGmv.reduce((acc, p, idx) => {
+    if (idx === 0) return `M ${p.x} ${p.y}`;
+    const prev = pointsGmv[idx - 1];
+    const cx = (prev.x + p.x) / 2;
+    return `${acc} C ${cx} ${prev.y}, ${cx} ${p.y}, ${p.x} ${p.y}`;
+  }, "");
+
+  const areaGradientPath = `${splinePath} L ${pointsGmv[pointsGmv.length - 1].x} ${padTop + innerH} L ${pointsGmv[0].x} ${padTop + innerH} Z`;
+
+  // ── TÍNH TOÁN THÔNG SỐ SVG DONUT CHART CHO BIỂU ĐỒ 2 (KHU VỰC 3) ──
+  const donutSize = 190;
+  const donutStroke = 24;
+  const donutRadius = (donutSize - donutStroke) / 2;
+  const donutCircumference = 2 * Math.PI * donutRadius;
+  let accumulatedPct = 0;
 
   return (
     <div className="space-y-6 pb-12">
@@ -1179,131 +1242,446 @@ export const AdminFinancePage: React.FC = () => {
         </div>
       </div>
 
-      {/* ── HÀNG GIỮA: KHU VỰC 2 (BIỂU ĐỒ KẾT HỢP) + KHU VỰC 3 (DOANH THU THEO PHÂN KHÚC) ── */}
+      {/* ── HÀNG GIỮA: 2 BIỂU ĐỒ ĐƯỢC THIẾT KẾ LẠI TRỰC QUAN & CAO CẤP ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* KHU VỰC 2: Biểu đồ phân tích tài chính kết hợp */}
+        {/* ── BIỂU ĐỒ 1 (BÊN TRÁI): BIỂU ĐỒ KẾT HỢP DÒNG TIỀN & XU HƯỚNG SPLINE CAO CẤP ── */}
         <div className="lg:col-span-8 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col justify-between">
           <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
               <div>
-                <h3 className="text-base font-black text-slate-900">
-                  {currentPeriod.chartTitle}
-                </h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-black text-slate-900 tracking-tight">
+                    {currentPeriod.chartTitle}
+                  </h3>
+                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
+                    Live Analytics
+                  </span>
+                </div>
                 <p className="text-xs text-slate-400 mt-0.5">
                   {currentPeriod.chartSub}
                 </p>
               </div>
 
-              {/* Chú thích biểu đồ */}
-              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-blue-600"></span>
-                  <span className="text-slate-700">GMV Đặt phòng</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-emerald-500"></span>
-                  <span className="text-slate-700">Hoa hồng MeGo</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-indigo-500"></span>
-                  <span className="text-slate-700">Đã trả đối tác</span>
-                </span>
+              {/* Chuyển đổi hiển thị & Chú thích */}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Nút toggle chế độ hiển thị */}
+                <div className="flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setChartMode("combo")}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      chartMode === "combo" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    Cột &amp; Xu hướng
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setChartMode("area")}
+                    className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                      chartMode === "area" ? "bg-white text-blue-700 shadow-xs" : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    Đường cong Area
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* Các cột biểu đồ kết hợp động */}
-            <div
-              className={`grid gap-3 sm:gap-6 pt-8 pb-3 items-end h-60 border-b border-slate-100`}
-              style={{ gridTemplateColumns: `repeat(${currentPeriod.chartColumns.length}, minmax(0, 1fr))` }}
-            >
-              {currentPeriod.chartColumns.map((col: any) => (
-                <div key={col.week} className="flex flex-col items-center gap-2 h-full justify-end group relative">
-                  {/* Tooltip khi hover */}
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-10 bg-slate-900 text-white text-[10px] py-1 px-2.5 rounded-lg pointer-events-none whitespace-nowrap shadow-lg z-10 font-mono">
-                    GMV: {col.gmv}T • HH: {col.comm}T • Pay: {col.payout}T
-                  </div>
+            {/* Chú thích màu sắc */}
+            <div className="flex flex-wrap items-center gap-4 text-xs font-semibold pb-1 border-b border-slate-100">
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-md bg-gradient-to-t from-blue-700 to-blue-500 shadow-xs"></span>
+                <span className="text-slate-700">Tổng GMV Booking</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-md bg-gradient-to-t from-emerald-600 to-emerald-400 shadow-xs"></span>
+                <span className="text-slate-700">Hoa hồng MeGo thu</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-md bg-gradient-to-t from-indigo-600 to-indigo-400 shadow-xs"></span>
+                <span className="text-slate-700">Chi trả Payout đối tác</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-4 h-0.5 bg-blue-600 relative">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 ring-2 ring-white"></span>
+                </span>
+                <span className="text-slate-500 font-medium text-[11px]">Đường xu hướng GMV</span>
+              </span>
+            </div>
 
-                  <div className="flex items-end gap-1 sm:gap-2 h-full">
-                    {/* Cột GMV */}
-                    <div
-                      className={`w-3 sm:w-6 rounded-t-lg transition-all ${
-                        col.highlight ? "bg-blue-600 ring-2 ring-blue-400/40" : "bg-blue-600/90"
-                      }`}
-                      style={{ height: `${Math.min(100, Math.max(8, (col.gmv / currentPeriod.chartMax) * 100))}%` }}
-                      title={`GMV: ${col.gmv} Tỷ VND`}
-                    ></div>
-                    {/* Cột Hoa hồng */}
-                    <div
-                      className="w-3 sm:w-6 bg-emerald-500 rounded-t-lg transition-all"
-                      style={{ height: `${Math.min(100, Math.max(8, (col.comm / currentPeriod.chartMax) * 100 * 3.5))}%` }}
-                      title={`Hoa hồng: ${col.comm} Tỷ VND`}
-                    ></div>
-                    {/* Cột Payout */}
-                    <div
-                      className="w-3 sm:w-6 bg-indigo-500 rounded-t-lg transition-all"
-                      style={{ height: `${Math.min(100, Math.max(8, (col.payout / currentPeriod.chartMax) * 100))}%` }}
-                      title={`Payout: ${col.payout} Tỷ VND`}
-                    ></div>
-                  </div>
-
-                  <div className="text-center w-full">
-                    <div className={`text-[11px] font-bold truncate ${col.highlight ? "text-blue-700" : "text-slate-800"}`}>
-                      {col.week}
+            {/* Canvas Biểu đồ SVG Interactive */}
+            <div className="relative w-full pt-3">
+              {/* Tooltip Card hiển thị khi hover */}
+              {activeColIdx !== null && pointsGmv[activeColIdx] && (
+                <div
+                  className="absolute z-20 pointer-events-none transform -translate-x-1/2 -translate-y-full transition-all duration-150 animate-in fade-in zoom-in-95"
+                  style={{
+                    left: `${(pointsGmv[activeColIdx].x / svgW) * 100}%`,
+                    top: `${(pointsGmv[activeColIdx].y / svgH) * 100 - 4}%`,
+                  }}
+                >
+                  <div className="bg-slate-900/95 backdrop-blur-md text-white text-[11px] p-2.5 rounded-xl shadow-2xl border border-slate-700 min-w-44 space-y-1.5">
+                    <div className="flex items-center justify-between border-b border-slate-700 pb-1">
+                      <span className="font-bold text-blue-300">{pointsGmv[activeColIdx].week}</span>
+                      <span className="text-[10px] text-emerald-400 font-extrabold">{pointsGmv[activeColIdx].growth}</span>
                     </div>
-                    <div className="text-[10px] text-slate-400 truncate">{col.sub}</div>
-                    <span className="text-[10px] font-bold text-emerald-600 block mt-0.5">{col.growth}</span>
+                    <div className="flex justify-between items-center text-slate-300">
+                      <span>📦 Tổng GMV:</span>
+                      <strong className="text-white font-mono">{pointsGmv[activeColIdx].gmv} Tỷ VND</strong>
+                    </div>
+                    <div className="flex justify-between items-center text-slate-300">
+                      <span>💰 Hoa hồng MeGo:</span>
+                      <strong className="text-emerald-300 font-mono">{pointsGmv[activeColIdx].comm} Tỷ VND</strong>
+                    </div>
+                    <div className="flex justify-between items-center text-slate-300">
+                      <span>💳 Trả đối tác:</span>
+                      <strong className="text-indigo-300 font-mono">{pointsGmv[activeColIdx].payout} Tỷ VND</strong>
+                    </div>
                   </div>
                 </div>
-              ))}
+              )}
+
+              <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-auto select-none overflow-visible">
+                <defs>
+                  {/* Linear Gradients cho cột và vùng diện tích */}
+                  <linearGradient id="gmvAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2563EB" stopOpacity="0.28" />
+                    <stop offset="85%" stopColor="#2563EB" stopOpacity="0.02" />
+                    <stop offset="100%" stopColor="#2563EB" stopOpacity="0.0" />
+                  </linearGradient>
+
+                  <linearGradient id="gmvBarGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#3B82F6" />
+                    <stop offset="100%" stopColor="#1D4ED8" />
+                  </linearGradient>
+
+                  <linearGradient id="commBarGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#34D399" />
+                    <stop offset="100%" stopColor="#059669" />
+                  </linearGradient>
+
+                  <linearGradient id="payoutBarGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#818CF8" />
+                    <stop offset="100%" stopColor="#4F46E5" />
+                  </linearGradient>
+
+                  <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#2563EB" floodOpacity="0.25" />
+                  </filter>
+                </defs>
+
+                {/* Đường kẻ ngang lưới tọa độ & Nhãn trục Y */}
+                {[0, 0.25, 0.5, 0.75, 1].map((ratio, rIdx) => {
+                  const y = padTop + innerH * ratio;
+                  const tickLabel = currentPeriod.yTicks[rIdx];
+                  return (
+                    <g key={ratio}>
+                      <line
+                        x1={padLeft}
+                        y1={y}
+                        x2={svgW - padRight}
+                        y2={y}
+                        stroke="#F1F5F9"
+                        strokeWidth="1"
+                        strokeDasharray={ratio === 1 ? "none" : "4 4"}
+                      />
+                      <text
+                        x={padLeft - 10}
+                        y={y + 3.5}
+                        textAnchor="end"
+                        className="text-[10px] fill-slate-400 font-mono"
+                      >
+                        {tickLabel}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* Vùng diện tích mượt mà (Area under Spline curve) */}
+                <path d={areaGradientPath} fill="url(#gmvAreaGradient)" />
+
+                {/* Cột dữ liệu đa tầng (chỉ render ở chế độ 'combo') */}
+                {chartMode === "combo" &&
+                  currentPeriod.chartColumns.map((col, idx) => {
+                    const groupW = innerW / colCount;
+                    const xMid = padLeft + (idx + 0.5) * groupW;
+                    const bw = Math.min(22, Math.max(12, groupW * 0.15));
+                    const isHovered = activeColIdx === idx;
+
+                    // Chiều cao từng cột
+                    const gmvH = Math.max(8, (col.gmv / currentPeriod.chartMax) * innerH);
+                    const commH = Math.max(6, Math.min(innerH, (col.comm / currentPeriod.chartMax) * innerH * 3.5));
+                    const payoutH = Math.max(8, (col.payout / currentPeriod.chartMax) * innerH);
+
+                    return (
+                      <g
+                        key={col.week}
+                        className="cursor-pointer transition-opacity"
+                        onMouseEnter={() => setActiveColIdx(idx)}
+                        onMouseLeave={() => setActiveColIdx(null)}
+                      >
+                        {/* Cột nền mờ khi hover */}
+                        {isHovered && (
+                          <rect
+                            x={xMid - groupW * 0.45}
+                            y={padTop}
+                            width={groupW * 0.9}
+                            height={innerH}
+                            fill="#F8FAFC"
+                            rx="8"
+                          />
+                        )}
+
+                        {/* Cột 1: GMV (Xanh dương) */}
+                        <rect
+                          x={xMid - bw * 1.5 - 3}
+                          y={padTop + innerH - gmvH}
+                          width={bw}
+                          height={gmvH}
+                          rx="4"
+                          fill="url(#gmvBarGradient)"
+                          className={`transition-all duration-200 ${isHovered ? "opacity-100 filter drop-shadow-md" : "opacity-90"}`}
+                        />
+
+                        {/* Cột 2: Hoa hồng MeGo (Xanh ngọc) */}
+                        <rect
+                          x={xMid - bw * 0.5}
+                          y={padTop + innerH - commH}
+                          width={bw}
+                          height={commH}
+                          rx="4"
+                          fill="url(#commBarGradient)"
+                          className={`transition-all duration-200 ${isHovered ? "opacity-100 filter drop-shadow-md" : "opacity-90"}`}
+                        />
+
+                        {/* Cột 3: Payout Đối tác (Xanh tím Indigo) */}
+                        <rect
+                          x={xMid + bw * 0.5 + 3}
+                          y={padTop + innerH - payoutH}
+                          width={bw}
+                          height={payoutH}
+                          rx="4"
+                          fill="url(#payoutBarGradient)"
+                          className={`transition-all duration-200 ${isHovered ? "opacity-100 filter drop-shadow-md" : "opacity-90"}`}
+                        />
+                      </g>
+                    );
+                  })}
+
+                {/* Đường cong Spline GMV trên cùng */}
+                <path
+                  d={splinePath}
+                  fill="none"
+                  stroke="#2563EB"
+                  strokeWidth={chartMode === "area" ? "3" : "2"}
+                  strokeLinecap="round"
+                  filter="url(#softGlow)"
+                />
+
+                {/* Các điểm Node trên đường cong */}
+                {pointsGmv.map((p, idx) => {
+                  const isHovered = activeColIdx === idx;
+                  return (
+                    <g
+                      key={p.week}
+                      className="cursor-pointer"
+                      onMouseEnter={() => setActiveColIdx(idx)}
+                      onMouseLeave={() => setActiveColIdx(null)}
+                    >
+                      {/* Vùng cảm ứng hover mở rộng */}
+                      <circle cx={p.x} cy={p.y} r="18" fill="transparent" />
+                      {/* Vòng hào quang phát sáng khi hover */}
+                      {isHovered && (
+                        <circle cx={p.x} cy={p.y} r="9" fill="#93C5FD" opacity="0.5" className="animate-ping" />
+                      )}
+                      {/* Node chính */}
+                      <circle
+                        cx={p.x}
+                        cy={p.y}
+                        r={isHovered ? 6 : 4}
+                        fill="#FFFFFF"
+                        stroke="#2563EB"
+                        strokeWidth="2.5"
+                      />
+                    </g>
+                  );
+                })}
+
+                {/* Trục X: Nhãn mốc thời gian */}
+                {pointsGmv.map((p, idx) => {
+                  const isHovered = activeColIdx === idx;
+                  return (
+                    <g key={p.week}>
+                      <text
+                        x={p.x}
+                        y={svgH - 22}
+                        textAnchor="middle"
+                        className={`text-[11px] font-bold ${
+                          isHovered || p.highlight ? "fill-blue-700 font-black" : "fill-slate-700"
+                        }`}
+                      >
+                        {p.week}
+                      </text>
+                      <text
+                        x={p.x}
+                        y={svgH - 8}
+                        textAnchor="middle"
+                        className="text-[9px] fill-slate-400 font-medium"
+                      >
+                        {p.sub}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
             </div>
           </div>
 
-          <div className="pt-3 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
-            <span>
-              ℹ️ Hoa hồng được ghi nhận tự động khi khách check-out thành công. Các đơn hủy hoàn tiền không phát sinh phí hoa hồng.
+          {/* Dải chỉ số tóm tắt chân biểu đồ */}
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-3 text-slate-500 text-[11px]">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Tỷ lệ hoàn tất đối soát: <strong className="text-slate-800">99,2%</strong></span>
+              </span>
+              <span className="text-slate-300">|</span>
+              <span>Tốc độ giải ngân TB: <strong className="text-slate-800">&lt; 24h</strong></span>
+            </div>
+            <span className="font-extrabold text-blue-700 text-xs bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100">
+              {currentPeriod.avgText}
             </span>
-            <span className="font-bold text-slate-900">{currentPeriod.avgText}</span>
           </div>
         </div>
 
-        {/* KHU VỰC 3: Phân tích doanh thu theo 4 phân khúc */}
+        {/* ── BIỂU ĐỒ 2 (BÊN PHẢI): BIỂU ĐỒ DONUT VÀNH KHĂN CƠ CẤU DOANH THU THEO PHÂN KHÚC ── */}
         <div className="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-black text-slate-900">Doanh Thu Theo Phân Khúc</h3>
-              <span className="text-xs font-bold text-slate-400">4 nhóm cơ sở</span>
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">Tỷ trọng GMV và đóng góp hoa hồng trong {currentPeriod.label}</p>
-          </div>
-
-          <div className="space-y-3 text-xs">
-            {currentPeriod.segments.map((seg: any) => (
-              <div key={seg.name} className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
-                <div className="flex items-center justify-between font-bold text-slate-800">
-                  <span className="flex items-center gap-1.5">
-                    <span className={`w-2.5 h-2.5 rounded-full ${seg.color}`}></span>
-                    {seg.name}
-                  </span>
-                  <span className={`${seg.textColor} font-black`}>{seg.pct}</span>
-                </div>
-                <div className="flex items-baseline justify-between text-xs">
-                  <span className="font-extrabold text-slate-900">GMV: {seg.gmv}</span>
-                  <span className={`${seg.textColor} font-bold`}>HH: {seg.comm}</span>
-                </div>
-                <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
-                  <div className={`${seg.color} h-full rounded-full`} style={{ width: seg.pct }}></div>
-                </div>
+              <div>
+                <h3 className="text-base font-black text-slate-900 tracking-tight">Cơ Cấu Doanh Thu</h3>
+                <p className="text-xs text-slate-400 mt-0.5">Theo 4 phân khúc lưu trú • {currentPeriod.label}</p>
               </div>
-            ))}
+              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                Market Share
+              </span>
+            </div>
           </div>
 
-          {/* Thuế GTGT & Phí cổng thanh toán */}
-          <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 text-xs flex items-center justify-between">
-            <div>
-              <span className="text-[10px] font-bold text-slate-500 uppercase block">Thuế GTGT &amp; Phí Cổng Payment</span>
-              <span className="text-slate-600 text-[11px]">Đã khấu trừ tự động qua VNPay</span>
+          {/* Vùng biểu đồ Donut SVG tương tác */}
+          <div className="flex items-center justify-center my-1">
+            <div className="relative shrink-0 flex items-center justify-center">
+              <svg width={donutSize} height={donutSize} className="transform -rotate-90 select-none overflow-visible">
+                {/* Vòng nền mờ */}
+                <circle
+                  cx={donutSize / 2}
+                  cy={donutSize / 2}
+                  r={donutRadius}
+                  fill="transparent"
+                  stroke="#F8FAFC"
+                  strokeWidth={donutStroke}
+                />
+
+                {/* Các cung tròn phân khúc */}
+                {currentPeriod.segments.map((seg) => {
+                  const strokeDasharray = `${(seg.pctNum / 100) * donutCircumference} ${donutCircumference}`;
+                  const strokeDashoffset = -((accumulatedPct / 100) * donutCircumference);
+                  accumulatedPct += seg.pctNum;
+
+                  const isHovered = hoveredSegment === seg.name;
+
+                  return (
+                    <circle
+                      key={seg.name}
+                      cx={donutSize / 2}
+                      cy={donutSize / 2}
+                      r={donutRadius}
+                      fill="transparent"
+                      stroke={seg.hexColor}
+                      strokeWidth={isHovered ? donutStroke + 6 : donutStroke}
+                      strokeDasharray={strokeDasharray}
+                      strokeDashoffset={strokeDashoffset}
+                      strokeLinecap="round"
+                      className="cursor-pointer transition-all duration-200 hover:opacity-100"
+                      style={{ opacity: hoveredSegment && !isHovered ? 0.45 : 1 }}
+                      onMouseEnter={() => setHoveredSegment(seg.name)}
+                      onMouseLeave={() => setHoveredSegment(null)}
+                    />
+                  );
+                })}
+              </svg>
+
+              {/* Tâm Donut tương tác: Hiển thị thông tin phân khúc đang active */}
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center px-4">
+                <span className="text-xl mb-0.5">{activeSegmentData.icon}</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate max-w-28">
+                  {activeSegmentData.shortName}
+                </span>
+                <span className="text-lg font-black text-slate-900 leading-tight">
+                  {activeSegmentData.pct}
+                </span>
+                <span className="text-[10px] font-mono font-bold text-blue-600">
+                  {activeSegmentData.gmv}
+                </span>
+              </div>
             </div>
-            <strong className="text-rose-600 font-black">{currentPeriod.vatAndFee}</strong>
+          </div>
+
+          {/* Danh sách 4 thẻ phân khúc chi tiết */}
+          <div className="space-y-2 text-xs">
+            {currentPeriod.segments.map((seg) => {
+              const isHovered = hoveredSegment === seg.name;
+              return (
+                <div
+                  key={seg.name}
+                  onMouseEnter={() => setHoveredSegment(seg.name)}
+                  onMouseLeave={() => setHoveredSegment(null)}
+                  className={`p-2.5 rounded-xl border transition-all cursor-pointer ${
+                    isHovered
+                      ? "bg-blue-50/60 border-blue-200 shadow-2xs translate-x-1"
+                      : "bg-slate-50/70 border-slate-100 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm">{seg.icon}</span>
+                      <span className="font-bold text-slate-800">{seg.name}</span>
+                    </div>
+                    <span
+                      className="text-[11px] font-black px-2 py-0.5 rounded-md"
+                      style={{ backgroundColor: `${seg.hexColor}15`, color: seg.hexColor }}
+                    >
+                      {seg.pct}
+                    </span>
+                  </div>
+
+                  {/* Thanh tỷ trọng mini */}
+                  <div className="w-full bg-slate-200/80 h-1.5 rounded-full overflow-hidden mb-1.5">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{ width: `${seg.pctNum}%`, backgroundColor: seg.hexColor }}
+                    ></div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <span>GMV: <strong className="text-slate-800 font-mono">{seg.gmv}</strong></span>
+                    <span>Hoa hồng: <strong className={`${seg.textColor} font-mono`}>{seg.comm}</strong></span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Khối Thuế GTGT & Phí Cổng Payment */}
+          <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-200/80 text-xs flex items-center justify-between shadow-2xs">
+            <div className="flex items-center gap-2">
+              <span className="text-base">🏛️</span>
+              <div>
+                <span className="text-[10px] font-bold text-slate-600 uppercase block">Thuế GTGT (8%) &amp; Cổng Payment</span>
+                <span className="text-slate-500 text-[11px]">Khấu trừ tự động qua VNPay</span>
+              </div>
+            </div>
+            <strong className="text-rose-600 font-mono font-black text-sm">{currentPeriod.vatAndFee}</strong>
           </div>
         </div>
       </div>
