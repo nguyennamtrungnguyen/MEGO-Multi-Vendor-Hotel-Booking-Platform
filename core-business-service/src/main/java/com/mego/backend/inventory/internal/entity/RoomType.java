@@ -129,6 +129,36 @@ public class RoomType extends BaseEntity {
         amenityIds.remove(amenityId);
     }
 
+    /**
+     * Mã hạng phòng dùng ở trang khách, form đặt phòng và đơn: luôn là {@code room-<id>}.
+     * Phía đặt phòng / đối tác / tồn kho đều đọc được dạng này.
+     */
+    public String publicId() {
+        return "room-" + getId();
+    }
+
+    /**
+     * Mã công khai kiểu cũ của dữ liệu mẫu, lưu ở đầu {@code description} trước dấu "|"
+     * (ví dụ {@code room-furama-deluxe-garden|https://...}). Không có → null.
+     * Chỉ dùng để nhận link cũ / thẻ phòng của chat AI, không trả ra API nữa.
+     */
+    public String legacyPublicId() {
+        if (description == null) return null;
+        int sep = description.indexOf('|');
+        if (sep <= 0) return null;
+        String id = description.substring(0, sep).trim();
+        return id.isEmpty() ? null : id;
+    }
+
+    /** Mã từ trang khách ("5", "room-5" hoặc mã kiểu cũ) có trỏ tới hạng phòng này không. */
+    public boolean matchesPublicId(String value) {
+        if (value == null || value.isBlank()) return false;
+        String v = value.trim();
+        if (v.equals(String.valueOf(getId())) || v.equalsIgnoreCase(publicId())) return true;
+        String legacy = legacyPublicId();
+        return legacy != null && legacy.equalsIgnoreCase(v);
+    }
+
     /** Thêm ảnh và đồng bộ hai chiều. */
     public void addImage(RoomTypeImage image) {
         images.add(image);
