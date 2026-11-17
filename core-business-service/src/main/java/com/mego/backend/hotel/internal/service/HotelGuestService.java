@@ -265,9 +265,9 @@ public class HotelGuestService {
             throw new ResourceNotFoundException("Khách sạn hiện chưa có phòng khả dụng.");
         }
 
+        // Nhận "5", "room-5" và mã kiểu cũ (link cũ, thẻ phòng trong chat AI)
         RoomType matchedRoom = roomTypes.stream()
-                .filter(rt -> String.valueOf(rt.getId()).equals(roomId)
-                        || getPublicRoomId(rt).equals(roomId))
+                .filter(rt -> rt.matchesPublicId(roomId))
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Loại phòng", "id", roomId));
 
@@ -499,18 +499,13 @@ public class HotelGuestService {
         return amenitiesByRoomTypeId;
     }
 
+    /**
+     * Mã hạng phòng trả cho trang khách: luôn {@code room-<id>} để form đặt phòng gửi lại được.
+     * Trước đây dữ liệu mẫu trả mã dạng chữ lấy từ description (room-furama-deluxe-garden) → đặt phòng báo
+     * "Hạng phòng không hợp lệ".
+     */
     private String getPublicRoomId(RoomType rt) {
-        String description = rt.getDescription();
-        if (description != null) {
-            int separatorIndex = description.indexOf('|');
-            if (separatorIndex > 0) {
-                String publicId = description.substring(0, separatorIndex).trim();
-                if (!publicId.isBlank()) {
-                    return publicId;
-                }
-            }
-        }
-        return "room-" + rt.getId();
+        return rt.publicId();
     }
 
     private HotelRoomDto mapRoomTypeToDto(

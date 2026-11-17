@@ -468,11 +468,21 @@ public class CustomerService {
         return v.startsWith("room-") ? v.substring(5) : v;
     }
 
-    /** Hạng phòng phải tồn tại, đang mở bán và thuộc đúng khách sạn của đơn; ngược lại 400. */
+    /**
+     * Hạng phòng phải tồn tại, đang mở bán và thuộc đúng khách sạn của đơn; ngược lại 400.
+     * Nhận "5", "room-5" và mã kiểu cũ của dữ liệu mẫu (room-furama-deluxe-garden) từ link cũ / đơn nháp / chat AI.
+     */
     private RoomType resolveBookingRoomType(String rawRoomTypeId, Hotel hotel) {
         String id = normalizeRoomTypeId(rawRoomTypeId);
-        if (id == null || !id.matches("\\d{1,18}")) {
+        if (id == null || id.isBlank()) {
             throw new BadRequestException("Hạng phòng không hợp lệ.");
+        }
+        if (!id.matches("\\d{1,18}")) {
+            return roomTypeRepository.findByHotelId(hotel.getId()).stream()
+                    .filter(rt -> rt.matchesPublicId(rawRoomTypeId))
+                    .findFirst()
+                    .filter(RoomType::isActive)
+                    .orElseThrow(() -> new BadRequestException("Hạng phòng không thuộc khách sạn đã chọn hoặc đã ngừng bán."));
         }
         return roomTypeRepository.findById(Long.parseLong(id))
                 .filter(rt -> hotel.getId().equals(rt.getHotelId()))
