@@ -122,17 +122,14 @@ export const AdminUsersPage: React.FC = () => {
         const fallbackUser: AdminUser = {
           id: `u-${Date.now()}`,
           userCode: `USR-${1000 + users.length + 1}`,
-          fullName: payload.rbacRoleCode
-            ? `${payload.fullName} (${payload.rbacRoleCode})`
-            : payload.fullName,
+          fullName: payload.fullName,
           email: payload.email,
           phone: payload.phone,
           avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150",
-          location: payload.department || "Khối Vận hành Sàn MeGo",
+          location: payload.department || "Việt Nam",
           vipTier: "VIP Silver",
-          role: payload.systemRole === "PARTNER_STAFF" ? "partner" : "admin",
-          roleDetail:
-            payload.systemRole === "PARTNER_STAFF" ? "Nhân viên khách sạn" : "Quản trị viên",
+          role: "admin",
+          roleDetail: "Quản trị viên",
           status: "active",
           totalBookings: 0,
           totalSpent: 0,
@@ -141,12 +138,12 @@ export const AdminUsersPage: React.FC = () => {
         setUsers((prev) => [fallbackUser, ...prev]);
       }
       toast.success(
-        `Đã tạo tài khoản "${payload.fullName}" (${payload.email}) thành công! Có thể đăng nhập ngay.`
+        `Đã tạo tài khoản Admin "${payload.fullName}" (${payload.email}) thành công!`
       );
       setIsCreateModalOpen(false);
     } catch (err: unknown) {
       toast.error(
-        err instanceof Error ? err.message : "Không thể tạo tài khoản (kiểm tra email bị trùng)."
+        err instanceof Error ? err.message : "Không thể tạo tài khoản Admin (kiểm tra email bị trùng)."
       );
     }
   };
@@ -180,7 +177,7 @@ export const AdminUsersPage: React.FC = () => {
           className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
         >
           <span>+</span>
-          <span>Thêm tài khoản Admin/Nhân viên</span>
+          <span>Thêm tài khoản Admin</span>
         </button>
       </div>
 

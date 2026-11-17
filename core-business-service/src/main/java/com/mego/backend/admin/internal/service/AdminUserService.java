@@ -57,11 +57,13 @@ public class AdminUserService {
         return all.stream()
                 .sorted(Comparator.comparing(User::getId).reversed())
                 .filter(u -> {
+                    // Chỉ hiển thị 3 vai trò tài khoản chính của hệ thống: CUSTOMER, PARTNER, ADMIN
+                    if (u.getRole() == RoleName.PARTNER_STAFF) {
+                        return false;
+                    }
                     if (role != null && !role.equalsIgnoreCase("all")) {
                         String uRole = u.getRole() != null ? u.getRole().name() : "";
-                        if ("staff".equalsIgnoreCase(role) && !"PARTNER_STAFF".equalsIgnoreCase(uRole)) {
-                            return false;
-                        } else if (!"staff".equalsIgnoreCase(role) && !uRole.equalsIgnoreCase(role)) {
+                        if (!uRole.equalsIgnoreCase(role)) {
                             return false;
                         }
                     }
@@ -89,7 +91,7 @@ public class AdminUserService {
             throw new BadRequestException("Vui lòng nhập địa chỉ Email đăng nhập.");
         }
         if (req.getFullName() == null || req.getFullName().trim().isEmpty()) {
-            throw new BadRequestException("Vui lòng nhập họ và tên nhân viên.");
+            throw new BadRequestException("Vui lòng nhập họ và tên người dùng.");
         }
         String normalizedEmail = req.getEmail().trim().toLowerCase();
         if (userRepository.existsByEmail(normalizedEmail)) {
@@ -100,31 +102,19 @@ public class AdminUserService {
                 ? req.getPassword().trim()
                 : "Admin@123";
 
-        RoleName targetRole = "PARTNER_STAFF".equalsIgnoreCase(req.getSystemRole())
-                ? RoleName.PARTNER_STAFF
-                : RoleName.ADMIN;
-
-        String rbacLabel = req.getRbacRoleCode() != null
-                ? RBAC_ROLE_LABELS.getOrDefault(req.getRbacRoleCode().trim().toUpperCase(), req.getRbacRoleCode())
-                : null;
-
         String displayName = req.getFullName().trim();
-        if (rbacLabel != null && !displayName.contains("(")) {
-            displayName = displayName + " (" + rbacLabel + ")";
-        }
-
-        String locationOrDept = (req.getDepartment() != null && !req.getDepartment().trim().isEmpty())
+        String locationOrAddress = (req.getDepartment() != null && !req.getDepartment().trim().isEmpty())
                 ? req.getDepartment().trim()
-                : "Khối Vận hành Sàn MeGo";
+                : "Việt Nam";
 
         User newUser = User.builder()
                 .email(normalizedEmail)
                 .passwordHash(passwordEncoder.encode(rawPassword))
                 .fullName(displayName)
                 .phone(req.getPhone() != null ? req.getPhone().trim() : "")
-                .address(locationOrDept)
+                .address(locationOrAddress)
                 .nationality("Việt Nam")
-                .role(targetRole)
+                .role(RoleName.ADMIN)
                 .status(UserStatus.ACTIVE)
                 .emailVerified(true)
                 .loyaltyPoints(0)
@@ -132,22 +122,12 @@ public class AdminUserService {
 
         User saved = userRepository.save(newUser);
 
-        if (req.getRbacRoleCode() != null && !req.getRbacRoleCode().isBlank()) {
-            adminRoleRepository.findAll().stream()
-                    .filter(r -> req.getRbacRoleCode().trim().equalsIgnoreCase(r.getCode()))
-                    .findFirst()
-                    .ifPresent(r -> {
-                        r.setUserCount(r.getUserCount() + 1);
-                        adminRoleRepository.save(r);
-                    });
-        }
-
         auditLogService.record(
                 adminEmail != null ? adminEmail : "Super Admin",
-                "Thêm tài khoản Nhân sự / Admin mới",
+                "Thêm tài khoản Quản trị viên (Admin)",
                 "User",
                 "USR-" + (1000 + saved.getId()) + " (" + saved.getFullName() + ")",
-                "Cấp phát vai trò: " + targetRole.name() + (rbacLabel != null ? " - " + rbacLabel : "") + " • Email: " + saved.getEmail(),
+                "Vai trò: ADMIN • Email: " + saved.getEmail(),
                 "192.168.1.100",
                 "success"
         );
