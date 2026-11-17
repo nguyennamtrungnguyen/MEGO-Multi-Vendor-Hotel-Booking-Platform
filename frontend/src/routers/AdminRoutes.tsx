@@ -11,6 +11,7 @@ const AdminFinancePage = lazy(() => import("../modules/admin/pages/AdminFinanceP
 const AdminPartnersPage = lazy(() => import("../modules/admin/pages/AdminPartnersPage"));
 const AdminHotelsPage = lazy(() => import("../modules/admin/pages/AdminHotelsPage"));
 const AdminBookingsPage = lazy(() => import("../modules/admin/pages/AdminBookingsPage"));
+const PaymentReportsPage = lazy(() => import("../modules/admin/pages/PaymentReportsPage"));
 const AdminPromotionsPage = lazy(() => import("../modules/admin/pages/AdminPromotionsPage"));
 const AdminReviewsPage = lazy(() => import("../modules/admin/pages/AdminReviewsPage"));
 const AdminAuditLogsPage = lazy(() => import("../modules/admin/pages/AdminAuditLogsPage"));
@@ -51,6 +52,7 @@ export const adminRoutes: RouteObject[] = [
       { path: "promotions", element: page(<AdminPromotionsPage />) },
       { path: "finance", element: page(<AdminFinancePage />) },
       { path: "reports", element: page(<AdminFinancePage />) },
+      { path: "payment-reports", element: page(<PaymentReportsPage />) },
       { path: "reviews", element: page(<AdminReviewsPage />) },
       { path: "audit-logs", element: page(<AdminAuditLogsPage />) },
       { path: "*", element: page(<AdminHome />) },
