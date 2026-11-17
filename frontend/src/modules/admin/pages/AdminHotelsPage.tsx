@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
+import { VerificationChecklist } from "../components/verification";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -1331,102 +1332,14 @@ export const AdminHotelsPage: React.FC = () => {
           })}
         </div>
 
-        {/* Inline Checklist Bar for Tabs 2 -> 6 (Tick directly without going back to Tab 1) */}
-        {(() => {
-          const tabCriteria = CHECKLIST_CRITERIA.filter((c) => c.tabTarget === activeTab);
-          if (tabCriteria.length === 0) return null;
-
-          const tabOrder: DetailTabKey[] = [
-            "overview",
-            "info",
-            "images",
-            "amenities",
-            "policy",
-            "legal",
-            "history",
-          ];
-          const nextTab = tabOrder[tabOrder.indexOf(activeTab) + 1] || "overview";
-          const allCheckedInTab = tabCriteria.every((c) => currentChecklist[c.key] === "VALID");
-
-          const markCurrentTabAndNext = () => {
-            if (!selectedHotel) return;
-            const hotelKey = String(selectedHotel.id);
-            const updated = { ...(checklistsByHotel[hotelKey] || currentChecklist) };
-            tabCriteria.forEach((c) => {
-              updated[c.key] = "VALID";
-            });
-            setChecklistsByHotel((prev) => ({
-              ...prev,
-              [hotelKey]: updated,
-            }));
-            setActiveTab(nextTab);
-            toast.success("Đã đánh dấu kiểm tra hợp lệ và chuyển sang tab tiếp theo!");
-          };
-
-          return (
-            <div className="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-black text-blue-900 mr-1">
-                  📋 Checklist tại Tab này:
-                </span>
-                {tabCriteria.map((criterion) => {
-                  const st = currentChecklist[criterion.key] || "UNCHECKED";
-                  return (
-                    <div
-                      key={criterion.key}
-                      className="inline-flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-2xs text-xs"
-                    >
-                      <span className="font-bold text-slate-800">{criterion.label}:</span>
-                      <button
-                        type="button"
-                        onClick={() => updateChecklistCriterion(criterion.key, "VALID")}
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors ${
-                          st === "VALID"
-                            ? "bg-emerald-600 text-white"
-                            : "bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700"
-                        }`}
-                      >
-                        ✓ Đã kiểm tra
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateChecklistCriterion(criterion.key, "INVALID")}
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors ${
-                          st === "INVALID"
-                            ? "bg-rose-600 text-white"
-                            : "bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700"
-                        }`}
-                      >
-                        ✕ Lỗi
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={markCurrentTabAndNext}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-2xs transition-colors ${
-                    allCheckedInTab
-                      ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                      : "bg-blue-600 hover:bg-blue-700 text-white"
-                  }`}
-                >
-                  ✓ Xác nhận Tab này hợp lệ &amp; Sang Tab tiếp →
-                </button>
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* ── TAB 1: TỔNG QUAN ─────────────────────────────────────────────── */}
-        {activeTab === "overview" && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left 2 Columns: Key Information Summary & Room Types */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* Key Info Cards */}
+        {/* ── MAIN 2-COLUMN GRID: LEFT TABS (2 COLS) + RIGHT PERSISTENT CHECKLIST (1 COL) ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Left Column: Active Tab Content */}
+          <div className="lg:col-span-2 space-y-6">
+            {/* ── TAB 1: TỔNG QUAN ─────────────────────────────────────────────── */}
+            {activeTab === "overview" && (
+              <div className="space-y-6">
+                {/* Key Info Cards */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5">
                 <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
                   <h2 className="text-sm font-black text-slate-900">
@@ -1541,100 +1454,7 @@ export const AdminHotelsPage: React.FC = () => {
                 </div>
               </div>
             </div>
-
-            {/* Right Column: Section 6 — Checklist kiểm tra của Admin */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4 h-fit">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div>
-                  <h2 className="text-sm font-black text-slate-900">Checklist kiểm tra hồ sơ</h2>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Đánh giá 7 hạng mục trước khi ra quyết định phê duyệt.
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-black text-xs">
-                  {checklistStats.percent}%
-                </span>
-              </div>
-
-              <div className="space-y-2.5">
-                {CHECKLIST_CRITERIA.map((criterion) => {
-                  const st = currentChecklist[criterion.key] || "UNCHECKED";
-                  return (
-                    <div
-                      key={criterion.key}
-                      className={`p-3 rounded-xl border transition-colors ${
-                        st === "VALID"
-                          ? "bg-emerald-50/40 border-emerald-200"
-                          : st === "INVALID"
-                          ? "bg-rose-50/40 border-rose-200"
-                          : "bg-slate-50/70 border-slate-200/80"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                            <span>{criterion.label}</span>
-                            {criterion.required && (
-                              <span className="text-rose-500 text-[10px]" title="Tiêu chí bắt buộc">
-                                *
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-slate-500 mt-0.5">
-                            {criterion.description}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab(criterion.tabTarget)}
-                          className="text-[10px] font-bold text-blue-600 hover:underline shrink-0"
-                        >
-                          Kiểm tra →
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 mt-2.5 pt-2 border-t border-slate-200/50">
-                        <button
-                          type="button"
-                          onClick={() => updateChecklistCriterion(criterion.key, "UNCHECKED")}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                            st === "UNCHECKED"
-                              ? "bg-slate-700 text-white"
-                              : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
-                          }`}
-                        >
-                          Chưa kiểm tra
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateChecklistCriterion(criterion.key, "VALID")}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                            st === "VALID"
-                              ? "bg-emerald-600 text-white"
-                              : "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
-                          }`}
-                        >
-                          ✓ Đã kiểm tra
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateChecklistCriterion(criterion.key, "INVALID")}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors ${
-                            st === "INVALID"
-                              ? "bg-rose-600 text-white"
-                              : "bg-white text-rose-700 border border-rose-200 hover:bg-rose-50"
-                          }`}
-                        >
-                          ✕ Không hợp lệ
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
+          )}
 
         {/* ── TAB 2: THÔNG TIN KHÁCH SẠN ───────────────────────────────────── */}
         {activeTab === "info" && (
@@ -2199,6 +2019,21 @@ export const AdminHotelsPage: React.FC = () => {
             </div>
           </div>
         )}
+          </div>
+
+          {/* Right Column: Persistent Sticky Checklist (Always visible across all 7 tabs) */}
+          <div className="lg:col-span-1">
+            <VerificationChecklist
+              title="Checklist kiểm tra hồ sơ"
+              subtitle="Đánh giá 7 hạng mục trước khi ra quyết định phê duyệt."
+              criteria={CHECKLIST_CRITERIA}
+              checklistState={currentChecklist}
+              onUpdateCriterion={updateChecklistCriterion}
+              onMarkAllValid={markAllChecklistValid}
+              onNavigateTab={(tabKey) => setActiveTab(tabKey as DetailTabKey)}
+            />
+          </div>
+        </div>
 
         {/* ── SECTION 5: KHU VỰC THAO TÁC XÉT DUYỆT CỦA ADMIN (STICKY BAR) ──── */}
         <div className="fixed bottom-0 left-0 right-0 lg:left-64 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-lg px-6 py-3.5">
