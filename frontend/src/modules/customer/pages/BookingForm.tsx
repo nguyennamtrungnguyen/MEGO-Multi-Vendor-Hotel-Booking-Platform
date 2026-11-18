@@ -6,7 +6,6 @@ import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import Switch from "@mui/material/Switch";
 import { customerApiMethods, getPricingConfig, getRoomSelection, saveBookingSelection,} from "../services/customerApi";
 import { createBankTransferBooking, validatePromo } from "../services/paymentFlowApi";
-import type { BookingSelection, CustomerProfile, PromoCode, RoomSelection,} from "../types/customer.types";
 import type { BookingQuote, BookingSelection, CustomerProfile, PromoCode, RoomSelection,} from "../types/customer.types";
 import { formatVnd } from "../utils/formatters";
 import BookingSummary from "../components/BookingSummary";
@@ -180,7 +179,7 @@ export default function BookingForm() {
           ),
         );
         if (nextHoldUntil) {
-          await saveBookingSelection({ ...selection, holdUntil: nextHoldUntil });
+          await saveBookingSelection({ ...selection, holdUntil: nextHoldUntil ?? undefined });
         }
         const roomPromotionCode = defaultPromo;
         if (roomPromotionCode) {
@@ -202,7 +201,7 @@ export default function BookingForm() {
             );
           }
         }
-        await saveBookingSelection({ ...selection, holdUntil: nextHoldUntil });
+        await saveBookingSelection({ ...selection, holdUntil: nextHoldUntil ?? undefined });
       })
       .catch(() => {
         if (active)
@@ -254,8 +253,6 @@ export default function BookingForm() {
       if (!res.valid) {
         throw new Error(res.message || "Mã khuyến mãi không hợp lệ.");
       }
-      setDiscount(res.discountAmount);
-      setAppliedPromoCode(res.code);
       const code = promo.trim().toUpperCase();
       if (!code) throw new Error("Vui lòng nhập mã khuyến mãi.");
       const result = await requestQuote(code, clubMember);
