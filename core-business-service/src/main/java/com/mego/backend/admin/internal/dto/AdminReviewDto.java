@@ -12,6 +12,7 @@ public class AdminReviewDto {
     private String id;
     private String code;
     private String bookingCode;
+    private Long hotelId;
     private String hotelName;
     private String hotelAddress;
     private String customerName;
@@ -34,6 +35,10 @@ public class AdminReviewDto {
     private String status; // pending, hidden, dismissed, user_warned
     private String urgencyBadge;
     private String timeAgo;
+    private String reportReason;
+    private String reportCategory;
+    private long slaLeftHours;
+    private PartnerReply partnerReply;
 
     @Data
     @NoArgsConstructor
@@ -54,6 +59,16 @@ public class AdminReviewDto {
         private String filename;
         private String size;
         private String note;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class PartnerReply {
+        private String content;
+        private String repliedAt;
+        private String repliedBy;
     }
 }
 

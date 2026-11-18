@@ -83,7 +83,7 @@ export const HotelReviews = ({ hotelId }: HotelReviewsProps) => {
             </span>
             <div>
               <p className="text-base font-extrabold text-slate-900">
-                {averageRating === null ? "Chưa có đánh giá" : averageRating >= 9 ? "Tuyệt vời" : averageRating >= 8 ? "Rất tốt" : "Hài lòng"}
+                {averageRating === null ? "Chưa có đánh giá" : averageRating >= 4.5 ? "Tuyệt vời" : averageRating >= 4 ? "Rất tốt" : averageRating >= 3 ? "Hài lòng" : "Cần cải thiện"}
               </p>
               <p className="text-xs text-slate-500">
                 Dựa trên {reviewList.length.toLocaleString("vi-VN")} lượt đánh giá

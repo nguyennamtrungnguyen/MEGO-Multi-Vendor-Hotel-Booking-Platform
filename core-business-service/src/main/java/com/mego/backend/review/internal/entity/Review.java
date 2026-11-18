@@ -61,23 +61,23 @@ public class Review extends BaseEntity {
 
     // Criteria: 1-5
     @Builder.Default
-    @Column(name = "criteria_cleanliness")
+    @Column(name = "criteria_cleanliness", nullable = false)
     private int cleanliness = 5;
 
     @Builder.Default
-    @Column(name = "criteria_service")
+    @Column(name = "criteria_service", nullable = false)
     private int service = 5;
 
     @Builder.Default
-    @Column(name = "criteria_amenities")
+    @Column(name = "criteria_amenities", nullable = false)
     private int amenities = 5;
 
     @Builder.Default
-    @Column(name = "criteria_location")
+    @Column(name = "criteria_location", nullable = false)
     private int location = 5;
 
     @Builder.Default
-    @Column(name = "criteria_value")
+    @Column(name = "criteria_value", nullable = false)
     private int value = 5;
 
     @Column(name = "title", length = 255)
