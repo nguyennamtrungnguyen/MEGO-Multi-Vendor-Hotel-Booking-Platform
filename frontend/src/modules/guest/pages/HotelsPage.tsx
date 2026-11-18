@@ -423,6 +423,7 @@ export const HotelsPage = () => {
             <HotelSortBar
               total={searchResult.total}
               destination={isAiSearchActive ? `AI: ${aiQuery}` : destination}
+              hasSearched={Boolean(destination.trim() || isAiSearchActive || activeFilterCount > 0)}
               currentSort={sort}
               onSortChange={handleSortChange}
               viewMode={viewMode}

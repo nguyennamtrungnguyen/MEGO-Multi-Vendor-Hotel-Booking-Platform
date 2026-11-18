@@ -4,6 +4,7 @@ import type { SortCriteria } from "../../../../types/accommodation";
 interface HotelSortBarProps {
   total: number;
   destination?: string;
+  hasSearched?: boolean;
   currentSort: SortCriteria;
   onSortChange: (sort: SortCriteria) => void;
   viewMode: "list" | "map";
@@ -15,6 +16,7 @@ interface HotelSortBarProps {
 export const HotelSortBar = ({
   total,
   destination,
+  hasSearched = false,
   currentSort,
   onSortChange,
   viewMode,
@@ -24,12 +26,16 @@ export const HotelSortBar = ({
 }: HotelSortBarProps) => {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
-      {/* ── Left: Result title & description (Exact match to sample image) ── */}
+      {/* ── Left: Result title & description (only when user has searched/filtered) ── */}
       <div>
         <div className="flex items-center gap-2">
-          <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
-            Tìm thấy {total} khách sạn tại {destination || "Đà Nẵng"}
-          </h1>
+          {hasSearched && (
+            <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+              {destination
+                ? `Tìm thấy ${total} khách sạn tại ${destination}`
+                : `Tìm thấy ${total} khách sạn phù hợp`}
+            </h1>
+          )}
 
           {/* Mobile filter button trigger */}
           <button
@@ -46,9 +52,11 @@ export const HotelSortBar = ({
             )}
           </button>
         </div>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Giá bao gồm toàn bộ thuế, phí và ưu đãi đặc quyền MeGo
-        </p>
+        {hasSearched && (
+          <p className="text-xs text-slate-500 mt-0.5">
+            Giá bao gồm toàn bộ thuế, phí và ưu đãi đặc quyền MeGo
+          </p>
+        )}
       </div>
 
       {/* ── Right: Sort dropdown & View switcher ─────────────────────────── */}
