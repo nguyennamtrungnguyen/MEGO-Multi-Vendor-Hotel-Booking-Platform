@@ -323,13 +323,6 @@ export const BookingSummaryCard = ({
                       {(room.pricePerNight * nightsCount * quantity).toLocaleString("vi-VN")}₫ · Tối đa {maxPerRoom * quantity} khách
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onBookNow(room, quantity)}
-                    className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#1677FF] ring-1 ring-slate-200 hover:bg-blue-50"
-                  >
-                    Đặt loại này
-                  </button>
                 </div>
                 {overCap && (
                   <p className="text-[11px] font-semibold text-red-600 leading-snug">

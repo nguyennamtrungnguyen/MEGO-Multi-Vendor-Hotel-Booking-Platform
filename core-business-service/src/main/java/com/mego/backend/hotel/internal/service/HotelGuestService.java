@@ -700,23 +700,27 @@ public class HotelGuestService {
         ? discountedNightlyPrice(rt, promotion)
         : null;
 
-BigDecimal salePrice = promotionalPrice != null
-        ? promotionalPrice.salePrice()
-        : null;
+        BigDecimal salePrice = promotionalPrice != null
+                ? promotionalPrice.salePrice()
+                : null;
+        Integer discountPercent = null;
+        if (salePrice != null && rt.getBasePrice() != null && rt.getBasePrice().compareTo(BigDecimal.ZERO) > 0) {
+            discountPercent = rt.getBasePrice().subtract(salePrice).multiply(BigDecimal.valueOf(100))
+                    .divide(rt.getBasePrice(), 0, java.math.RoundingMode.HALF_UP).intValue();
+        } else if (promotion != null && promotion.getType() == VoucherType.PERCENT && promotion.getValue() != null) {
+            discountPercent = promotion.getValue().intValue();
+        }
+        int maxGuests = rt.getMaxAdults() + rt.getMaxChildren();
+
         return HotelRoomDto.builder()
                 .id(getPublicRoomId(rt))
                 .name(rt.getName())
                 .bedType(rt.getBedType())
-                .maxGuests(rt.getMaxAdults() + rt.getMaxChildren())
+                .maxGuests(maxGuests)
                 .areaM2(rt.getAreaM2())
                 .originalPrice(salePrice != null ? rt.getBasePrice() : null)
                 .pricePerNight(salePrice != null ? salePrice : rt.getBasePrice())
-                .discountPercent(salePrice != null
-                        ? rt.getBasePrice().subtract(salePrice).multiply(BigDecimal.valueOf(100))
-                                .divide(rt.getBasePrice(), 0, java.math.RoundingMode.HALF_UP).intValue()
-                        : promotion != null && promotion.getType() == VoucherType.PERCENT
-                                ? promotion.getValue().intValue()
-                                : null)
+                .discountPercent(discountPercent)
                 .promotionCode(promotion != null ? promotion.getCode() : null)
                 .promotionType(promotion != null ? promotion.getType().name() : null)
                 .promotionValue(promotion != null ? promotion.getValue() : null)
