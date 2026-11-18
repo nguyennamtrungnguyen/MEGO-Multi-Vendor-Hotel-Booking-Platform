@@ -137,6 +137,7 @@ public class AdminReviewService {
                 .id(String.valueOf(r.getId()))
                 .code("#REV-" + r.getId())
                 .bookingCode(r.getBookingCode() != null ? r.getBookingCode() : "—")
+                .hotelId(r.getHotelId())
                 .hotelName(hotel != null ? hotel.getName() : "—")
                 .hotelAddress(hotel != null && hotel.getAddress() != null ? hotel.getAddress() : "")
                 .customerName(r.getGuestName() != null ? r.getGuestName() : "Khách hàng")
@@ -162,6 +163,16 @@ public class AdminReviewService {
                 .status(status)
                 .urgencyBadge("pending".equals(status) ? (hoursSinceReport >= 48 ? "Quá hạn" : "Cần xử lý") : "Đã xử lý")
                 .timeAgo(timeAgo(r.getReportedAt()))
+                .reportReason(r.getReportReason())
+                .reportCategory(r.getReportReason())
+                .slaLeftHours(Math.max(0, 48 - hoursSinceReport))
+                .partnerReply(r.getReplyContent() != null
+                        ? AdminReviewDto.PartnerReply.builder()
+                                .content(r.getReplyContent())
+                                .repliedAt(r.getRepliedAt() != null ? r.getRepliedAt().toString() : "")
+                                .repliedBy(r.getRepliedBy() != null ? r.getRepliedBy() : "")
+                                .build()
+                        : null)
                 .build();
     }
 
