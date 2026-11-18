@@ -1,7 +1,15 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams, useNavigate, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
-import { LoginHero, LoginForm } from "../components/login";
+import {
+  LoginHero,
+  LoginForm,
+  ChristmasFormWrapper,
+  ChristmasLoginHero,
+  NewYearFormWrapper,
+  NewYearLoginHero,
+  getSeasonalTheme,
+} from "../components/login";
 import { useAppDispatch, useAppSelector } from "../../../stores/store";
 import { loginSuccess } from "../../../stores/authSlice";
 import {
@@ -19,6 +27,7 @@ export const LoginPage: React.FC = () => {
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const seasonalTheme = getSeasonalTheme();
 
   // Redirect nội bộ (nếu có) — getPostLoginPath sẽ chặn open redirect
   const explicitRedirect =
@@ -111,10 +120,25 @@ export const LoginPage: React.FC = () => {
       <div className="relative z-10 w-full max-w-[1240px] bg-white/95 backdrop-blur-xl rounded-[32px] border border-white/80 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12)] overflow-hidden grid grid-cols-1 lg:grid-cols-[1.12fr_1fr] items-stretch">
         {/* ── Cột trái (~53%): Brand Hero Banner ── */}
         <div className="hidden lg:block p-3.5">
-          <LoginHero />
+          {seasonalTheme === "christmas"
+            ? <ChristmasLoginHero />
+            : seasonalTheme === "lunar-new-year" || seasonalTheme === "new-year"
+              ? <NewYearLoginHero year={new Date().getFullYear()} />
+              : <LoginHero />}
         </div>
 
         {/* ── Cột phải (~47%): Login Form (2-Step Progressive UI) ── */}
+        {seasonalTheme === "christmas" || seasonalTheme === "lunar-new-year" || seasonalTheme === "new-year" ? (
+          seasonalTheme === "christmas" ? (
+            <ChristmasFormWrapper registerLink={`/register${searchParams.toString() ? `?${searchParams.toString()}` : ""}`}>
+              <LoginForm isLoading={isLoading} errorMessage={errorMessage} onSubmit={handleLoginSubmit} onSocialClick={handleSocialClick} registerLink={`/register${searchParams.toString() ? `?${searchParams.toString()}` : ""}`} showRegisterLink={false} />
+            </ChristmasFormWrapper>
+          ) : (
+            <NewYearFormWrapper year={new Date().getFullYear()} registerLink={`/register${searchParams.toString() ? `?${searchParams.toString()}` : ""}`}>
+              <LoginForm isLoading={isLoading} errorMessage={errorMessage} onSubmit={handleLoginSubmit} onSocialClick={handleSocialClick} registerLink={`/register${searchParams.toString() ? `?${searchParams.toString()}` : ""}`} showRegisterLink={false} />
+            </NewYearFormWrapper>
+          )
+        ) : (
         <div className="p-6 sm:p-10 lg:p-12 flex flex-col justify-center">
           <LoginForm
             isLoading={isLoading}
@@ -126,6 +150,7 @@ export const LoginPage: React.FC = () => {
             }`}
           />
         </div>
+        )}
       </div>
     </div>
   );
