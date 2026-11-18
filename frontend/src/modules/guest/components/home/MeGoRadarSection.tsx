@@ -63,9 +63,6 @@ export const MeGoRadarSection: React.FC = () => {
                 <span>Mở bản đồ khách sạn trực quan</span>
               </Link>
 
-              <span className="text-xs text-gray-400">
-                (Giao diện bản đồ demo)
-              </span>
             </div>
           </div>
 

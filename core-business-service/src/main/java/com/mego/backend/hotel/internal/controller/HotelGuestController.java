@@ -151,7 +151,7 @@ public class HotelGuestController {
             String stayDate = r.getStayFrom() != null
                     ? "Tháng " + r.getStayFrom().format(DateTimeFormatter.ofPattern("MM/yyyy"))
                     : (r.getCreatedAt() != null ? "Tháng " + r.getCreatedAt().format(DateTimeFormatter.ofPattern("MM/yyyy")) : "Gần đây");
-            String ratingText = r.getRating() >= 9 ? "Tuyệt vời" : (r.getRating() >= 8 ? "Rất tốt" : "Hài lòng");
+            String ratingText = r.getRating() >= 5 ? "Tuyệt vời" : (r.getRating() >= 4 ? "Rất tốt" : (r.getRating() >= 3 ? "Hài lòng" : "Cần cải thiện"));
 
             return HotelReviewDto.builder()
                     .id(String.valueOf(r.getId()))
