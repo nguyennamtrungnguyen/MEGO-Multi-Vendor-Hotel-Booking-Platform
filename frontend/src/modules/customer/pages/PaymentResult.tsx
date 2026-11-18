@@ -378,7 +378,7 @@ function ResultActions({
     <div className="mt-6 flex flex-wrap justify-center gap-3">
       <Button
         component={Link}
-        to={booking ? `/customer/bookings/${booking.id}` : "/customer/bookings"}
+        to={booking ? `/customer/bookings/${booking.id}` : "/customer/mybookings"}
         variant="contained"
       >
         Xem đơn đặt phòng

@@ -1,6 +1,6 @@
 /* eslint react-refresh/only-export-components: off */
 import { lazy, Suspense, type ReactNode } from "react";
-import type { RouteObject } from "react-router-dom";
+import { Navigate, type RouteObject } from "react-router-dom";
 import CircularProgress from "@mui/material/CircularProgress";
 import MainLayout from "../components/layout/MainLayout";
 import ProtectedRoute from "./ProtectedRoute";
@@ -55,6 +55,7 @@ export const customerRoutes: RouteObject[] = [
       { path: "change-password", element: page(<PasswordPage />) },
       { path: "payment-methods", element: page(<PaymentMethodsPage />) },
       { path: "mybookings", element: page(<MyBookingsPage />) },
+      { path: "bookings", element: <Navigate to="/customer/mybookings" replace /> },
       { path: "bookings/:bookingId", element: page(<BookingDetailPage />) },
       { path: "wishlist", element: page(<WishlistPage />) },
       { path: "loyalty", element: page(<LoyaltyPage />) },

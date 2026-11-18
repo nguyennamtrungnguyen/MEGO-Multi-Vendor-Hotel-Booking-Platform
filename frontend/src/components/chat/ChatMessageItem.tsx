@@ -455,7 +455,7 @@ export default function ChatMessageItem({
               size="small"
               variant="contained"
               color="success"
-              onClick={() => navigate("/customer/bookings")}
+              onClick={() => navigate("/customer/mybookings")}
               startIcon={<ReceiptLongOutlinedIcon sx={{ fontSize: "14px !important" }} />}
               sx={{ textTransform: "none", fontSize: "0.72rem", fontWeight: 700, borderRadius: "8px", boxShadow: "none" }}
             >
