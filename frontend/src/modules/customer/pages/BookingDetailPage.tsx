@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import QRCode from "qrcode";
 import {
   Button,
   Dialog,
@@ -39,6 +40,79 @@ export default function BookingDetailPage() {
   const [reviewRating, setReviewRating] = useState<number>(5);
   const [reviewComment, setReviewComment] = useState<string>("");
   const [submittingReview, setSubmittingReview] = useState<boolean>(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+
+  const qrPayload = useMemo(() => {
+    if (!booking) return "";
+    const paymentStatusText =
+      booking.paymentStatus === "PAID"
+        ? "Đã thanh toán"
+        : booking.paymentStatus === "AWAITING_CONFIRMATION"
+          ? "Chờ xác nhận thanh toán"
+          : booking.paymentStatus === "REJECTED"
+            ? "Thanh toán bị từ chối"
+            : booking.paymentStatus === "PARTIALLY_REFUNDED"
+              ? "Đã hoàn tiền một phần"
+              : booking.paymentStatus === "REFUNDED"
+                ? "Đã hoàn tiền"
+                : "Chưa thanh toán";
+    const guestDisplay = booking.guestName || booking.contactName;
+    return [
+      "MEGO CHECK-IN",
+      `Mã đơn: ${booking.bookingCode}`,
+      `Khách sạn: ${booking.hotelName}`,
+      `Khách: ${guestDisplay}${booking.contactPhone ? ` (${booking.contactPhone})` : ""}`,
+      `Phòng: ${booking.roomName} x ${booking.numberOfRooms} phòng (${booking.numberOfGuests} khách)`,
+      `Lưu trú: ${formatDate(booking.checkIn)} - ${formatDate(booking.checkOut)} (${booking.numberOfNights} đêm)`,
+      `Thanh toán: ${paymentStatusText}${booking.paymentMethod ? ` (${booking.paymentMethod})` : ""}`,
+      `Tổng tiền: ${formatVnd(booking.total)}`,
+    ].join("\n");
+  }, [booking]);
+
+  const qrPath = useMemo(() => {
+    if (!booking) return "";
+    const query = new URLSearchParams({
+      code: booking.bookingCode,
+      hotel: booking.hotelName,
+      guest: booking.guestName || booking.contactName,
+      phone: booking.contactPhone || "",
+      room: booking.roomName,
+      rooms: String(booking.numberOfRooms),
+      guests: String(booking.numberOfGuests),
+      checkIn: formatDate(booking.checkIn),
+      checkOut: formatDate(booking.checkOut),
+      nights: String(booking.numberOfNights),
+      payStatus: booking.paymentStatus || "UNPAID",
+      payMethod: booking.paymentMethod || "",
+      total: formatVnd(booking.total),
+    });
+    return `/checkin-pass?${query.toString()}`;
+  }, [booking]);
+
+  useEffect(() => {
+    if (!qrPath) {
+      setQrDataUrl("");
+      return;
+    }
+    let active = true;
+    const qrTargetUrl = `${window.location.origin}${qrPath}`;
+    QRCode.toDataURL(qrTargetUrl, {
+      width: 280,
+      margin: 1,
+      errorCorrectionLevel: "M",
+      color: { dark: "#0F172A", light: "#FFFFFF" },
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [qrPath]);
 
   const handleReviewSubmit = async () => {
     if (!booking) return;
@@ -201,12 +275,27 @@ export default function BookingDetailPage() {
                 <div className="flex-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-[#0F62FE]">QUÉT MÃ TẠI QUẦY CHECK-IN</p>
                   <h2 className="mt-1 text-lg font-bold">MeGo Fast Priority Check-in</h2>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">Xuất trình mã QR hoặc mã đặt phòng này để được ưu tiên làm thủ tục nhận phòng nhanh hơn.</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">Xuất trình mã QR hoặc mã đặt phòng này để được ưu tiên làm thủ tục nhận phòng nhanh hơn. Nhấn vào mã QR để phóng to khi quét.</p>
                 </div>
-                <div className="flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-lg bg-[#F0F3FF] text-center text-[8px] font-bold leading-3 text-slate-700">
-                  <div className="grid grid-cols-5 gap-0.5 border-4 border-slate-800 bg-white p-1">{Array.from({ length: 25 }).map((_, i) => <span key={i} className={`h-2 w-2 ${[0, 1, 3, 5, 7, 9, 12, 13, 16, 18, 19, 21, 23, 24].includes(i) ? "bg-slate-900" : "bg-white"}`} />)}</div>
-                  <span className="mt-1">#MEGO-CHECKIN-{booking.bookingCode.slice(-6)}</span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => qrDataUrl && setQrModalOpen(true)}
+                  className="flex shrink-0 cursor-pointer flex-col items-center justify-center rounded-xl border border-slate-200 bg-[#F0F3FF] p-2.5 text-center text-[9px] font-bold leading-3 text-slate-700 transition hover:border-[#0F62FE]"
+                  title="Nhấn để phóng to mã QR Check-in"
+                >
+                  {qrDataUrl ? (
+                    <img
+                      src={qrDataUrl}
+                      alt={`Mã QR Check-in ${booking.bookingCode}`}
+                      className="h-28 w-28 rounded-lg bg-white p-1"
+                    />
+                  ) : (
+                    <div className="flex h-28 w-28 items-center justify-center rounded-lg bg-white text-[10px] text-slate-400">
+                      Đang tạo QR...
+                    </div>
+                  )}
+                  <span className="mt-1.5">#MEGO-CHECKIN-{booking.bookingCode.slice(-6)}</span>
+                </button>
               </div>
               <div className="mt-4 rounded-lg bg-cyan-50 p-3 text-xs text-cyan-900"><b>▣ Chính sách phòng & Hoàn tiền linh hoạt</b><div className="mt-2 rounded-md bg-white/80 p-2 font-semibold">⚙ Miễn phí hủy phòng 100% trước 14:00 ngày {formatDate(booking.checkIn)}</div><p className="mt-2">✓ Hủy trước thời hạn: hoàn tiền đầy đủ &nbsp; · &nbsp; ⓘ Hủy sau thời hạn: áp dụng phí theo chính sách.</p></div>
             </section>
@@ -340,6 +429,29 @@ export default function BookingDetailPage() {
           >
             {submittingReview ? "Đang gửi..." : "Gửi đánh giá"}
           </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog open={qrModalOpen} onClose={() => setQrModalOpen(false)} fullWidth maxWidth="xs">
+        <DialogTitle>Mã QR Check-in tại quầy</DialogTitle>
+        <DialogContent className="space-y-3 text-center">
+          {qrDataUrl && (
+            <img
+              src={qrDataUrl}
+              alt={`Mã QR Check-in ${booking.bookingCode}`}
+              className="mx-auto h-56 w-56 rounded-xl border border-slate-200 bg-white p-2"
+            />
+          )}
+          <div className="rounded-lg bg-slate-50 p-3 text-left text-xs leading-5 text-slate-700 whitespace-pre-line">
+            {qrPayload}
+          </div>
+        </DialogContent>
+        <DialogActions>
+          {qrPath && (
+            <Button component={Link} to={qrPath} target="_blank" rel="noopener noreferrer">
+              Xem trang thẻ Check-in
+            </Button>
+          )}
+          <Button onClick={() => setQrModalOpen(false)} variant="contained">Đóng</Button>
         </DialogActions>
       </Dialog>
     </AccountLayout>

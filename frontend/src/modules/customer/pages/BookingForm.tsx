@@ -318,6 +318,11 @@ export default function BookingForm() {
           .filter(Boolean)
           .join(", "),
         promoCode: appliedPromoCode || undefined,
+        useMeGoPoints: clubMember,
+        subtotal,
+        taxes,
+        discount: discount + pointsDiscount,
+        total,
       });
       navigate(`/customer/payment/${booking.id}`, {
         state: { bookingId: booking.id },

@@ -52,4 +52,14 @@ public class CreateBankTransferBookingRequest {
     private String expectedArrival;
 
     private String promoCode;
+
+    private boolean useMeGoPoints;
+
+    private Long subtotal;
+
+    private Long taxes;
+
+    private Long discount;
+
+    private Long total;
 }

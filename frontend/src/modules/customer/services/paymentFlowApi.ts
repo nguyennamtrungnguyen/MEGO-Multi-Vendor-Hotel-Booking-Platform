@@ -65,6 +65,11 @@ export interface CreateBankTransferBookingRequest {
   specialRequest?: string;
   expectedArrival?: string;
   promoCode?: string;
+  useMeGoPoints?: boolean;
+  subtotal?: number;
+  taxes?: number;
+  discount?: number;
+  total?: number;
 }
 
 export interface PaymentInfoDto {

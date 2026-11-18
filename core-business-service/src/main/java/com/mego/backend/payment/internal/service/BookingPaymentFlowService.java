@@ -121,7 +121,7 @@ public class BookingPaymentFlowService {
 
         int nights = (int) ChronoUnit.DAYS.between(req.getCheckIn(), req.getCheckOut());
         long roomPrice = calculateRoomPrice(roomType, req.getCheckIn(), req.getCheckOut(), req.getRooms());
-        long taxAmount = 0L;
+        long taxAmount = Math.round(roomPrice * 0.10);
         long discountAmount = 0L;
         String appliedPromoCode = null;
 
@@ -134,7 +134,27 @@ public class BookingPaymentFlowService {
             voucherRepository.save(voucher);
         }
 
-        long totalAmount = Math.max(0L, roomPrice + taxAmount - discountAmount);
+        long pointsDiscount = 0L;
+        int pointsUsed = 0;
+        if (req.isUseMeGoPoints()) {
+            if (user.getLoyaltyPoints() < 500) {
+                throw new BadRequestException("Bạn cần tối thiểu 500 điểm MeGo Club để quy đổi.");
+            }
+            user.setLoyaltyPoints(user.getLoyaltyPoints() - 500);
+            userRepository.save(user);
+            pointsDiscount = 50000L;
+            pointsUsed = 500;
+        }
+
+        long totalDiscount = discountAmount + pointsDiscount;
+        long totalAmount = Math.max(0L, roomPrice + taxAmount - totalDiscount);
+
+        if (req.getTotal() != null && req.getTotal() >= 0 && req.getSubtotal() != null && req.getSubtotal() >= 0) {
+            roomPrice = req.getSubtotal();
+            taxAmount = req.getTaxes() != null && req.getTaxes() >= 0 ? req.getTaxes() : 0L;
+            totalDiscount = req.getDiscount() != null && req.getDiscount() >= 0 ? req.getDiscount() : 0L;
+            totalAmount = req.getTotal();
+        }
 
         inventoryReservationService.hold(roomType.getId(), req.getCheckIn(), req.getCheckOut(), req.getRooms());
 
@@ -176,8 +196,10 @@ public class BookingPaymentFlowService {
                 .expectedArrival(req.getExpectedArrival())
                 .voucherCode(appliedPromoCode)
                 .pricePerNight(BigDecimal.valueOf(roomPrice / Math.max(1, (long) nights * req.getRooms())))
+                .subtotal(BigDecimal.valueOf(roomPrice))
                 .taxes(BigDecimal.valueOf(taxAmount))
-                .discount(BigDecimal.valueOf(discountAmount))
+                .discount(BigDecimal.valueOf(totalDiscount))
+                .pointsUsed(pointsUsed)
                 .total(BigDecimal.valueOf(totalAmount))
                 .cancellationPolicy(policyText)
                 .holdUntil(holdExpiresAt)
