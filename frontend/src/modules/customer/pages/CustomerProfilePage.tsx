@@ -11,6 +11,8 @@ import {
 } from "../components/CustomerShared";
 import { customerApiMethods } from "../services/customerApi";
 import type { CustomerProfile } from "../types/customer.types";
+import { useAppDispatch } from "../../../stores/store";
+import { updateProfile as updateAuthProfile } from "../../../stores/authSlice";
 
 const schema = Yup.object({
   fullName: Yup.string().trim().required("Vui lòng nhập họ tên."),
@@ -29,6 +31,7 @@ const schema = Yup.object({
 });
 
 export default function CustomerProfilePage() {
+  const dispatch = useAppDispatch();
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -39,6 +42,7 @@ export default function CustomerProfilePage() {
       .getProfile()
       .then((nextProfile) => {
         setProfile(nextProfile);
+        dispatch(updateAuthProfile({ name: nextProfile.fullName, avatar: nextProfile.avatarUrl }));
         setIsEditing(false);
       })
       .catch(() => setError("Không thể tải hồ sơ."))

@@ -634,11 +634,11 @@ export default function Payment() {
               numberOfNights={booking.numberOfNights}
               numberOfRooms={booking.numberOfRooms}
               numberOfGuests={booking.numberOfGuests}
-              roomTotal={booking.pricePerNight * booking.numberOfNights * booking.numberOfRooms}
+              roomTotal={booking.subtotal ?? 0}
               vat={booking.taxes}
-              promotionDiscount={booking.discount}
-              pointsDiscount={0}
-              total={paymentInfo.amount}
+              promotionDiscount={booking.promotionDiscount ?? booking.discount}
+              pointsDiscount={booking.pointsDiscount ?? 0}
+              total={booking.total ?? paymentInfo.amount}
               agreed={true}
               onAgreeChange={() => undefined}
               formError=""
