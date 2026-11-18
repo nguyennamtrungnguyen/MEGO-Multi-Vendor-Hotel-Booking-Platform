@@ -43,9 +43,6 @@ public class BookingHoldExpiryJob {
 
         List<Booking> expired = bookingRepository.findExpiredPendingBookings(BookingStatus.PENDING_PAYMENT, now);
         for (Booking b : expired) {
-        List<Booking> expired = bookingRepository.findByStatusAndPaymentStatusInAndHoldUntilBefore(
-                BookingStatus.PENDING_PAYMENT, List.of("UNPAID", "AWAITING_CONFIRMATION", "REJECTED"), LocalDateTime.now());
-        for (Booking booking : expired) {
             try {
                 Booking locked = bookingRepository.findByIdForUpdate(b.getId()).orElse(null);
                 if (locked == null || locked.getStatus() != BookingStatus.PENDING_PAYMENT) {
