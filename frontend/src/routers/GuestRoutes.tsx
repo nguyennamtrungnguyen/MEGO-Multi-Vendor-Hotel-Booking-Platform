@@ -21,6 +21,7 @@ import BookingTermsPage from "../components/policies/pages/BookingTermsPage";
 import PaymentSecurityPage from "../components/policies/pages/PaymentSecurityPage";
 import OperatingRegulationsPage from "../components/policies/pages/OperatingRegulationsPage";
 import SitemapPage from "../modules/guest/pages/SitemapPage";
+import CheckInPassPage from "../modules/guest/pages/CheckInPassPage";
 
 export const guestRoutes: RouteObject[] = [
   {
@@ -54,6 +55,10 @@ export const guestRoutes: RouteObject[] = [
       {
         path: "offers",
         element: <OffersPage />,
+      },
+      {
+        path: "checkin-pass",
+        element: <CheckInPassPage />,
       },
       {
         path: "my-bookings",
