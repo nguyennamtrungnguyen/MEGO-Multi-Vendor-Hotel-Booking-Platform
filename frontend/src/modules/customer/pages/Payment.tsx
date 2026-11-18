@@ -18,6 +18,14 @@ import {
   type PaymentStateDto,
 } from "../services/paymentFlowApi";
 import type { CustomerBooking } from "../types/customer.types";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Button, CircularProgress } from "@mui/material";
+import CheckIcon from "@mui/icons-material/Check";
+import AddPhotoAlternateOutlined from "@mui/icons-material/AddPhotoAlternateOutlined";
+import { customerApiMethods, validateProofImage } from "../services/customerApi";
+import type { CustomerBooking, CustomerData } from "../types/customer.types";
+import type { RoomSelection } from "../types/customer.types";
 import BookingSummary from "../components/BookingSummary";
 import BookingHoldTimer from "../components/BookingHoldTimer";
 import { useBookingHold } from "../components/useBookingHold";
@@ -57,6 +65,25 @@ export default function Payment() {
     setQrFailed(false);
   }, [bookingId]);
 
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const proofInputRef = useRef<HTMLInputElement>(null);
+  const proofPreview = useMemo(() => (proofFile ? URL.createObjectURL(proofFile) : null), [proofFile]);
+  useEffect(() => () => {
+    if (proofPreview) URL.revokeObjectURL(proofPreview);
+  }, [proofPreview]);
+  const pickProof = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const problem = validateProofImage(file);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError("");
+    setProofFile(file);
+  };
+  const { expired } = useBookingHold(booking?.holdUntil ?? null);
   useEffect(() => {
     if (!bookingId) return;
     let active = true;
@@ -164,6 +191,21 @@ export default function Payment() {
         await loadAll().catch(() => undefined);
       }
       setError(err instanceof Error ? err.message : "Không thể gửi xác nhận chuyển khoản.");
+      if (success) {
+        // Ảnh giao dịch không bắt buộc: có thì tải lên cùng lúc, không thì thêm sau ở chi tiết đơn
+        const proofUrl = proofFile ? await customerApiMethods.uploadProofImage(proofFile) : undefined;
+        await customerApiMethods.confirmPayment(booking.id, method, proofUrl);
+      }
+      navigate(
+        `/customer/payment-result?status=${success ? "success" : "failed"}&bookingCode=${encodeURIComponent(booking.bookingCode)}&bookingId=${encodeURIComponent(booking.id)}&vnp_ResponseCode=${success ? "00" : "24"}`,
+        { replace: true },
+      );
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Không thể xử lý thanh toán.",
+      );
     } finally {
       setBusy(false);
     }
@@ -285,6 +327,52 @@ export default function Payment() {
                   </Button>
                 </div>
               </div>
+              )}
+              <PaymentOption
+                selected={method === "Thanh toán tại khách sạn"}
+                onChange={() => setMethod("Thanh toán tại khách sạn")}
+                title="Thanh toán tại khách sạn khi nhận phòng"
+                badge={canPayAtHotel ? "Không cần trả trước" : "Không khả dụng"}
+                meta="Thanh toán trực tiếp tại quầy lễ tân"
+                disabled={!canPayAtHotel}
+              />
+            </div>
+            {method !== "Thanh toán tại khách sạn" && (
+              <div className="mt-4 rounded-lg border border-dashed border-[#bcd0ff] bg-white p-4 text-sm shadow-sm">
+                <p className="font-semibold text-[#17233c]">Ảnh giao dịch <span className="font-normal text-slate-500">(không bắt buộc)</span></p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Khách sạn sẽ kiểm tra giao dịch rồi xác nhận đơn. Bạn có thể tải ảnh chuyển khoản / biên lai ngay bây giờ
+                  hoặc bổ sung sau trong chi tiết đơn.
+                </p>
+                <input ref={proofInputRef} type="file" accept="image/*" className="hidden" onChange={pickProof} />
+                {proofFile && proofPreview ? (
+                  <div className="mt-3 flex items-center gap-3">
+                    <img src={proofPreview} alt="Ảnh giao dịch đã chọn" className="h-16 w-16 rounded-lg border object-cover" />
+                    <span className="min-w-0 flex-1 truncate text-xs text-slate-600">{proofFile.name}</span>
+                    <Button size="small" color="error" onClick={() => setProofFile(null)} sx={{ textTransform: "none" }}>
+                      Bỏ ảnh
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<AddPhotoAlternateOutlined />}
+                    onClick={() => proofInputRef.current?.click()}
+                    sx={{ mt: 2, borderRadius: "8px", textTransform: "none", fontWeight: 600 }}
+                  >
+                    Chọn ảnh giao dịch
+                  </Button>
+                )}
+              </div>
+            )}
+            {error && (
+              <p
+                role="alert"
+                className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700"
+              >
+                {error}
+              </p>
             )}
 
             {/* Trạng thái REJECTED */}
@@ -306,6 +394,67 @@ export default function Payment() {
                 </div>
               </div>
             )}
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <Button
+                disabled={busy || expired || paymentDisabled}
+                onClick={() => void settle(true)}
+                variant="contained"
+                sx={{
+                  borderRadius: 2,
+                  bgcolor: "#1677ff",
+                  textTransform: "none",
+                  fontWeight: 700,
+                }}
+              >
+                {busy ? "Đang xử lý…" : "Thanh toán ngay"}
+              </Button>
+              {method === "VNPay" && (
+                <Button
+                  disabled={busy || expired}
+                  color="error"
+                  onClick={() => void settle(false)}
+                >
+                  Mô phỏng thất bại
+                </Button>
+              )}
+            </div>
+          </section>
+          <BookingSummary
+            room={{
+              hotelId: booking.hotelId,
+              hotelName: booking.hotelName,
+              hotelAddress: booking.hotelAddress,
+              hotelImageUrl: booking.hotelImageUrl,
+              roomTypeId: booking.roomName,
+              roomName: booking.roomName,
+              pricePerNight: booking.pricePerNight,
+              availableRooms: booking.numberOfRooms,
+              freeCancellation: booking.cancellationPolicy.includes("Miễn phí"),
+              payAtHotel: booking.payAtHotel,
+            } satisfies RoomSelection}
+            checkIn={booking.checkIn}
+            checkOut={booking.checkOut}
+            numberOfNights={booking.numberOfNights}
+            numberOfRooms={booking.numberOfRooms}
+            numberOfGuests={booking.numberOfGuests}
+            roomTotal={booking.subtotal ?? booking.pricePerNight * booking.numberOfNights * booking.numberOfRooms}
+            vat={booking.taxes}
+            promotionDiscount={booking.promotionDiscount ?? 0}
+            pointsDiscount={booking.pointsDiscount ?? 0}
+            total={booking.total}
+            agreed
+            onAgreeChange={() => undefined}
+            formError=""
+            onContinue={() => undefined}
+            isExpired={expired}
+            isSaving={false}
+            readOnly
+          />
+        </div>
+      </div>
+    </main>
+  );
+}
 
             {/* Trạng thái CANCELLED */}
             {currentStatus === "CANCELLED" && (

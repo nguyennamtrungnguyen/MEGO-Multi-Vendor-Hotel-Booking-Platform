@@ -107,7 +107,6 @@ export const HotelPolicies = ({
           <Info className="w-4 h-4 text-[#1677FF]" />
           Phương thức thanh toán chấp nhận: Visa, MasterCard, JCB, QR Napas 247, MoMo, ZaloPay
         </span>
-        <span className="text-[11px] text-slate-500 font-medium">Bảo mật mã hóa SSL 256-bit</span>
       </div>
     </section>
   );

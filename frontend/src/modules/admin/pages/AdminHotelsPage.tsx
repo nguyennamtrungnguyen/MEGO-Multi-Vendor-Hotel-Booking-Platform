@@ -646,8 +646,8 @@ function normalizeHotelFromApi(raw: any, index: number): HotelOnboardingRecord {
   const rawDocs = Array.isArray(raw.legalDocs)
     ? raw.legalDocs
     : Array.isArray(raw.documents)
-    ? raw.documents
-    : fallback.legalDocs;
+      ? raw.documents
+      : fallback.legalDocs;
 
   return {
     id: raw.id ?? fallback.id,
@@ -658,10 +658,10 @@ function normalizeHotelFromApi(raw: any, index: number): HotelOnboardingRecord {
       (raw.propertyType === "hotel"
         ? `Khách sạn ${starRating} sao`
         : raw.propertyType === "resort"
-        ? `Resort nghỉ dưỡng ${starRating} sao`
-        : raw.propertyType === "villa"
-        ? `Biệt thự nghỉ dưỡng (Villa)`
-        : raw.propertyType || (starRating >= 5 ? "Resort & Khách sạn 5 sao" : "Khách sạn / Boutique Hotel")),
+          ? `Resort nghỉ dưỡng ${starRating} sao`
+          : raw.propertyType === "villa"
+            ? `Biệt thự nghỉ dưỡng (Villa)`
+            : raw.propertyType || (starRating >= 5 ? "Resort & Khách sạn 5 sao" : "Khách sạn / Boutique Hotel")),
     starRating,
     description: raw.description || fallback.description,
     phone: raw.phone || raw.partnerPhone || fallback.phone,
@@ -692,24 +692,24 @@ function normalizeHotelFromApi(raw: any, index: number): HotelOnboardingRecord {
     roomTypes:
       Array.isArray(raw.roomTypes) && raw.roomTypes.length > 0
         ? raw.roomTypes.map((rt: any, idx: number) => ({
-            id: rt.id ?? `RT-${idx + 1}`,
-            name: rt.name || "Deluxe Room",
-            bedType: rt.bedType || "1 Giường King",
-            maxGuests: Number(rt.maxGuests ?? rt.maxAdults ?? 2),
-            sizeSqm: Number(rt.sizeSqm ?? rt.areaM2 ?? 38),
-            totalRooms: Number(rt.totalRooms ?? 10),
-            basePrice: Number(rt.basePrice ?? 1500000),
-          }))
+          id: rt.id ?? `RT-${idx + 1}`,
+          name: rt.name || "Deluxe Room",
+          bedType: rt.bedType || "1 Giường King",
+          maxGuests: Number(rt.maxGuests ?? rt.maxAdults ?? 2),
+          sizeSqm: Number(rt.sizeSqm ?? rt.areaM2 ?? 38),
+          totalRooms: Number(rt.totalRooms ?? 10),
+          basePrice: Number(rt.basePrice ?? 1500000),
+        }))
         : fallback.roomTypes,
     images:
       Array.isArray(raw.images) && raw.images.length > 0
         ? raw.images.map((img: any, idx: number) => ({
-            id: img.id ?? `IMG-${idx + 1}`,
-            url: img.url,
-            caption: img.caption || "Hình ảnh khách sạn",
-            category: img.category || (img.isPrimary || img.primary ? "Ảnh đại diện" : "Ảnh phòng nghỉ"),
-            isPrimary: Boolean(img.isPrimary ?? img.primary ?? idx === 0),
-          }))
+          id: img.id ?? `IMG-${idx + 1}`,
+          url: img.url,
+          caption: img.caption || "Hình ảnh khách sạn",
+          category: img.category || (img.isPrimary || img.primary ? "Ảnh đại diện" : "Ảnh phòng nghỉ"),
+          isPrimary: Boolean(img.isPrimary ?? img.primary ?? idx === 0),
+        }))
         : fallback.images,
     amenities: Array.isArray(raw.amenities) && raw.amenities.length > 0 ? raw.amenities : fallback.amenities,
     policy: raw.policy && raw.policy.checkInFrom ? raw.policy : fallback.policy,
@@ -815,8 +815,8 @@ export const AdminHotelsPage: React.FC = () => {
       selectedHotel.status === "APPROVED"
         ? "VALID"
         : selectedHotel.status === "REJECTED"
-        ? "INVALID"
-        : "UNCHECKED";
+          ? "INVALID"
+          : "UNCHECKED";
     const initial: Record<string, ChecklistItemStatus> = {};
     CHECKLIST_CRITERIA.forEach((c) => {
       initial[c.key] = defaultStatus;
@@ -1291,18 +1291,16 @@ export const AdminHotelsPage: React.FC = () => {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key as DetailTabKey)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                  isActive
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${isActive
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  }`}
               >
                 <span>{tab.label}</span>
                 {allTabValid && (
                   <span
-                    className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-black ${
-                      isActive ? "bg-white text-emerald-600" : "bg-emerald-100 text-emerald-700"
-                    }`}
+                    className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-black ${isActive ? "bg-white text-emerald-600" : "bg-emerald-100 text-emerald-700"
+                      }`}
                     title="Đã kiểm tra hợp lệ"
                   >
                     ✓
@@ -1310,9 +1308,8 @@ export const AdminHotelsPage: React.FC = () => {
                 )}
                 {anyTabInvalid && (
                   <span
-                    className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-black ${
-                      isActive ? "bg-white text-rose-600" : "bg-rose-100 text-rose-700"
-                    }`}
+                    className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-black ${isActive ? "bg-white text-rose-600" : "bg-rose-100 text-rose-700"
+                      }`}
                     title="Có mục không hợp lệ"
                   >
                     !
@@ -1320,9 +1317,8 @@ export const AdminHotelsPage: React.FC = () => {
                 )}
                 {tab.badge !== null && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                      isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
-                    }`}
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                      }`}
                   >
                     {tab.badge}
                   </span>
@@ -1340,685 +1336,680 @@ export const AdminHotelsPage: React.FC = () => {
             {activeTab === "overview" && (
               <div className="space-y-6">
                 {/* Key Info Cards */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5">
-                <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
-                  <h2 className="text-sm font-black text-slate-900">
-                    Thông tin tóm tắt cơ sở lưu trú
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("info")}
-                    className="text-xs font-bold text-blue-600 hover:underline"
-                  >
-                    Xem chi tiết →
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold mb-1">Tên khách sạn</div>
-                    <div className="font-bold text-slate-900 text-sm">{selectedHotel.name}</div>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold mb-1">
-                      Loại hình &amp; Hạng sao đề xuất
-                    </div>
-                    <div className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                      <span>{selectedHotel.propertyType}</span>
-                      <span className="text-amber-500">{"★".repeat(selectedHotel.starRating)}</span>
-                    </div>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold mb-1">Số điện thoại lễ tân</div>
-                    <div className="font-bold text-slate-900 font-mono">{selectedHotel.phone}</div>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold mb-1">Email liên hệ</div>
-                    <div className="font-bold text-slate-900">{selectedHotel.email}</div>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold mb-1">Partner sở hữu</div>
-                    <div className="font-bold text-slate-900">{selectedHotel.partnerName}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      Đại diện: {selectedHotel.partnerRepName} ({selectedHotel.partnerCode})
-                    </div>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold mb-1">Trạng thái hồ sơ</div>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusBadge.bg}`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
-                        {statusBadge.label}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="sm:col-span-2 p-3.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold mb-1">Địa chỉ đăng ký</div>
-                    <div className="font-bold text-slate-900">
-                      {selectedHotel.address}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Room Types Summary Table */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5">
-                <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
-                  <div>
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5">
+                  <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
                     <h2 className="text-sm font-black text-slate-900">
-                      Cơ cấu Hạng phòng &amp; Quỹ phòng ({selectedHotel.roomTypes.length} hạng phòng •{" "}
-                      {selectedHotel.totalKeys} phòng)
+                      Thông tin tóm tắt cơ sở lưu trú
                     </h2>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Dữ liệu hạng phòng do Partner cấu hình trong phân hệ Quản lý Phòng.
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("info")}
+                      className="text-xs font-bold text-blue-600 hover:underline"
+                    >
+                      Xem chi tiết →
+                    </button>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold text-xs">
-                    Giá từ {formatCurrencyVND(selectedHotel.minPrice)}/đêm
-                  </span>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold mb-1">Tên khách sạn</div>
+                      <div className="font-bold text-slate-900 text-sm">{selectedHotel.name}</div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold mb-1">
+                        Loại hình &amp; Hạng sao đề xuất
+                      </div>
+                      <div className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                        <span>{selectedHotel.propertyType}</span>
+                        <span className="text-amber-500">{"★".repeat(selectedHotel.starRating)}</span>
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold mb-1">Số điện thoại lễ tân</div>
+                      <div className="font-bold text-slate-900 font-mono">{selectedHotel.phone}</div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold mb-1">Email liên hệ</div>
+                      <div className="font-bold text-slate-900">{selectedHotel.email}</div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold mb-1">Partner sở hữu</div>
+                      <div className="font-bold text-slate-900">{selectedHotel.partnerName}</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        Đại diện: {selectedHotel.partnerRepName} ({selectedHotel.partnerCode})
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold mb-1">Trạng thái hồ sơ</div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusBadge.bg}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
+                          {statusBadge.label}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="sm:col-span-2 p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold mb-1">Địa chỉ đăng ký</div>
+                      <div className="font-bold text-slate-900">
+                        {selectedHotel.address}
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px]">
-                      <tr>
-                        <th className="py-2.5 px-3">Mã</th>
-                        <th className="py-2.5 px-3">Tên hạng phòng</th>
-                        <th className="py-2.5 px-3">Loại giường</th>
-                        <th className="py-2.5 px-3">Diện tích</th>
-                        <th className="py-2.5 px-3">Sức chứa</th>
-                        <th className="py-2.5 px-3">Số phòng</th>
-                        <th className="py-2.5 px-3 text-right">Giá niêm yết</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {selectedHotel.roomTypes.map((rt) => (
-                        <tr key={rt.id} className="hover:bg-slate-50/60">
-                          <td className="py-2.5 px-3 font-mono font-bold text-blue-600">{rt.id}</td>
-                          <td className="py-2.5 px-3 font-bold text-slate-900">{rt.name}</td>
-                          <td className="py-2.5 px-3 text-slate-600">{rt.bedType}</td>
-                          <td className="py-2.5 px-3 text-slate-600">{rt.sizeSqm} m²</td>
-                          <td className="py-2.5 px-3 text-slate-600">{rt.maxGuests} người lớn</td>
-                          <td className="py-2.5 px-3 font-bold text-slate-800">
-                            {rt.totalRooms} phòng
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-bold text-emerald-700">
-                            {formatCurrencyVND(rt.basePrice)}
-                          </td>
+                {/* Room Types Summary Table */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5">
+                  <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                    <div>
+                      <h2 className="text-sm font-black text-slate-900">
+                        Cơ cấu Hạng phòng &amp; Quỹ phòng ({selectedHotel.roomTypes.length} hạng phòng •{" "}
+                        {selectedHotel.totalKeys} phòng)
+                      </h2>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Dữ liệu hạng phòng do Partner cấu hình trong phân hệ Quản lý Phòng.
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold text-xs">
+                      Giá từ {formatCurrencyVND(selectedHotel.minPrice)}/đêm
+                    </span>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px]">
+                        <tr>
+                          <th className="py-2.5 px-3">Mã</th>
+                          <th className="py-2.5 px-3">Tên hạng phòng</th>
+                          <th className="py-2.5 px-3">Loại giường</th>
+                          <th className="py-2.5 px-3">Diện tích</th>
+                          <th className="py-2.5 px-3">Sức chứa</th>
+                          <th className="py-2.5 px-3">Số phòng</th>
+                          <th className="py-2.5 px-3 text-right">Giá niêm yết</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-        {/* ── TAB 2: THÔNG TIN KHÁCH SẠN ───────────────────────────────────── */}
-        {activeTab === "info" && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Group 1: Thông tin cơ bản */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
-                <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-black text-slate-900">1. Thông tin cơ bản</h2>
-                  <span className="text-[11px] font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-md">
-                    Hotel Profile
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <div className="text-slate-400 font-semibold">Tên khách sạn</div>
-                    <div className="font-bold text-slate-900 mt-0.5">{selectedHotel.name}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400 font-semibold">Loại hình lưu trú</div>
-                    <div className="font-bold text-slate-900 mt-0.5">
-                      {selectedHotel.propertyType}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400 font-semibold">Số điện thoại lễ tân</div>
-                    <div className="font-bold text-slate-900 font-mono mt-0.5">
-                      {selectedHotel.phone}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400 font-semibold">Email lễ tân</div>
-                    <div className="font-bold text-slate-900 mt-0.5">{selectedHotel.email}</div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400 font-semibold">Mã số thuế doanh nghiệp</div>
-                    <div className="font-bold text-blue-700 font-mono mt-0.5">
-                      {selectedHotel.taxCode}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400 font-semibold">Hạng sao đề xuất</div>
-                    <div className="font-bold text-amber-500 mt-0.5">
-                      {"★".repeat(selectedHotel.starRating)} ({selectedHotel.starRating} Sao)
-                    </div>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <div className="text-slate-400 font-semibold mb-1">Mô tả chi tiết</div>
-                    <p className="text-slate-700 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                      {selectedHotel.description}
-                    </p>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {selectedHotel.roomTypes.map((rt) => (
+                          <tr key={rt.id} className="hover:bg-slate-50/60">
+                            <td className="py-2.5 px-3 font-mono font-bold text-blue-600">{rt.id}</td>
+                            <td className="py-2.5 px-3 font-bold text-slate-900">{rt.name}</td>
+                            <td className="py-2.5 px-3 text-slate-600">{rt.bedType}</td>
+                            <td className="py-2.5 px-3 text-slate-600">{rt.sizeSqm} m²</td>
+                            <td className="py-2.5 px-3 text-slate-600">{rt.maxGuests} người lớn</td>
+                            <td className="py-2.5 px-3 font-bold text-slate-800">
+                              {rt.totalRooms} phòng
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-bold text-emerald-700">
+                              {formatCurrencyVND(rt.basePrice)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               </div>
+            )}
 
-              {/* Group 2: Thông tin Partner */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
-                <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-black text-slate-900">
-                    2. Thông tin Partner sở hữu
-                  </h2>
-                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md">
-                    Mã Partner: {selectedHotel.partnerCode}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  <div className="sm:col-span-2">
-                    <div className="text-slate-400 font-semibold">Tên đơn vị kinh doanh</div>
-                    <div className="font-bold text-slate-900 text-sm mt-0.5">
-                      {selectedHotel.partnerName}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400 font-semibold">Tên người đại diện pháp luật</div>
-                    <div className="font-bold text-slate-900 mt-0.5">
-                      {selectedHotel.partnerRepName}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400 font-semibold">Mã định danh Partner</div>
-                    <div className="font-bold font-mono text-blue-700 mt-0.5">
-                      {selectedHotel.partnerCode}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400 font-semibold">Email tài khoản Partner</div>
-                    <div className="font-bold text-slate-900 mt-0.5">
-                      {selectedHotel.partnerEmail}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-slate-400 font-semibold">Số điện thoại liên hệ</div>
-                    <div className="font-bold font-mono text-slate-900 mt-0.5">
-                      {selectedHotel.partnerPhone}
-                    </div>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <div className="text-slate-400 font-semibold mb-1">Trạng thái Partner</div>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      Đã xác thực pháp nhân ({selectedHotel.partnerStatus})
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Group 3: Địa chỉ và vị trí */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
-              <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
-                <h2 className="text-sm font-black text-slate-900">3. Địa chỉ và vị trí định vị</h2>
-                <a
-                  href={`https://www.google.com/maps?q=${selectedHotel.latitude},${selectedHotel.longitude}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs font-bold text-blue-600 hover:underline"
-                >
-                  Mở trên Google Maps ↗
-                </a>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-center">
-                <div className="space-y-3 text-xs">
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold">Tỉnh / Thành phố</div>
-                    <div className="font-bold text-slate-900 mt-0.5">{selectedHotel.city}</div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold">Quận / Huyện / Phường / Xã</div>
-                    <div className="font-bold text-slate-900 mt-0.5">{selectedHotel.district}</div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold">Địa chỉ cụ thể</div>
-                    <div className="font-bold text-slate-900 mt-0.5">{selectedHotel.address}</div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                    <div className="text-slate-400 font-semibold">Tọa độ GPS (Lat, Lng)</div>
-                    <div className="font-mono font-bold text-blue-700 mt-0.5">
-                      {selectedHotel.latitude.toFixed(4)}, {selectedHotel.longitude.toFixed(4)}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-2 h-64 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 relative">
-                  <iframe
-                    title={`Bản đồ vị trí ${selectedHotel.name}`}
-                    width="100%"
-                    height="100%"
-                    style={{ border: 0 }}
-                    loading="lazy"
-                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${
-                      selectedHotel.longitude - 0.015
-                    }%2C${selectedHotel.latitude - 0.01}%2C${
-                      selectedHotel.longitude + 0.015
-                    }%2C${selectedHotel.latitude + 0.01}&layer=mapnik&marker=${
-                      selectedHotel.latitude
-                    }%2C${selectedHotel.longitude}`}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── TAB 3: HÌNH ẢNH KHÁCH SẠN ────────────────────────────────────── */}
-        {activeTab === "images" && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
-                <h2 className="text-sm font-black text-slate-900">
-                  Thư viện Hình ảnh Khách sạn ({selectedHotel.images.length} ảnh)
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Nhấn vào từng ảnh để mở chế độ xem lớn (Lightbox) và kiểm tra chất lượng hình ảnh.
-                </p>
-              </div>
-
-              {/* Category Filter Pills */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  "ALL",
-                  "Ảnh đại diện",
-                  "Ảnh bên ngoài khách sạn",
-                  "Ảnh sảnh lễ tân",
-                  "Ảnh phòng nghỉ",
-                  "Ảnh nhà hàng",
-                  "Ảnh hồ bơi và tiện ích",
-                ].map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setImageCategoryFilter(cat)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                      imageCategoryFilter === cat
-                        ? "bg-blue-600 text-white"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    }`}
-                  >
-                    {cat === "ALL" ? "Tất cả ảnh" : cat}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Grid Gallery */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredImages.map((img, idx) => (
-                <div
-                  key={img.id}
-                  onClick={() => setLightboxIndex(idx)}
-                  className="group cursor-pointer rounded-xl border border-slate-200/80 overflow-hidden bg-slate-50 hover:shadow-md transition-all flex flex-col"
-                >
-                  <div className="aspect-16/10 w-full overflow-hidden bg-slate-100 relative">
-                    <img
-                      src={img.url}
-                      alt={img.caption}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold backdrop-blur-xs">
-                      {img.category}
-                    </span>
-                    {img.isPrimary && (
-                      <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-bold">
-                        Ảnh chính
+            {/* ── TAB 2: THÔNG TIN KHÁCH SẠN ───────────────────────────────────── */}
+            {activeTab === "info" && (
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* Group 1: Thông tin cơ bản */}
+                  <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
+                    <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                      <h2 className="text-sm font-black text-slate-900">1. Thông tin cơ bản</h2>
+                      <span className="text-[11px] font-bold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-md">
+                        Hotel Profile
                       </span>
-                    )}
-                  </div>
-                  <div className="p-3 flex items-center justify-between gap-2 text-xs">
-                    <span className="font-bold text-slate-800 line-clamp-1">{img.caption}</span>
-                    <span className="text-blue-600 font-bold shrink-0">Phóng to ⤢</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+                    </div>
 
-        {/* ── TAB 4: TIỆN NGHI & DỊCH VỤ ───────────────────────────────────── */}
-        {activeTab === "amenities" && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-5">
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-black text-slate-900">
-                Tiện nghi &amp; Dịch vụ được Partner khai báo ({selectedHotel.amenities.length} tiện ích)
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Phân nhóm theo tiêu chuẩn cơ sở vật chất của hệ thống MeGo.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {Object.entries(groupedAmenities).map(([categoryName, items]) => (
-                <div
-                  key={categoryName}
-                  className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">
-                      {categoryName}
-                    </h3>
-                    <span className="text-[11px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
-                      {items.length} tiện nghi
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {items.map((am) => (
-                      <div
-                        key={am.id}
-                        className="flex items-center gap-2.5 p-2.5 rounded-lg bg-white border border-slate-200/70 text-xs font-semibold text-slate-800"
-                      >
-                        <span className="text-base">{am.icon || "✨"}</span>
-                        <span>{am.name}</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                      <div>
+                        <div className="text-slate-400 font-semibold">Tên khách sạn</div>
+                        <div className="font-bold text-slate-900 mt-0.5">{selectedHotel.name}</div>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* ── TAB 5: CHÍNH SÁCH KHÁCH SẠN ──────────────────────────────────── */}
-        {activeTab === "policy" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Check-in / Check-out */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
-              <h2 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3">
-                1. Thời gian Nhận phòng &amp; Trả phòng
-              </h2>
-              <div className="grid grid-cols-3 gap-3 text-xs">
-                <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100">
-                  <div className="text-slate-500 font-semibold">Nhận phòng từ</div>
-                  <div className="text-base font-black text-blue-700 mt-1">
-                    {selectedHotel.policy.checkInFrom}
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100">
-                  <div className="text-slate-500 font-semibold">Nhận phòng đến</div>
-                  <div className="text-base font-black text-blue-700 mt-1">
-                    {selectedHotel.policy.checkInUntil}
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-100">
-                  <div className="text-slate-500 font-semibold">Trả phòng trước</div>
-                  <div className="text-base font-black text-amber-700 mt-1">
-                    {selectedHotel.policy.checkOutUntil}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Cancellation & Payment */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
-              <h2 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3">
-                2. Chính sách Hủy phòng &amp; Thanh toán
-              </h2>
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <div className="text-slate-400 font-semibold">Hủy miễn phí trước</div>
-                  <div className="font-bold text-slate-900 mt-0.5">
-                    {selectedHotel.policy.freeCancelBeforeHours} giờ trước Check-in
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <div className="text-slate-400 font-semibold">Phí hủy sau thời hạn</div>
-                  <div className="font-bold text-rose-600 mt-0.5">
-                    {selectedHotel.policy.cancellationFeePercent}% tổng giá trị đơn
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <div className="text-slate-400 font-semibold">Cho phép hoàn tiền</div>
-                  <div className="font-bold text-emerald-700 mt-0.5">
-                    {selectedHotel.policy.refundable ? "Có hỗ trợ hoàn tiền" : "Không hoàn tiền"}
-                  </div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                  <div className="text-slate-400 font-semibold">Thanh toán tại khách sạn</div>
-                  <div className="font-bold text-slate-900 mt-0.5">
-                    {selectedHotel.policy.allowPayAtHotel ? "Cho phép trả tại quầy" : "Chỉ thu trước Online"}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Detailed House Rules */}
-            <div className="md:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
-              <h2 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3">
-                3. Quy định Lưu trú Chi tiết
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                  <div className="font-bold text-slate-900">🔞 Quy định độ tuổi</div>
-                  <p className="text-slate-600">{selectedHotel.policy.ageRestriction}</p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                  <div className="font-bold text-slate-900">👶 Chính sách trẻ em &amp; Giường phụ</div>
-                  <p className="text-slate-600">{selectedHotel.policy.childPolicy}</p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                  <div className="font-bold text-slate-900">🐾 Quy định vật nuôi</div>
-                  <p className="text-slate-600">{selectedHotel.policy.petPolicy}</p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                  <div className="font-bold text-slate-900">🚭 Chính sách hút thuốc</div>
-                  <p className="text-slate-600">{selectedHotel.policy.smokingPolicy}</p>
-                </div>
-                <div className="md:col-span-2 p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                  <div className="font-bold text-slate-900">📌 Các quy định khác của khách sạn</div>
-                  <p className="text-slate-600">{selectedHotel.policy.otherRules}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── TAB 6: HỒ SƠ PHÁP LÝ ─────────────────────────────────────────── */}
-        {activeTab === "legal" && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
-                <h2 className="text-sm font-black text-slate-900">
-                  Danh mục Hồ sơ Pháp lý &amp; Giấy phép Kinh doanh Lưu trú
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Admin kiểm tra từng tài liệu, đánh dấu trạng thái hợp lệ/cần bổ sung và ghi chú lý do. Giấy chứng nhận xếp hạng sao không bắt buộc đối với cơ sở dưới 4 sao hoặc Homestay/Villa.
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {selectedHotel.legalDocs.map((doc) => {
-                const badge = getDocStatusBadge(doc.status);
-                return (
-                  <div
-                    key={doc.id}
-                    className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-3"
-                  >
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-slate-900 text-sm">{doc.name}</span>
-                          {doc.required ? (
-                            <span className="px-2 py-0.5 rounded bg-slate-200/80 text-slate-700 text-[10px] font-bold">
-                              Bắt buộc
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-medium">
-                              Không bắt buộc (Tùy loại hình)
-                            </span>
-                          )}
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.cls}`}
-                          >
-                            {badge.label}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                          <span>
-                            📄 Tên file: <strong className="text-slate-700 font-mono">{doc.fileName}</strong>
-                          </span>
-                          <span>
-                            Định dạng: <strong className="text-blue-600">{doc.fileFormat}</strong>
-                          </span>
-                          <span>Ngày tải lên: {doc.uploadedAt}</span>
+                      <div>
+                        <div className="text-slate-400 font-semibold">Loại hình lưu trú</div>
+                        <div className="font-bold text-slate-900 mt-0.5">
+                          {selectedHotel.propertyType}
                         </div>
                       </div>
+                      <div>
+                        <div className="text-slate-400 font-semibold">Số điện thoại lễ tân</div>
+                        <div className="font-bold text-slate-900 font-mono mt-0.5">
+                          {selectedHotel.phone}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400 font-semibold">Email lễ tân</div>
+                        <div className="font-bold text-slate-900 mt-0.5">{selectedHotel.email}</div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400 font-semibold">Mã số thuế doanh nghiệp</div>
+                        <div className="font-bold text-blue-700 font-mono mt-0.5">
+                          {selectedHotel.taxCode}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400 font-semibold">Hạng sao đề xuất</div>
+                        <div className="font-bold text-amber-500 mt-0.5">
+                          {"★".repeat(selectedHotel.starRating)} ({selectedHotel.starRating} Sao)
+                        </div>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <div className="text-slate-400 font-semibold mb-1">Mô tả chi tiết</div>
+                        <p className="text-slate-700 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                          {selectedHotel.description}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
 
-                      {/* Document View / Download / Status Toggle */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setPreviewDoc(doc)}
-                          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors"
-                        >
-                          👁️ Xem tài liệu
-                        </button>
-                        <a
-                          href={doc.fileUrl}
-                          download={doc.fileName}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition-colors"
-                        >
-                          ⬇ Tải xuống
-                        </a>
+                  {/* Group 2: Thông tin Partner */}
+                  <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
+                    <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                      <h2 className="text-sm font-black text-slate-900">
+                        2. Thông tin Partner sở hữu
+                      </h2>
+                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md">
+                        Mã Partner: {selectedHotel.partnerCode}
+                      </span>
+                    </div>
 
-                        <select
-                          value={doc.status}
-                          onChange={(e) =>
-                            handleUpdateLegalDoc(doc.id, {
-                              status: e.target.value as DocCheckStatus,
-                            })
-                          }
-                          aria-label={`Trạng thái tài liệu ${doc.name}`}
-                          className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                        >
-                          <option value="UNCHECKED">Chưa kiểm tra</option>
-                          <option value="VALID">✓ Hợp lệ</option>
-                          <option value="NEEDS_REVISION">⚠ Cần bổ sung</option>
-                          <option value="INVALID">✕ Không hợp lệ</option>
-                        </select>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                      <div className="sm:col-span-2">
+                        <div className="text-slate-400 font-semibold">Tên đơn vị kinh doanh</div>
+                        <div className="font-bold text-slate-900 text-sm mt-0.5">
+                          {selectedHotel.partnerName}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400 font-semibold">Tên người đại diện pháp luật</div>
+                        <div className="font-bold text-slate-900 mt-0.5">
+                          {selectedHotel.partnerRepName}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400 font-semibold">Mã định danh Partner</div>
+                        <div className="font-bold font-mono text-blue-700 mt-0.5">
+                          {selectedHotel.partnerCode}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400 font-semibold">Email tài khoản Partner</div>
+                        <div className="font-bold text-slate-900 mt-0.5">
+                          {selectedHotel.partnerEmail}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-slate-400 font-semibold">Số điện thoại liên hệ</div>
+                        <div className="font-bold font-mono text-slate-900 mt-0.5">
+                          {selectedHotel.partnerPhone}
+                        </div>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <div className="text-slate-400 font-semibold mb-1">Trạng thái Partner</div>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          Đã xác thực pháp nhân ({selectedHotel.partnerStatus})
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Group 3: Địa chỉ và vị trí */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
+                  <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                    <h2 className="text-sm font-black text-slate-900">3. Địa chỉ và vị trí định vị</h2>
+                    <a
+                      href={`https://www.google.com/maps?q=${selectedHotel.latitude},${selectedHotel.longitude}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-bold text-blue-600 hover:underline"
+                    >
+                      Mở trên Google Maps ↗
+                    </a>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-center">
+                    <div className="space-y-3 text-xs">
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="text-slate-400 font-semibold">Tỉnh / Thành phố</div>
+                        <div className="font-bold text-slate-900 mt-0.5">{selectedHotel.city}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="text-slate-400 font-semibold">Quận / Huyện / Phường / Xã</div>
+                        <div className="font-bold text-slate-900 mt-0.5">{selectedHotel.district}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="text-slate-400 font-semibold">Địa chỉ cụ thể</div>
+                        <div className="font-bold text-slate-900 mt-0.5">{selectedHotel.address}</div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="text-slate-400 font-semibold">Tọa độ GPS (Lat, Lng)</div>
+                        <div className="font-mono font-bold text-blue-700 mt-0.5">
+                          {selectedHotel.latitude.toFixed(4)}, {selectedHotel.longitude.toFixed(4)}
+                        </div>
                       </div>
                     </div>
 
-                    {/* Admin Note per document */}
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 pt-2 border-t border-slate-200/60 text-xs">
-                      <span className="font-bold text-slate-600 shrink-0">Ghi chú của Admin:</span>
-                      <input
-                        type="text"
-                        value={doc.adminNote}
-                        onChange={(e) =>
-                          handleUpdateLegalDoc(doc.id, { adminNote: e.target.value })
-                        }
-                        placeholder="Nhập nhận xét hoặc lý do nếu tài liệu không hợp lệ / cần bổ sung..."
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    <div className="lg:col-span-2 h-64 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 relative">
+                      <iframe
+                        title={`Bản đồ vị trí ${selectedHotel.name}`}
+                        width="100%"
+                        height="100%"
+                        style={{ border: 0 }}
+                        loading="lazy"
+                        src={`https://www.openstreetmap.org/export/embed.html?bbox=${selectedHotel.longitude - 0.015
+                          }%2C${selectedHotel.latitude - 0.01}%2C${selectedHotel.longitude + 0.015
+                          }%2C${selectedHotel.latitude + 0.01}&layer=mapnik&marker=${selectedHotel.latitude
+                          }%2C${selectedHotel.longitude}`}
                       />
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+                </div>
+              </div>
+            )}
 
-        {/* ── TAB 7: LỊCH SỬ XÉT DUYỆT (TIMELINE) ──────────────────────────── */}
-        {activeTab === "history" && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-5">
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-black text-slate-900">
-                Lịch sử Xét duyệt &amp; Cập nhật Hồ sơ (Audit Timeline)
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Ghi nhận đầy đủ thời gian gửi hồ sơ, người thực hiện và lý do thay đổi trạng thái.
-              </p>
-            </div>
+            {/* ── TAB 3: HÌNH ẢNH KHÁCH SẠN ────────────────────────────────────── */}
+            {activeTab === "images" && (
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                  <div>
+                    <h2 className="text-sm font-black text-slate-900">
+                      Thư viện Hình ảnh Khách sạn ({selectedHotel.images.length} ảnh)
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Nhấn vào từng ảnh để mở chế độ xem lớn (Lightbox) và kiểm tra chất lượng hình ảnh.
+                    </p>
+                  </div>
 
-            <div className="relative pl-6 border-l-2 border-slate-200 space-y-6 my-2">
-              {selectedHotel.history.map((item) => {
-                const isApprove = item.newStatus === "APPROVED";
-                const isReject = item.newStatus === "REJECTED";
-                const isRevision = item.newStatus === "NEEDS_REVISION";
+                  {/* Category Filter Pills */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      "ALL",
+                      "Ảnh đại diện",
+                      "Ảnh bên ngoài khách sạn",
+                      "Ảnh sảnh lễ tân",
+                      "Ảnh phòng nghỉ",
+                      "Ảnh nhà hàng",
+                      "Ảnh hồ bơi và tiện ích",
+                    ].map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setImageCategoryFilter(cat)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${imageCategoryFilter === cat
+                          ? "bg-blue-600 text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          }`}
+                      >
+                        {cat === "ALL" ? "Tất cả ảnh" : cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-                return (
-                  <div key={item.id} className="relative">
-                    <span
-                      className={`absolute -left-[31px] top-1 w-4 h-4 rounded-full border-2 border-white shadow-xs ${
-                        isApprove
-                          ? "bg-emerald-500"
-                          : isReject
-                          ? "bg-rose-500"
-                          : isRevision
-                          ? "bg-amber-500"
-                          : "bg-blue-600"
-                      }`}
-                    />
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="font-black text-slate-900 text-sm">{item.action}</div>
-                        <span className="font-mono text-slate-500 font-semibold">
-                          🕒 {item.timestamp}
+                {/* Grid Gallery */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredImages.map((img, idx) => (
+                    <div
+                      key={img.id}
+                      onClick={() => setLightboxIndex(idx)}
+                      className="group cursor-pointer rounded-xl border border-slate-200/80 overflow-hidden bg-slate-50 hover:shadow-md transition-all flex flex-col"
+                    >
+                      <div className="aspect-16/10 w-full overflow-hidden bg-slate-100 relative">
+                        <img
+                          src={img.url}
+                          alt={img.caption}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <span className="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold backdrop-blur-xs">
+                          {img.category}
                         </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3 text-slate-600">
-                        <span>
-                          Thực hiện bởi: <strong className="text-slate-900">{item.actorName}</strong>
-                        </span>
-                        {item.previousStatus && (
-                          <span>
-                            Trạng thái:{" "}
-                            <span className="font-mono font-bold text-slate-700">
-                              {item.previousStatus}
-                            </span>{" "}
-                            →{" "}
-                            <span className="font-mono font-bold text-blue-700">
-                              {item.newStatus}
-                            </span>
+                        {img.isPrimary && (
+                          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-bold">
+                            Ảnh chính
                           </span>
                         )}
                       </div>
+                      <div className="p-3 flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-slate-800 line-clamp-1">{img.caption}</span>
+                        <span className="text-blue-600 font-bold shrink-0">Phóng to ⤢</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
-                      {(item.reason || item.note) && (
-                        <div className="mt-2 p-2.5 rounded-lg bg-white border border-slate-200/70 text-slate-700">
-                          {item.reason && (
-                            <div>
-                              <strong>Lý do:</strong> {item.reason}
+            {/* ── TAB 4: TIỆN NGHI & DỊCH VỤ ───────────────────────────────────── */}
+            {activeTab === "amenities" && (
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-5">
+                <div className="border-b border-slate-100 pb-3">
+                  <h2 className="text-sm font-black text-slate-900">
+                    Tiện nghi &amp; Dịch vụ được Partner khai báo ({selectedHotel.amenities.length} tiện ích)
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Phân nhóm theo tiêu chuẩn cơ sở vật chất của hệ thống MeGo.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {Object.entries(groupedAmenities).map(([categoryName, items]) => (
+                    <div
+                      key={categoryName}
+                      className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                          {categoryName}
+                        </h3>
+                        <span className="text-[11px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
+                          {items.length} tiện nghi
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {items.map((am) => (
+                          <div
+                            key={am.id}
+                            className="flex items-center gap-2.5 p-2.5 rounded-lg bg-white border border-slate-200/70 text-xs font-semibold text-slate-800"
+                          >
+                            <span className="text-base">{am.icon || "✨"}</span>
+                            <span>{am.name}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ── TAB 5: CHÍNH SÁCH KHÁCH SẠN ──────────────────────────────────── */}
+            {activeTab === "policy" && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Check-in / Check-out */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
+                  <h2 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3">
+                    1. Thời gian Nhận phòng &amp; Trả phòng
+                  </h2>
+                  <div className="grid grid-cols-3 gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100">
+                      <div className="text-slate-500 font-semibold">Nhận phòng từ</div>
+                      <div className="text-base font-black text-blue-700 mt-1">
+                        {selectedHotel.policy.checkInFrom}
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-blue-50/60 border border-blue-100">
+                      <div className="text-slate-500 font-semibold">Nhận phòng đến</div>
+                      <div className="text-base font-black text-blue-700 mt-1">
+                        {selectedHotel.policy.checkInUntil}
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-100">
+                      <div className="text-slate-500 font-semibold">Trả phòng trước</div>
+                      <div className="text-base font-black text-amber-700 mt-1">
+                        {selectedHotel.policy.checkOutUntil}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cancellation & Payment */}
+                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
+                  <h2 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3">
+                    2. Chính sách Hủy phòng &amp; Thanh toán
+                  </h2>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold">Hủy miễn phí trước</div>
+                      <div className="font-bold text-slate-900 mt-0.5">
+                        {selectedHotel.policy.freeCancelBeforeHours} giờ trước Check-in
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold">Phí hủy sau thời hạn</div>
+                      <div className="font-bold text-rose-600 mt-0.5">
+                        {selectedHotel.policy.cancellationFeePercent}% tổng giá trị đơn
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold">Cho phép hoàn tiền</div>
+                      <div className="font-bold text-emerald-700 mt-0.5">
+                        {selectedHotel.policy.refundable ? "Có hỗ trợ hoàn tiền" : "Không hoàn tiền"}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="text-slate-400 font-semibold">Thanh toán tại khách sạn</div>
+                      <div className="font-bold text-slate-900 mt-0.5">
+                        {selectedHotel.policy.allowPayAtHotel ? "Cho phép trả tại quầy" : "Chỉ thu trước Online"}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Detailed House Rules */}
+                <div className="md:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
+                  <h2 className="text-sm font-black text-slate-900 border-b border-slate-100 pb-3">
+                    3. Quy định Lưu trú Chi tiết
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                      <div className="font-bold text-slate-900">🔞 Quy định độ tuổi</div>
+                      <p className="text-slate-600">{selectedHotel.policy.ageRestriction}</p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                      <div className="font-bold text-slate-900">👶 Chính sách trẻ em &amp; Giường phụ</div>
+                      <p className="text-slate-600">{selectedHotel.policy.childPolicy}</p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                      <div className="font-bold text-slate-900">🐾 Quy định vật nuôi</div>
+                      <p className="text-slate-600">{selectedHotel.policy.petPolicy}</p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                      <div className="font-bold text-slate-900">🚭 Chính sách hút thuốc</div>
+                      <p className="text-slate-600">{selectedHotel.policy.smokingPolicy}</p>
+                    </div>
+                    <div className="md:col-span-2 p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                      <div className="font-bold text-slate-900">📌 Các quy định khác của khách sạn</div>
+                      <p className="text-slate-600">{selectedHotel.policy.otherRules}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── TAB 6: HỒ SƠ PHÁP LÝ ─────────────────────────────────────────── */}
+            {activeTab === "legal" && (
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                  <div>
+                    <h2 className="text-sm font-black text-slate-900">
+                      Danh mục Hồ sơ Pháp lý &amp; Giấy phép Kinh doanh Lưu trú
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Admin kiểm tra từng tài liệu, đánh dấu trạng thái hợp lệ/cần bổ sung và ghi chú lý do. Giấy chứng nhận xếp hạng sao không bắt buộc đối với cơ sở dưới 4 sao hoặc Homestay/Villa.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {selectedHotel.legalDocs.map((doc) => {
+                    const badge = getDocStatusBadge(doc.status);
+                    return (
+                      <div
+                        key={doc.id}
+                        className="p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-3"
+                      >
+                        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-slate-900 text-sm">{doc.name}</span>
+                              {doc.required ? (
+                                <span className="px-2 py-0.5 rounded bg-slate-200/80 text-slate-700 text-[10px] font-bold">
+                                  Bắt buộc
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-medium">
+                                  Không bắt buộc (Tùy loại hình)
+                                </span>
+                              )}
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badge.cls}`}
+                              >
+                                {badge.label}
+                              </span>
                             </div>
-                          )}
-                          {item.note && (
-                            <div>
-                              <strong>Ghi chú:</strong> {item.note}
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                              <span>
+                                📄 Tên file: <strong className="text-slate-700 font-mono">{doc.fileName}</strong>
+                              </span>
+                              <span>
+                                Định dạng: <strong className="text-blue-600">{doc.fileFormat}</strong>
+                              </span>
+                              <span>Ngày tải lên: {doc.uploadedAt}</span>
+                            </div>
+                          </div>
+
+                          {/* Document View / Download / Status Toggle */}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc(doc)}
+                              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors"
+                            >
+                              👁️ Xem tài liệu
+                            </button>
+                            <a
+                              href={doc.fileUrl}
+                              download={doc.fileName}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition-colors"
+                            >
+                              ⬇ Tải xuống
+                            </a>
+
+                            <select
+                              value={doc.status}
+                              onChange={(e) =>
+                                handleUpdateLegalDoc(doc.id, {
+                                  status: e.target.value as DocCheckStatus,
+                                })
+                              }
+                              aria-label={`Trạng thái tài liệu ${doc.name}`}
+                              className="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            >
+                              <option value="UNCHECKED">Chưa kiểm tra</option>
+                              <option value="VALID">✓ Hợp lệ</option>
+                              <option value="NEEDS_REVISION">⚠ Cần bổ sung</option>
+                              <option value="INVALID">✕ Không hợp lệ</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* Admin Note per document */}
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 pt-2 border-t border-slate-200/60 text-xs">
+                          <span className="font-bold text-slate-600 shrink-0">Ghi chú của Admin:</span>
+                          <input
+                            type="text"
+                            value={doc.adminNote}
+                            onChange={(e) =>
+                              handleUpdateLegalDoc(doc.id, { adminNote: e.target.value })
+                            }
+                            placeholder="Nhập nhận xét hoặc lý do nếu tài liệu không hợp lệ / cần bổ sung..."
+                            className="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ── TAB 7: LỊCH SỬ XÉT DUYỆT (TIMELINE) ──────────────────────────── */}
+            {activeTab === "history" && (
+              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-5">
+                <div className="border-b border-slate-100 pb-3">
+                  <h2 className="text-sm font-black text-slate-900">
+                    Lịch sử Xét duyệt &amp; Cập nhật Hồ sơ (Audit Timeline)
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Ghi nhận đầy đủ thời gian gửi hồ sơ, người thực hiện và lý do thay đổi trạng thái.
+                  </p>
+                </div>
+
+                <div className="relative pl-6 border-l-2 border-slate-200 space-y-6 my-2">
+                  {selectedHotel.history.map((item) => {
+                    const isApprove = item.newStatus === "APPROVED";
+                    const isReject = item.newStatus === "REJECTED";
+                    const isRevision = item.newStatus === "NEEDS_REVISION";
+
+                    return (
+                      <div key={item.id} className="relative">
+                        <span
+                          className={`absolute -left-[31px] top-1 w-4 h-4 rounded-full border-2 border-white shadow-xs ${isApprove
+                            ? "bg-emerald-500"
+                            : isReject
+                              ? "bg-rose-500"
+                              : isRevision
+                                ? "bg-amber-500"
+                                : "bg-blue-600"
+                            }`}
+                        />
+                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="font-black text-slate-900 text-sm">{item.action}</div>
+                            <span className="font-mono text-slate-500 font-semibold">
+                              🕒 {item.timestamp}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                            <span>
+                              Thực hiện bởi: <strong className="text-slate-900">{item.actorName}</strong>
+                            </span>
+                            {item.previousStatus && (
+                              <span>
+                                Trạng thái:{" "}
+                                <span className="font-mono font-bold text-slate-700">
+                                  {item.previousStatus}
+                                </span>{" "}
+                                →{" "}
+                                <span className="font-mono font-bold text-blue-700">
+                                  {item.newStatus}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+
+                          {(item.reason || item.note) && (
+                            <div className="mt-2 p-2.5 rounded-lg bg-white border border-slate-200/70 text-slate-700">
+                              {item.reason && (
+                                <div>
+                                  <strong>Lý do:</strong> {item.reason}
+                                </div>
+                              )}
+                              {item.note && (
+                                <div>
+                                  <strong>Ghi chú:</strong> {item.note}
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Column: Persistent Sticky Checklist (Always visible across all 7 tabs) */}
@@ -2031,6 +2022,7 @@ export const AdminHotelsPage: React.FC = () => {
               onUpdateCriterion={updateChecklistCriterion}
               onMarkAllValid={markAllChecklistValid}
               onNavigateTab={(tabKey) => setActiveTab(tabKey as DetailTabKey)}
+              activeTabKey={activeTab}
             />
           </div>
         </div>
@@ -2523,9 +2515,8 @@ export const AdminHotelsPage: React.FC = () => {
                 setStatusFilter(card.key);
                 setCurrentPage(1);
               }}
-              className={`text-left bg-white p-4 rounded-2xl border shadow-2xs transition-all hover:shadow-sm ${
-                active ? "ring-2 ring-blue-600 border-blue-500" : card.accent
-              }`}
+              className={`text-left bg-white p-4 rounded-2xl border shadow-2xs transition-all hover:shadow-sm ${active ? "ring-2 ring-blue-600 border-blue-500" : card.accent
+                }`}
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
@@ -2790,11 +2781,10 @@ export const AdminHotelsPage: React.FC = () => {
                   key={page}
                   type="button"
                   onClick={() => setCurrentPage(page)}
-                  className={`px-2.5 py-1 rounded-lg font-bold ${
-                    page === currentPage
-                      ? "bg-blue-600 text-white"
-                      : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg font-bold ${page === currentPage
+                    ? "bg-blue-600 text-white"
+                    : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+                    }`}
                 >
                   {page}
                 </button>

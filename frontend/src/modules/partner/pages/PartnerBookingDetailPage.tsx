@@ -11,6 +11,7 @@ import PhoneOutlined from "@mui/icons-material/PhoneOutlined";
 import ReportProblemOutlined from "@mui/icons-material/ReportProblemOutlined";
 import { BOOKING_STATUS_META, CHANNEL_LABELS, MEMBER_TIER_META } from "../components/bookings/bookingMeta";
 import { CheckInPanel, FinancePanel, SurchargePanel } from "../components/bookings/BookingPanels";
+import { PaymentConfirmationCard } from "../components/bookings/PaymentConfirmationCard";
 import LoadError from "../components/shared/LoadError";
 import partnerBookingApi from "../services/partnerBookingApi";
 import partnerHotelApi from "../services/partnerHotelApi";
@@ -121,6 +122,10 @@ const BookingDetail = ({ booking, onChange }: { booking: BookingDto; onChange: (
           </span>
           <Link to={`/partner/cancellations?tab=${booking.hasPendingCancellation ? "requests" : "overdue"}`} className="whitespace-nowrap font-bold underline">Xử lý tại Hủy & No-Show</Link>
         </div>
+      )}
+
+      {booking.status === "PENDING_PAYMENT" && (booking.paymentStatus === "AWAITING_CONFIRMATION" || booking.paymentStatus === "REJECTED") && (
+        <PaymentConfirmationCard key={booking.paymentStatus} booking={booking} onChange={onChange} />
       )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">

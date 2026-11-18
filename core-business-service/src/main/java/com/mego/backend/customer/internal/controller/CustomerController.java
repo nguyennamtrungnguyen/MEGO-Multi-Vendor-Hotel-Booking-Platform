@@ -60,9 +60,28 @@ public class CustomerController {
         return ResponseEntity.ok(customerService.createBooking(input));
     }
 
+    @PostMapping("/bookings/quote")
+    public ResponseEntity<BookingQuoteDto> quoteBooking(@RequestBody CheckoutInputDto input) {
+        return ResponseEntity.ok(customerService.quoteBooking(input));
+    }
+
+    /** Body tùy chọn {@code {reason}}. Đơn đã thanh toán chỉ tạo yêu cầu hủy chờ khách sạn xác nhận số tiền hoàn. */
     @PostMapping("/bookings/{idOrCode}/cancel")
-    public ResponseEntity<CustomerBookingDto> cancelBooking(@PathVariable String idOrCode) {
-        return ResponseEntity.ok(customerService.cancelBooking(idOrCode));
+    public ResponseEntity<CustomerBookingDto> cancelBooking(
+            @PathVariable String idOrCode,
+            @RequestBody(required = false) Map<String, String> body
+    ) {
+        String reason = body != null ? body.get("reason") : null;
+        return ResponseEntity.ok(customerService.cancelBooking(idOrCode, reason));
+    }
+
+    /** Thêm / thay ảnh giao dịch sau khi đã gửi thanh toán. Body {@code {url}} (url từ POST /api/upload). */
+    @PostMapping("/bookings/{idOrCode}/payment-proof")
+    public ResponseEntity<CustomerBookingDto> addPaymentProof(
+            @PathVariable String idOrCode,
+            @RequestBody Map<String, String> body
+    ) {
+        return ResponseEntity.ok(customerService.addPaymentProof(idOrCode, body.get("url")));
     }
 
     @PostMapping("/bookings/{idOrCode}/confirm-payment")
@@ -71,7 +90,7 @@ public class CustomerController {
             @RequestBody Map<String, String> body
     ) {
         String method = body.getOrDefault("paymentMethod", "Thẻ ngân hàng");
-        return ResponseEntity.ok(customerService.confirmPayment(idOrCode, method));
+        return ResponseEntity.ok(customerService.confirmPayment(idOrCode, method, body.get("proofUrl")));
     }
 
     @GetMapping("/wishlist")

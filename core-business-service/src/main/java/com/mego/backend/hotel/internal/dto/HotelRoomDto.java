@@ -20,6 +20,10 @@ public class HotelRoomDto {
     private BigDecimal areaM2;
     private BigDecimal originalPrice;
     private BigDecimal pricePerNight;
+    private Integer discountPercent;
+    private String promotionCode;
+    private String promotionType;
+    private BigDecimal promotionValue;
     private String imageUrl;
     private List<String> amenities;
     private boolean freeCancellation;

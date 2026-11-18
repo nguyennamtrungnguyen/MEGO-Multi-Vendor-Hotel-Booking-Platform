@@ -1,6 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { SECURITY_ALERTS } from "../../data/adminMockData";
+import { useAppDispatch, useAppSelector } from "../../../../stores/store";
+import { logout } from "../../../../stores/authSlice";
 
 interface AdminHeaderProps {
   onToggleSidebar: () => void;
@@ -8,6 +11,37 @@ interface AdminHeaderProps {
 
 export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleSidebar }) => {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const { user: authUser } = useAppSelector((state) => state.auth);
+
+  // Fallback đọc từ mego_auth_user trong localStorage nếu Redux chưa kịp hydrate
+  const currentUser = useMemo(() => {
+    if (authUser) return authUser;
+    try {
+      const saved = localStorage.getItem("mego_auth_user");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  }, [authUser]);
+
+  const userDisplayName = currentUser?.name || "Vũ Hoàng Nam";
+  const userEmail = currentUser?.email || "admin@mego.vn";
+  const isSuperAdmin = userEmail.toLowerCase() === "admin@mego.vn";
+  const userRoleLabel = isSuperAdmin
+    ? "Master Admin (Super Admin)"
+    : "Quản trị viên (Admin Staff)";
+  const userAccessBadge = isSuperAdmin ? "Root L4 Access" : "Staff Admin";
+
+  const userInitials = useMemo(() => {
+    if (!userDisplayName) return "AD";
+    const parts = userDisplayName.trim().split(" ");
+    if (parts.length >= 2) {
+      return (parts[parts.length - 2][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+    return userDisplayName.slice(0, 2).toUpperCase();
+  }, [userDisplayName]);
+
   const [currentTime, setCurrentTime] = useState<string>("");
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -25,6 +59,21 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleSidebar }) => 
     const timer = setInterval(updateTime, 1000);
     return () => clearInterval(timer);
   }, []);
+
+  const handleLogout = () => {
+    setShowProfileMenu(false);
+    dispatch(logout());
+    try {
+      localStorage.removeItem("mego_auth_user");
+      localStorage.removeItem("mego_auth_token");
+      localStorage.removeItem("mego_admin_token");
+      sessionStorage.clear();
+    } catch {
+      // Storage unavailable
+    }
+    toast.success("Đã đăng xuất khỏi tài khoản Quản trị viên.");
+    navigate("/admin/login");
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,11 +184,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleSidebar }) => 
             className="flex items-center gap-2.5 p-1.5 pr-2.5 rounded-xl hover:bg-slate-100 transition-colors"
           >
             <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center ring-2 ring-blue-500/20">
-              HN
+              {userInitials}
             </div>
             <div className="hidden sm:block text-left">
-              <div className="text-xs font-bold text-slate-800 leading-none">Vũ Hoàng Nam</div>
-              <div className="text-[10px] font-medium text-blue-600 mt-0.5">Master Admin (Super Admin)</div>
+              <div className="text-xs font-bold text-slate-800 leading-none">{userDisplayName}</div>
+              <div className="text-[10px] font-medium text-blue-600 mt-0.5">{userRoleLabel}</div>
             </div>
             <svg className="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
@@ -149,10 +198,10 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleSidebar }) => 
           {showProfileMenu && (
             <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 z-50">
               <div className="px-3 py-2 border-b border-slate-100">
-                <p className="text-xs font-bold text-slate-900">Vũ Hoàng Nam</p>
-                <p className="text-[11px] text-slate-500">nam.hoang@mego.vn</p>
+                <p className="text-xs font-bold text-slate-900">{userDisplayName}</p>
+                <p className="text-[11px] text-slate-500">{userEmail}</p>
                 <span className="inline-block mt-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  Root L4 Access
+                  {userAccessBadge}
                 </span>
               </div>
               <div className="py-1">
@@ -171,19 +220,21 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleSidebar }) => 
                   <span>📜</span> Nhật ký Audit Log
                 </Link>
                 <Link
-                  to="/admin/login"
-                  onClick={() => setShowProfileMenu(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-lg"
-                >
-                  <span>🔐</span> Cổng bảo mật (2FA)
-                </Link>
-                <Link
                   to="/"
                   onClick={() => setShowProfileMenu(false)}
                   className="flex items-center gap-2 px-3 py-2 text-xs text-blue-600 hover:bg-blue-50 rounded-lg"
                 >
                   <span>🏨</span> Về trang khách (Guest)
                 </Link>
+                <div className="pt-1 mt-1 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer text-left"
+                  >
+                    <span>🚪</span> Đăng xuất
+                  </button>
+                </div>
               </div>
             </div>
           )}

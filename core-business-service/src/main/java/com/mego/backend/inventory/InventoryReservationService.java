@@ -14,8 +14,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -60,6 +62,45 @@ public class InventoryReservationService {
             stayPrice = stayPrice.add(night.getEffectivePrice());
         }
         inventoryRepository.saveAll(nights);
+        return stayPrice;
+    }
+
+    /**
+     * Returns the current stay price without creating inventory rows or holding rooms.
+     * Availability and prices can change before booking creation, where {@link #hold}
+     * performs the authoritative check.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal quote(Long roomTypeId, LocalDate checkIn, LocalDate checkOut, int qty) {
+        if (qty < 1) throw new BadRequestException("Số phòng phải lớn hơn 0.");
+        if (checkIn == null || checkOut == null || !checkOut.isAfter(checkIn)) {
+            throw new BadRequestException("Ngày trả phòng phải sau ngày nhận phòng.");
+        }
+        RoomType roomType = roomTypeRepository.findById(roomTypeId)
+                .orElseThrow(() -> new BadRequestException("Không tìm thấy hạng phòng."));
+        List<RoomInventory> nights = inventoryRepository.findByRoomTypeIdAndDateBetween(
+                roomTypeId, checkIn, checkOut);
+        Map<LocalDate, RoomInventory> inventoryByDate = new HashMap<>();
+        nights.forEach(night -> inventoryByDate.put(night.getDate(), night));
+
+        BigDecimal stayPrice = BigDecimal.ZERO;
+        for (LocalDate date = checkIn; date.isBefore(checkOut); date = date.plusDays(1)) {
+            RoomInventory night = inventoryByDate.get(date);
+            if (night == null) {
+                stayPrice = stayPrice.add(roomType.getBasePrice());
+                continue;
+            }
+            if (night.isClosed()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Hạng phòng đã ngừng bán đêm " + date + ". Vui lòng chọn ngày khác.");
+            }
+            if (night.getAvailableRooms() < qty) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Đêm " + date + " chỉ còn " + night.getAvailableRooms()
+                                + " phòng trống. Vui lòng đổi ngày hoặc số phòng.");
+            }
+            stayPrice = stayPrice.add(night.getEffectivePrice());
+        }
         return stayPrice;
     }
 

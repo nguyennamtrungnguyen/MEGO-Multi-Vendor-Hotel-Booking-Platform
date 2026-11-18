@@ -94,7 +94,7 @@ export const HotelGallery = ({
           {discountPercent && discountPercent > 0 && (
             <span className="absolute top-4 left-4 px-3 py-1.5 rounded-xl bg-red-500 text-white text-xs font-bold shadow-md flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              Tiết kiệm {discountPercent}% hôm nay
+              Giảm đến {discountPercent}% hôm nay
             </span>
           )}
         </div>

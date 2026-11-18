@@ -34,6 +34,9 @@ public class HotelSummaryDto {
     private BigDecimal originalPrice;
     private BigDecimal pricePerNight;
     private Integer discountPercent;
+    private String promotionCode;
+    private String promotionType;
+    private BigDecimal promotionValue;
     private boolean isPopular;
     private String badge;
     private HotelPolicyDto policies;

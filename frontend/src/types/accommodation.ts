@@ -33,6 +33,10 @@ export interface HotelRoom {
   areaM2: number | null;
   originalPrice?: number | null;
   pricePerNight: number;
+  discountPercent?: number | null;
+  promotionCode?: string | null;
+  promotionType?: "PERCENT" | "FIXED_AMOUNT" | null;
+  promotionValue?: number | null;
   imageUrl: string;
   amenities: string[];
   freeCancellation: boolean;
@@ -69,6 +73,9 @@ export interface HotelItem {
   originalPrice?: number;
   pricePerNight: number;
   discountPercent?: number;
+  promotionCode?: string;
+  promotionType?: "PERCENT" | "FIXED_AMOUNT";
+  promotionValue?: number;
   isPopular?: boolean;
   badge?: string;
   policies: {
@@ -122,14 +129,17 @@ export interface PaginatedResult<T> {
 export interface HotelReview {
   id: string;
   authorName: string;
-  authorAvatar?: string;
   rating: number;
   ratingText: string;
   stayDate: string;
   roomType: string;
   travelerType: string;
   comment: string;
-  likes: number;
+  cleanliness: number;
+  service: number;
+  amenities: number;
+  location: number;
+  value: number;
 }
 
 export interface BookingGuestInfo {

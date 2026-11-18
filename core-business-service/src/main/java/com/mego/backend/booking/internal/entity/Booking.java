@@ -83,6 +83,9 @@ public class Booking extends BaseEntity {
     @Column(name = "price_per_night", precision = 15, scale = 2)
     private BigDecimal pricePerNight;
 
+    @Column(name = "subtotal", precision = 15, scale = 2)
+    private BigDecimal subtotal;
+
     @Column(name = "taxes", precision = 15, scale = 2)
     private BigDecimal taxes;
 
@@ -233,5 +236,18 @@ public class Booking extends BaseEntity {
 
     @Column(name = "qr_image_url", length = 1000)
     private String qrImageUrl;
+    /** Ảnh giao dịch khách tải lên để khách sạn đối chiếu (không bắt buộc, thêm sau được). */
+    @Column(name = "payment_proof_url", length = 1000)
+    private String paymentProofUrl;
+
+    @Column(name = "payment_proof_at")
+    private LocalDateTime paymentProofAt;
+
+    /** Lý do khách sạn từ chối xác nhận thanh toán. */
+    @Column(name = "payment_note", length = 500)
+    private String paymentNote;
+
+    @Column(name = "cancellation_requested_at")
+    private LocalDateTime cancellationRequestedAt;
 }
 

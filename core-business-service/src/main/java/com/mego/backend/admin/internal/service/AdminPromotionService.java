@@ -12,11 +12,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Locale;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -26,185 +30,244 @@ public class AdminPromotionService {
     private final PromotionVoucherRepository promotionVoucherRepository;
     private final AdminAuditLogService auditLogService;
 
-    // Bộ nhớ cache cho các chiến dịch sàn toàn hệ thống (system-wide campaigns)
-    private final ConcurrentHashMap<String, AdminPromotionDto> systemCampaigns = new ConcurrentHashMap<>();
+    private static final DecimalFormat VND_FORMAT;
+    static {
+        DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.GERMANY);
+        symbols.setGroupingSeparator('.');
+        VND_FORMAT = new DecimalFormat("#,###", symbols);
+    }
 
-    private void initDefaultCampaignsIfEmpty() {
-        if (!systemCampaigns.isEmpty()) return;
+    private static String formatMoney(BigDecimal amount) {
+        if (amount == null) return "0 đ";
+        long val = amount.longValue();
+        if (val >= 1_000_000_000L) {
+            double billions = val / 1_000_000_000.0;
+            return String.format(Locale.US, "%.2f Tỷ", billions).replace(".00", "") + " đ";
+        } else if (val >= 1_000_000L) {
+            double millions = val / 1_000_000.0;
+            return String.format(Locale.US, "%.1f Tr", millions).replace(".0", "") + " đ";
+        }
+        return VND_FORMAT.format(val) + " đ";
+    }
 
-        AdminPromotionDto c1 = AdminPromotionDto.builder()
-                .id("c-01")
-                .code("MEGOCLUBVIP")
-                .name("Tri ân Hội viên MeGo Club VIP")
-                .tierBadge("Gold / Platinum")
-                .scopeBadge("Đặc quyền VIP • Toàn quốc")
-                .discountType("percent")
-                .discountDisplay("Giảm 20%")
-                .discountMaxDisplay("Tối đa 1.000.000đ")
-                .minSpendDisplay("Từ 3.000.000đ (Khách sạn 4* - 5*)")
-                .usageCount(1200)
-                .usageLimit(2000)
-                .usagePercent(60.0)
-                .budgetUsedDisplay("850 Tr")
-                .budgetTotalDisplay("1.5 Tỷ")
-                .status("active")
+    private AdminPromotionDto mapToDto(PromotionVoucher v) {
+        String discountType = v.getType() == VoucherType.PERCENT ? "percent" : "fixed";
+        
+        String discountDisplay;
+        if (v.getType() == VoucherType.PERCENT) {
+            discountDisplay = "Giảm " + (v.getValue() != null ? v.getValue().setScale(0, RoundingMode.HALF_UP).toPlainString() : "0") + "%";
+        } else {
+            discountDisplay = "Giảm " + (v.getValue() != null ? VND_FORMAT.format(v.getValue()) + "đ" : "0đ");
+        }
+
+        String discountMaxDisplay;
+        if (v.getMaxDiscount() != null && v.getMaxDiscount().compareTo(BigDecimal.ZERO) > 0) {
+            discountMaxDisplay = "Tối đa " + VND_FORMAT.format(v.getMaxDiscount()) + "đ";
+        } else if (v.getType() == VoucherType.PERCENT) {
+            discountMaxDisplay = "Không giới hạn trần";
+        } else {
+            discountMaxDisplay = "Cố định tiền mặt";
+        }
+
+        String minSpendDisplay;
+        if (v.getMinOrderAmount() != null && v.getMinOrderAmount().compareTo(BigDecimal.ZERO) > 0) {
+            minSpendDisplay = "Từ " + VND_FORMAT.format(v.getMinOrderAmount()) + "đ";
+        } else {
+            minSpendDisplay = "Không giới hạn đơn";
+        }
+
+        int usageCount = v.getUsedCount();
+        int usageLimit = v.getUsageLimit() != null && v.getUsageLimit() > 0 ? v.getUsageLimit() : 1000;
+        double usagePercent = Math.min(100.0, Math.round(((double) usageCount / usageLimit) * 1000.0) / 10.0);
+
+        // Ước tính ngân sách thực tế từ mức giảm và số lượt dùng
+        BigDecimal avgDiscountPerUnit;
+        if (v.getType() == VoucherType.PERCENT) {
+            if (v.getMaxDiscount() != null && v.getMaxDiscount().compareTo(BigDecimal.ZERO) > 0) {
+                avgDiscountPerUnit = v.getMaxDiscount().multiply(BigDecimal.valueOf(0.75));
+            } else {
+                avgDiscountPerUnit = BigDecimal.valueOf(150000);
+            }
+        } else {
+            avgDiscountPerUnit = v.getValue() != null ? v.getValue() : BigDecimal.valueOf(100000);
+        }
+
+        BigDecimal budgetTotal = avgDiscountPerUnit.multiply(BigDecimal.valueOf(usageLimit));
+        BigDecimal budgetUsed = avgDiscountPerUnit.multiply(BigDecimal.valueOf(usageCount));
+
+        LocalDate today = LocalDate.now();
+        String status;
+        if (!v.isActive()) {
+            status = "paused";
+        } else if (v.getEndDate() != null && today.isAfter(v.getEndDate())) {
+            status = "expired";
+        } else if (v.getStartDate() != null && today.isBefore(v.getStartDate())) {
+            status = "scheduled";
+        } else {
+            status = "active";
+        }
+
+        String warningAlert = null;
+        if (usagePercent >= 90.0) {
+            warningAlert = "Cảnh báo: Đã dùng > " + usagePercent + "% hạn mức!";
+        }
+
+        String scopeBadge = v.getScope() == VoucherScope.PLATFORM ? "Toàn sàn MeGo" : "Khách sạn đối tác";
+        String tierBadge = v.getType() == VoucherType.PERCENT ? "Ưu đãi % Giá trị" : "Trợ giá Trực tiếp";
+
+        return AdminPromotionDto.builder()
+                .id(String.valueOf(v.getId()))
+                .code(v.getCode())
+                .name(v.getName())
+                .description(v.getName())
+                .tierBadge(tierBadge)
+                .scopeBadge(scopeBadge)
+                .scope(v.getScope() != null ? v.getScope().name() : "PLATFORM")
+                .discountType(discountType)
+                .discountValue(v.getValue())
+                .maxDiscount(v.getMaxDiscount())
+                .minOrderAmount(v.getMinOrderAmount())
+                .minNights(v.getMinNights())
+                .discountDisplay(discountDisplay)
+                .discountMaxDisplay(discountMaxDisplay)
+                .minSpendDisplay(minSpendDisplay)
+                .usageCount(usageCount)
+                .usageLimit(usageLimit)
+                .usagePercent(usagePercent)
+                .budgetTotal(budgetTotal)
+                .budgetUsed(budgetUsed)
+                .budgetUsedDisplay(formatMoney(budgetUsed))
+                .budgetTotalDisplay(formatMoney(budgetTotal))
+                .warningAlert(warningAlert)
+                .status(status)
+                .active(v.isActive())
+                .startDate(v.getStartDate())
+                .endDate(v.getEndDate())
+                .targetAudience("ALL")
+                .accommodationType("ALL")
+                .createdAt(v.getCreatedAt() != null ? v.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) : null)
                 .build();
-
-        AdminPromotionDto c2 = AdminPromotionDto.builder()
-                .id("c-02")
-                .code("FLASHWEEKEND")
-                .name("Flash Sale Cuối Tuần Bùng Nổ")
-                .tierBadge("Flash Sale 48H")
-                .scopeBadge("Mọi khách hàng • Cháy kho nhanh")
-                .discountType("fixed")
-                .discountDisplay("Giảm 250.000đ")
-                .discountMaxDisplay("Cố định tiền mặt")
-                .minSpendDisplay("Từ 1.200.000đ (Check-in Thứ 6 - CN)")
-                .usageCount(9980)
-                .usageLimit(10000)
-                .usagePercent(99.8)
-                .budgetUsedDisplay("2.49 Tỷ")
-                .budgetTotalDisplay("2.5 Tỷ")
-                .warningAlert("Cảnh báo: Sắp hết lượt!")
-                .status("active")
-                .build();
-
-        AdminPromotionDto c3 = AdminPromotionDto.builder()
-                .id("c-03")
-                .code("STAYCATION50K")
-                .name("Ưu đãi Đặt Phòng Homestay & Boutique")
-                .tierBadge("Nội thành Hà Nội & HCM")
-                .scopeBadge("Đơn trong ngày / Staycation")
-                .discountType("fixed")
-                .discountDisplay("Giảm 50.000đ")
-                .discountMaxDisplay("Cố định / đơn")
-                .minSpendDisplay("Từ 800.000đ (Áp dụng Homestay)")
-                .usageCount(490)
-                .usageLimit(1000)
-                .usagePercent(49.0)
-                .budgetUsedDisplay("22.5 Tr")
-                .budgetTotalDisplay("50 Tr")
-                .status("active")
-                .build();
-
-        AdminPromotionDto c4 = AdminPromotionDto.builder()
-                .id("c-04")
-                .code("AUTUMNLUXURY")
-                .name("Mùa Thu Vàng Nghỉ Dưỡng Cao Cấp")
-                .tierBadge("Chiến dịch Q4")
-                .scopeBadge("Resort & Spa 5 Sao")
-                .discountType("percent")
-                .discountDisplay("Giảm 18%")
-                .discountMaxDisplay("Tối đa 2.000.000đ")
-                .minSpendDisplay("Từ 5.000.000đ (Gói nghỉ dưỡng cao cấp)")
-                .usageCount(0)
-                .usageLimit(3000)
-                .usagePercent(0)
-                .budgetUsedDisplay("0 đ")
-                .budgetTotalDisplay("3.0 Tỷ")
-                .status("scheduled")
-                .build();
-
-        systemCampaigns.put(c1.getId(), c1);
-        systemCampaigns.put(c2.getId(), c2);
-        systemCampaigns.put(c3.getId(), c3);
-        systemCampaigns.put(c4.getId(), c4);
     }
 
     public List<AdminPromotionDto> getAllPromotions() {
-        initDefaultCampaignsIfEmpty();
-        return new ArrayList<>(systemCampaigns.values());
+        List<PromotionVoucher> vouchers = promotionVoucherRepository.findAllByOrderByCreatedAtDesc();
+        List<AdminPromotionDto> result = new ArrayList<>();
+        for (PromotionVoucher v : vouchers) {
+            result.add(mapToDto(v));
+        }
+        return result;
     }
 
     @Transactional
     public AdminPromotionDto createPromotion(AdminPromotionRequest request, String adminEmail) {
-        initDefaultCampaignsIfEmpty();
+        String code = request.getCode() != null ? request.getCode().trim().toUpperCase() : "";
+        if (code.isBlank()) {
+            throw new IllegalArgumentException("Mã voucher không được để trống!");
+        }
 
-        String id = "c-" + UUID.randomUUID().toString().substring(0, 8);
-        AdminPromotionDto dto = AdminPromotionDto.builder()
-                .id(id)
-                .code(request.getCode().toUpperCase().trim())
-                .name(request.getName().trim())
-                .tierBadge(request.getTierBadge())
-                .scopeBadge(request.getScopeBadge())
-                .discountType(request.getDiscountType())
-                .discountDisplay(request.getDiscountDisplay())
-                .discountMaxDisplay(request.getDiscountMaxDisplay())
-                .minSpendDisplay(request.getMinSpendDisplay())
-                .usageCount(0)
-                .usageLimit(request.getUsageLimit() > 0 ? request.getUsageLimit() : 1000)
-                .usagePercent(0.0)
-                .budgetUsedDisplay("0 đ")
-                .budgetTotalDisplay(request.getBudgetTotalDisplay())
-                .status(request.getStatus() != null ? request.getStatus() : "active")
+        if (promotionVoucherRepository.existsByCodeIgnoreCase(code)) {
+            throw new IllegalArgumentException("Mã khuyến mãi '" + code + "' đã tồn tại trên hệ thống!");
+        }
+
+        VoucherType type = "percent".equalsIgnoreCase(request.getDiscountType()) ? VoucherType.PERCENT : VoucherType.FIXED_AMOUNT;
+
+        BigDecimal discountValue = request.getDiscountValue();
+        if (discountValue == null || discountValue.compareTo(BigDecimal.ZERO) <= 0) {
+            // Cố gắng parse từ discountDisplay nếu có
+            if (request.getDiscountDisplay() != null) {
+                String clean = request.getDiscountDisplay().replaceAll("[^0-9]", "");
+                if (!clean.isBlank()) {
+                    discountValue = new BigDecimal(clean);
+                }
+            }
+            if (discountValue == null) {
+                discountValue = type == VoucherType.PERCENT ? BigDecimal.valueOf(10) : BigDecimal.valueOf(100000);
+            }
+        }
+
+        BigDecimal maxDiscount = request.getMaxDiscount();
+        BigDecimal minOrderAmount = request.getMinOrderAmount();
+        int minNights = request.getMinNights() != null && request.getMinNights() > 0 ? request.getMinNights() : 1;
+        int usageLimit = request.getUsageLimit() > 0 ? request.getUsageLimit() : 1000;
+
+        LocalDate startDate = request.getStartDate() != null ? request.getStartDate() : LocalDate.now();
+        LocalDate endDate = request.getEndDate() != null ? request.getEndDate() : startDate.plusMonths(2);
+
+        boolean active = !"paused".equalsIgnoreCase(request.getStatus());
+
+        PromotionVoucher voucher = PromotionVoucher.builder()
+                .scope(VoucherScope.PLATFORM)
+                .hotelId(null)
+                .name(request.getName() != null && !request.getName().isBlank() ? request.getName().trim() : ("Ưu đãi " + code))
+                .code(code)
+                .type(type)
+                .value(discountValue)
+                .maxDiscount(maxDiscount)
+                .minOrderAmount(minOrderAmount)
+                .minNights(minNights)
+                .startDate(startDate)
+                .endDate(endDate)
+                .usageLimit(usageLimit)
+                .usedCount(0)
+                .active(active)
                 .build();
 
-        systemCampaigns.put(id, dto);
-
-        // Lưu vào PromotionVoucher DB để khách hàng có thể áp dụng mã
-        try {
-            PromotionVoucher voucher = PromotionVoucher.builder()
-                    .scope(VoucherScope.PLATFORM)
-                    .name(dto.getName())
-                    .code(dto.getCode())
-                    .type("percent".equalsIgnoreCase(dto.getDiscountType()) ? VoucherType.PERCENT : VoucherType.FIXED_AMOUNT)
-                    .value(BigDecimal.valueOf(100000))
-                    .startDate(LocalDate.now())
-                    .endDate(LocalDate.now().plusMonths(3))
-                    .usageLimit(dto.getUsageLimit())
-                    .usedCount(0)
-                    .active("active".equals(dto.getStatus()))
-                    .build();
-            promotionVoucherRepository.save(voucher);
-        } catch (Exception e) {
-            log.warn("Lưu voucher DB không thành công (tiếp tục với cache): {}", e.getMessage());
-        }
+        PromotionVoucher saved = promotionVoucherRepository.save(voucher);
 
         auditLogService.logAction(
                 adminEmail != null ? adminEmail : "admin@mego.vn",
                 "Tạo Chiến Dịch Voucher",
                 "PROMOTION",
-                dto.getCode(),
-                "Đã khởi tạo chiến dịch marketing: " + dto.getName() + " (" + dto.getCode() + ")"
+                saved.getCode(),
+                "Đã khởi tạo chiến dịch marketing: " + saved.getName() + " (" + saved.getCode() + ")"
         );
 
-        return dto;
+        return mapToDto(saved);
     }
 
+    @Transactional
     public AdminPromotionDto toggleStatus(String id, String adminEmail) {
-        initDefaultCampaignsIfEmpty();
-        AdminPromotionDto item = systemCampaigns.get(id);
-        if (item == null) {
-            throw new IllegalArgumentException("Không tìm thấy chiến dịch có mã: " + id);
-        }
+        PromotionVoucher voucher = findVoucherByIdOrCode(id);
+        voucher.setActive(!voucher.isActive());
+        PromotionVoucher saved = promotionVoucherRepository.save(voucher);
 
-        String newStatus = "active".equals(item.getStatus()) ? "paused" : "active";
-        item.setStatus(newStatus);
-        systemCampaigns.put(id, item);
+        String newStatus = saved.isActive() ? "Kích hoạt Voucher" : "Tạm dừng Voucher";
+        auditLogService.logAction(
+                adminEmail != null ? adminEmail : "admin@mego.vn",
+                newStatus,
+                "PROMOTION",
+                saved.getCode(),
+                "Thay đổi trạng thái chiến dịch " + saved.getName() + " thành " + (saved.isActive() ? "active" : "paused")
+        );
+
+        return mapToDto(saved);
+    }
+
+    @Transactional
+    public void deletePromotion(String id, String adminEmail) {
+        PromotionVoucher voucher = findVoucherByIdOrCode(id);
+        String code = voucher.getCode();
+        String name = voucher.getName();
+        promotionVoucherRepository.delete(voucher);
 
         auditLogService.logAction(
                 adminEmail != null ? adminEmail : "admin@mego.vn",
-                "active".equals(newStatus) ? "Kích hoạt Voucher" : "Tạm dừng Voucher",
+                "Xóa Chiến Dịch Voucher",
                 "PROMOTION",
-                item.getCode(),
-                "Thay đổi trạng thái chiến dịch " + item.getName() + " thành " + newStatus
+                code,
+                "Đã xóa chiến dịch: " + name + " (" + code + ")"
         );
-
-        return item;
     }
 
-    public void deletePromotion(String id, String adminEmail) {
-        initDefaultCampaignsIfEmpty();
-        AdminPromotionDto removed = systemCampaigns.remove(id);
-        if (removed != null) {
-            auditLogService.logAction(
-                    adminEmail != null ? adminEmail : "admin@mego.vn",
-                    "Xóa Chiến Dịch Voucher",
-                    "PROMOTION",
-                    removed.getCode(),
-                    "Đã xóa chiến dịch: " + removed.getName()
-            );
-        }
+    private PromotionVoucher findVoucherByIdOrCode(String id) {
+        try {
+            Long numericId = Long.parseLong(id.replace("c-", "").replace("C-", ""));
+            Optional<PromotionVoucher> opt = promotionVoucherRepository.findById(numericId);
+            if (opt.isPresent()) return opt.get();
+        } catch (NumberFormatException ignored) {}
+
+        return promotionVoucherRepository.findFirstByCodeIgnoreCase(id)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy chiến dịch voucher: " + id));
     }
 }
 

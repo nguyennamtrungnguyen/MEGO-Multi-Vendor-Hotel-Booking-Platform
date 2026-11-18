@@ -22,6 +22,9 @@ import java.util.List;
  * Mỗi 30 giây:
  * 1. Hủy các đơn PENDING_PAYMENT đã quá hạn giữ chỗ (holdExpiresAt / holdUntil), hoàn tồn kho và thông báo khách hàng.
  * 2. Nhắc 1 lần cho đối tác nếu đơn AWAITING_PARTNER_CONFIRM đã quá hạn partnerRespondBy (không tự động hủy).
+ * Mỗi phút hủy các đơn chờ thanh toán đã quá {@code holdUntil}, để phòng đang giữ được trả lại cho khách khác:
+ * chưa thanh toán (UNPAID), khách sạn chưa xác nhận trong 24 giờ (AWAITING_CONFIRMATION) hoặc bị từ chối mà khách
+ * không gửi lại (REJECTED).
  */
 @Component
 @RequiredArgsConstructor
@@ -40,6 +43,9 @@ public class BookingHoldExpiryJob {
 
         List<Booking> expired = bookingRepository.findExpiredPendingBookings(BookingStatus.PENDING_PAYMENT, now);
         for (Booking b : expired) {
+        List<Booking> expired = bookingRepository.findByStatusAndPaymentStatusInAndHoldUntilBefore(
+                BookingStatus.PENDING_PAYMENT, List.of("UNPAID", "AWAITING_CONFIRMATION", "REJECTED"), LocalDateTime.now());
+        for (Booking booking : expired) {
             try {
                 Booking locked = bookingRepository.findByIdForUpdate(b.getId()).orElse(null);
                 if (locked == null || locked.getStatus() != BookingStatus.PENDING_PAYMENT) {

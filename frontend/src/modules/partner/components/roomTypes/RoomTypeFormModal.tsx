@@ -5,6 +5,7 @@ import type { AmenityDto, RoomTypeDto, RoomTypeRequest } from "../../types/backe
 import { formatVnd } from "../../utils/formatters";
 import { TextField } from "../onboarding/FormField";
 import { TextAreaField, ToggleField } from "../shared/FormControls";
+import { ImagePicker } from "../shared/ImagePicker";
 import Overlay from "../shared/Overlay";
 
 interface RoomTypeValues {
@@ -17,21 +18,13 @@ interface RoomTypeValues {
   totalRooms: string;
   description: string;
   amenityIds: number[];
-  imageUrls: string;
+  imageUrls: string[];
   active: boolean;
 }
 
+const MAX_ROOM_IMAGES = 10;
+
 const intIn = (min: number, max: number, message: string) => Yup.string().test("int", message, (value) => !!value && /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max);
-
-const isHttpUrl = (value: string) => {
-  try {
-    return ["http:", "https:"].includes(new URL(value).protocol);
-  } catch {
-    return false;
-  }
-};
-
-const splitUrls = (value: string) => value.split("\n").map((line) => line.trim()).filter(Boolean);
 
 const schema = Yup.object({
   name: Yup.string().trim().required("Vui lòng nhập tên hạng phòng").max(150, "Tối đa 150 ký tự"),
@@ -42,9 +35,7 @@ const schema = Yup.object({
   basePrice: intIn(50_000, 1_000_000_000, "Giá cơ bản từ 50.000 ₫ đến 1 tỷ ₫ (chỉ nhập số)"),
   totalRooms: intIn(0, 1000, "Tổng số phòng từ 0 đến 1.000"),
   description: Yup.string().max(5000, "Tối đa 5.000 ký tự"),
-  imageUrls: Yup.string()
-    .test("urls", "Mỗi dòng phải là một đường dẫn ảnh hợp lệ (https://...)", (value) => splitUrls(value ?? "").every(isHttpUrl))
-    .test("max", "Tối đa 10 ảnh cho mỗi hạng phòng", (value) => splitUrls(value ?? "").length <= 10),
+  imageUrls: Yup.array().of(Yup.string().required()).max(MAX_ROOM_IMAGES, "Tối đa 10 ảnh cho mỗi hạng phòng"),
 });
 
 const toValues = (roomType: RoomTypeDto | null): RoomTypeValues => ({
@@ -57,7 +48,7 @@ const toValues = (roomType: RoomTypeDto | null): RoomTypeValues => ({
   totalRooms: roomType?.totalRooms.toString() ?? "",
   description: roomType?.description ?? "",
   amenityIds: roomType?.amenityIds ?? [],
-  imageUrls: roomType ? [...roomType.images].sort((a, b) => a.sortOrder - b.sortOrder).map((image) => image.url).join("\n") : "",
+  imageUrls: roomType ? [...roomType.images].sort((a, b) => a.sortOrder - b.sortOrder).map((image) => image.url) : [],
   active: roomType?.active ?? true,
 });
 
@@ -71,7 +62,7 @@ const toRequest = (values: RoomTypeValues): RoomTypeRequest => ({
   totalRooms: Number(values.totalRooms),
   description: values.description.trim() || null,
   amenityIds: values.amenityIds,
-  imageUrls: splitUrls(values.imageUrls),
+  imageUrls: values.imageUrls,
   active: values.active,
 });
 
@@ -94,6 +85,20 @@ const AmenityPicker = ({ amenities }: { amenities: AmenityDto[] }) => {
         {amenities.length === 0 && <p className="text-sm text-slate-500">Chưa có tiện nghi phòng trong danh mục.</p>}
       </div>
     </fieldset>
+  );
+};
+
+const RoomImagesField = () => {
+  const [field, meta, helpers] = useField<string[]>("imageUrls");
+  return (
+    <ImagePicker
+      urls={field.value}
+      onChange={(urls) => { void helpers.setValue(urls); }}
+      max={MAX_ROOM_IMAGES}
+      label="Ảnh hạng phòng"
+      hint="Chọn ảnh từ máy (JPG, PNG, WEBP, tối đa 5 MB mỗi ảnh). Có thể chọn nhiều ảnh một lần."
+      error={typeof meta.error === "string" ? meta.error : undefined}
+    />
   );
 };
 
@@ -150,7 +155,7 @@ export const RoomTypeFormModal = ({ open, roomType, amenities, onClose, onSubmit
           <TextField idPrefix="room-type" name="bedType" label="Loại giường" placeholder="VD: 1 Giường King hoặc 2 Giường đơn" />
           <AmenityPicker amenities={amenities} />
           <TextAreaField idPrefix="room-type" name="description" label="Mô tả hạng phòng" rows={3} />
-          <TextAreaField idPrefix="room-type" name="imageUrls" label="Ảnh hạng phòng (mỗi dòng một đường dẫn)" rows={3} placeholder="https://..." hint="Tải ảnh trực tiếp từ máy sẽ có khi backend hỗ trợ upload." />
+          <RoomImagesField />
           <ToggleField name="active" label="Đang mở bán" description="Tắt để tạm ngừng bán hạng phòng này trên MeGo." />
         </Form>
       </Overlay>

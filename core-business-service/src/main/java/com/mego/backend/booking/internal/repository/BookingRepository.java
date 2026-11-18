@@ -49,6 +49,12 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Có đơn còn hiệu lực (đã xác nhận / đang ở) được gán vào buồng này không. */
     boolean existsByRoomIdAndStatusIn(Long roomId, Collection<BookingStatus> statuses);
 
+    /** Đơn chờ thanh toán / chờ khách sạn xác nhận thanh toán đã quá hạn giữ chỗ. */
+    List<Booking> findByStatusAndPaymentStatusInAndHoldUntilBefore(
+            com.mego.backend.booking.internal.domain.BookingStatus status,
+            java.util.Collection<String> paymentStatuses,
+            java.time.LocalDateTime before);
+
     /** Đơn chờ thanh toán chưa trả tiền đã quá hạn giữ chỗ (job dọn đơn hết hạn). */
     List<Booking> findByStatusAndPaymentStatusAndHoldUntilBefore(
             BookingStatus status,
