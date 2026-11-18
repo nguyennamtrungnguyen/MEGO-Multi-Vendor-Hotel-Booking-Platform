@@ -14,11 +14,11 @@ import java.time.LocalDate;
 @Builder
 public class CreateBankTransferBookingRequest {
 
-    @NotNull(message = "Vui lòng chọn khách sạn.")
-    private Long hotelId;
+    @NotBlank(message = "Vui lòng chọn khách sạn.")
+    private String hotelId;
 
-    @NotNull(message = "Vui lòng chọn loại phòng.")
-    private Long roomTypeId;
+    @NotBlank(message = "Vui lòng chọn loại phòng.")
+    private String roomTypeId;
 
     @NotNull(message = "Vui lòng chọn ngày nhận phòng.")
     private LocalDate checkIn;

@@ -97,8 +97,7 @@ public class BookingPaymentFlowService {
         User user = getCurrentUser();
         validateDates(req.getCheckIn(), req.getCheckOut());
 
-        Hotel hotel = hotelRepository.findById(req.getHotelId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách sạn."));
+        Hotel hotel = resolveHotel(req.getHotelId());
         if (!hotel.isActive() || hotel.getApprovalStatus() != ApprovalStatus.APPROVED) {
             throw new BadRequestException("Khách sạn hiện không hoạt động.");
         }
@@ -106,7 +105,8 @@ public class BookingPaymentFlowService {
         HotelPaymentAccount paymentAccount = paymentAccountRepository.findByHotelId(hotel.getId())
                 .orElseThrow(() -> new BadRequestException("Khách sạn chưa hỗ trợ chuyển khoản"));
 
-        RoomType roomType = roomTypeRepository.findById(req.getRoomTypeId())
+        Long roomTypeId = resolveRoomTypeId(req.getRoomTypeId());
+        RoomType roomType = roomTypeRepository.findById(roomTypeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy loại phòng."));
         if (!roomType.isActive() || !roomType.getHotelId().equals(hotel.getId())) {
             throw new BadRequestException("Loại phòng không khả dụng tại khách sạn này.");
@@ -459,16 +459,21 @@ public class BookingPaymentFlowService {
         validateDates(req.getCheckIn(), req.getCheckOut());
         int nights = (int) ChronoUnit.DAYS.between(req.getCheckIn(), req.getCheckOut());
 
+        Hotel hotel = resolveHotel(req.getHotelId());
+        Long roomTypeId = req.getRoomTypeId() != null && !req.getRoomTypeId().isBlank()
+                ? resolveRoomTypeId(req.getRoomTypeId())
+                : null;
+
         long originalAmount = 0L;
-        if (req.getRoomTypeId() != null) {
-            RoomType rt = roomTypeRepository.findById(req.getRoomTypeId())
+        if (roomTypeId != null) {
+            RoomType rt = roomTypeRepository.findById(roomTypeId)
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy loại phòng."));
             originalAmount = calculateRoomPrice(rt, req.getCheckIn(), req.getCheckOut(), req.getRooms());
         }
 
         try {
             PromotionVoucher voucher = resolveAndValidateVoucher(
-                    req.getCode().trim(), req.getHotelId(), req.getRoomTypeId(), nights, originalAmount);
+                    req.getCode().trim(), hotel.getId(), roomTypeId, nights, originalAmount);
             long discount = originalAmount > 0 ? calculateVoucherDiscount(voucher, originalAmount) : 0L;
             return PromoValidateResponse.builder()
                     .valid(true)
@@ -630,5 +635,34 @@ public class BookingPaymentFlowService {
                 .refundAmount(b.getCancellationRefund() != null ? b.getCancellationRefund().longValue() : null)
                 .createdAt(b.getCreatedAt())
                 .build();
+    }
+
+    private Hotel resolveHotel(String hotelKey) {
+        if (hotelKey == null || hotelKey.isBlank()) {
+            throw new BadRequestException("Vui lòng chọn khách sạn.");
+        }
+        String trimmed = hotelKey.trim();
+        String numericPart = trimmed.startsWith("hotel-") ? trimmed.substring("hotel-".length()) : trimmed;
+        try {
+            Long id = Long.parseLong(numericPart);
+            return hotelRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách sạn."));
+        } catch (NumberFormatException ignored) {
+            return hotelRepository.findBySlug(trimmed)
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách sạn."));
+        }
+    }
+
+    private Long resolveRoomTypeId(String roomKey) {
+        if (roomKey == null || roomKey.isBlank()) {
+            throw new BadRequestException("Vui lòng chọn loại phòng.");
+        }
+        String trimmed = roomKey.trim();
+        String numericPart = trimmed.startsWith("room-") ? trimmed.substring("room-".length()) : trimmed;
+        try {
+            return Long.parseLong(numericPart);
+        } catch (NumberFormatException e) {
+            throw new ResourceNotFoundException("Không tìm thấy loại phòng.");
+        }
     }
 }

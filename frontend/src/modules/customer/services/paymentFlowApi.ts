@@ -52,8 +52,8 @@ export interface BookingFlowDto {
 }
 
 export interface CreateBankTransferBookingRequest {
-  hotelId: number;
-  roomTypeId: number;
+  hotelId: number | string;
+  roomTypeId: number | string;
   checkIn: string;
   checkOut: string;
   rooms: number;
@@ -103,8 +103,8 @@ export interface PaymentStateDto {
 
 export interface PromoValidateRequest {
   code: string;
-  hotelId: number;
-  roomTypeId?: number;
+  hotelId: number | string;
+  roomTypeId?: number | string;
   checkIn: string;
   checkOut: string;
   rooms: number;

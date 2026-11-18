@@ -15,10 +15,10 @@ public class PromoValidateRequest {
     @NotBlank(message = "Vui lòng nhập mã khuyến mãi.")
     private String code;
 
-    @NotNull(message = "Vui lòng chọn khách sạn.")
-    private Long hotelId;
+    @NotBlank(message = "Vui lòng chọn khách sạn.")
+    private String hotelId;
 
-    private Long roomTypeId;
+    private String roomTypeId;
 
     @NotNull(message = "Vui lòng chọn ngày nhận phòng.")
     private LocalDate checkIn;
