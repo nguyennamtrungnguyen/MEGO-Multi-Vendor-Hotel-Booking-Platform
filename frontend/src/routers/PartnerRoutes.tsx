@@ -17,6 +17,7 @@ const PartnerInventoryPage = lazy(() => import("../modules/partner/pages/Partner
 const PartnerStaffPage = lazy(() => import("../modules/partner/pages/PartnerStaffPage"));
 const PartnerStaffPermissionsPage = lazy(() => import("../modules/partner/pages/PartnerStaffPermissionsPage"));
 const PartnerBookingsPage = lazy(() => import("../modules/partner/pages/PartnerBookingsPage"));
+const PaymentConfirmationsPage = lazy(() => import("../modules/partner/pages/PaymentConfirmationsPage"));
 const PartnerBookingDetailPage = lazy(() => import("../modules/partner/pages/PartnerBookingDetailPage"));
 const PartnerCancellationsPage = lazy(() => import("../modules/partner/pages/PartnerCancellationsPage"));
 const PartnerRevenuePage = lazy(() => import("../modules/partner/pages/PartnerRevenuePage"));
@@ -65,6 +66,7 @@ export const partnerRoutes: RouteObject[] = [
       { path: "staff", element: page(<PartnerStaffPage />) },
       { path: "staff/:staffId/permissions", element: page(<PartnerStaffPermissionsPage />) },
       { path: "bookings", element: page(<PartnerBookingsPage />) },
+      { path: "payment-confirmations", element: page(<PaymentConfirmationsPage />) },
       { path: "bookings/:bookingId", element: page(<PartnerBookingDetailPage />) },
       { path: "cancellations", element: page(<PartnerCancellationsPage />) },
       { path: "revenue", element: page(<PartnerRevenuePage />) },

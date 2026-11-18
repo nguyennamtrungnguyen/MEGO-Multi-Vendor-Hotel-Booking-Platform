@@ -16,7 +16,9 @@ import java.time.LocalDateTime;
                 @Index(name = "idx_booking_code", columnList = "booking_code"),
                 @Index(name = "idx_booking_user", columnList = "user_id"),
                 @Index(name = "idx_booking_status", columnList = "status"),
-                @Index(name = "idx_booking_hotel", columnList = "hotel_id")
+                @Index(name = "idx_booking_hotel", columnList = "hotel_id"),
+                @Index(name = "idx_booking_hotel_status_created", columnList = "hotel_id, status, created_at"),
+                @Index(name = "idx_booking_status_hold_exp", columnList = "status, hold_expires_at")
         },
         uniqueConstraints = @UniqueConstraint(name = "uq_booking_code", columnNames = "booking_code")
 )
@@ -193,6 +195,47 @@ public class Booking extends BaseEntity {
     @Column(name = "points_used")
     private Integer pointsUsed;
 
+    @Version
+    @Column(name = "version")
+    private Long version;
+
+    @Column(name = "hold_expires_at")
+    private LocalDateTime holdExpiresAt;
+
+    @Column(name = "claimed_at")
+    private LocalDateTime claimedAt;
+
+    @Column(name = "partner_respond_by")
+    private LocalDateTime partnerRespondBy;
+
+    @Column(name = "confirmed_at")
+    private LocalDateTime confirmedAt;
+
+    @Column(name = "rejected_reason", length = 500)
+    private String rejectedReason;
+
+    @Column(name = "cancel_reason", length = 500)
+    private String cancelReason;
+
+    @Builder.Default
+    @Column(name = "partner_overdue_notified")
+    private Boolean partnerOverdueNotified = false;
+
+    /** Snapshot tài khoản ngân hàng của khách sạn tại thời điểm đặt phòng. */
+    @Column(name = "bank_code", length = 30)
+    private String bankCode;
+
+    @Column(name = "bank_name", length = 120)
+    private String bankName;
+
+    @Column(name = "account_no", length = 50)
+    private String accountNo;
+
+    @Column(name = "account_name", length = 150)
+    private String accountName;
+
+    @Column(name = "qr_image_url", length = 1000)
+    private String qrImageUrl;
     /** Ảnh giao dịch khách tải lên để khách sạn đối chiếu (không bắt buộc, thêm sau được). */
     @Column(name = "payment_proof_url", length = 1000)
     private String paymentProofUrl;

@@ -5,6 +5,8 @@ import CheckIcon from "@mui/icons-material/Check";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import Switch from "@mui/material/Switch";
 import { customerApiMethods, getPricingConfig, getRoomSelection, saveBookingSelection,} from "../services/customerApi";
+import { createBankTransferBooking, validatePromo } from "../services/paymentFlowApi";
+import type { BookingSelection, CustomerProfile, PromoCode, RoomSelection,} from "../types/customer.types";
 import type { BookingQuote, BookingSelection, CustomerProfile, PromoCode, RoomSelection,} from "../types/customer.types";
 import { formatVnd } from "../utils/formatters";
 import BookingSummary from "../components/BookingSummary";
@@ -156,23 +158,30 @@ export default function BookingForm() {
         setEmail(customer.email);
         setPhone(customer.phone);
         setTaxRate(pricing.taxRate);
-        const customerData = await customerApiMethods.getData();
-        const savedHoldUntil = selection.holdUntil;
-        const savedHoldTime = savedHoldUntil ? Date.parse(savedHoldUntil) : NaN;
-        const nextHoldUntil: string =
-          Number.isFinite(savedHoldTime) && savedHoldTime > Date.now()
-            ? savedHoldUntil!
-            : new Date(
-                Date.now() + (pricing.holdMinutes ?? 10) * 60000,
-              ).toISOString();
+        const customerData = await customerApiMethods.getData().catch(() => null);
+        let nextHoldUntil = selection.holdUntil ?? null;
+        if (!nextHoldUntil || !Number.isFinite(Date.parse(nextHoldUntil)) || Date.parse(nextHoldUntil) <= Date.now()) {
+          const holdRes = await customerApiMethods.holdRoomTemporarily({
+            hotelId: selected.hotelId,
+            roomTypeId: selected.roomTypeId,
+            checkIn: selection.checkIn,
+            checkOut: selection.checkOut,
+            rooms: selection.rooms,
+            adults: selection.adults,
+          });
+          nextHoldUntil = holdRes.holdUntil ?? holdRes.redisHoldUntil ?? null;
+        }
         setHoldUntil(nextHoldUntil);
-        setAvailablePoints(customerData.loyalty.points);
+        setAvailablePoints(customerData?.loyalty?.points ?? 0);
         setAvailablePromos(
-          customerData.promoCodes.filter(
+          (customerData?.promoCodes ?? []).filter(
             (item) =>
               item.usesLeft > 0 && Date.parse(item.expiresAt) >= Date.now(),
           ),
         );
+        if (nextHoldUntil) {
+          await saveBookingSelection({ ...selection, holdUntil: nextHoldUntil });
+        }
         const roomPromotionCode = defaultPromo;
         if (roomPromotionCode) {
           try {
@@ -232,7 +241,21 @@ export default function BookingForm() {
       useMeGoPoints,
     });
   const applyPromo = async () => {
+    if (!room || !promo.trim()) return;
     try {
+      const res = await validatePromo({
+        code: promo.trim(),
+        hotelId: Number(room.hotelId),
+        roomTypeId: Number(room.roomTypeId),
+        checkIn: selection.checkIn,
+        checkOut: selection.checkOut,
+        rooms: selection.rooms,
+      });
+      if (!res.valid) {
+        throw new Error(res.message || "Mã khuyến mãi không hợp lệ.");
+      }
+      setDiscount(res.discountAmount);
+      setAppliedPromoCode(res.code);
       const code = promo.trim().toUpperCase();
       if (!code) throw new Error("Vui lòng nhập mã khuyến mãi.");
       const result = await requestQuote(code, clubMember);
@@ -282,19 +305,22 @@ export default function BookingForm() {
     setSaving(true);
     setFormError("");
     try {
-      const booking = await customerApiMethods.createBooking({
-        ...selection,
-        fullName: name.trim(),
-        email: email.trim(),
-        phone,
+      const booking = await createBankTransferBooking({
+        hotelId: Number(room.hotelId),
+        roomTypeId: Number(room.roomTypeId),
+        checkIn: selection.checkIn,
+        checkOut: selection.checkOut,
+        rooms: selection.rooms,
+        adults: selection.adults,
+        children: selection.children,
         guestName:
           guestType === "other" ? accompanyingGuest.trim() : name.trim(),
+        guestPhone: guestType === "other" ? accompanyingPhone.trim() : phone.trim(),
+        guestEmail: email.trim(),
         specialRequest: [...selectedRequests, specialRequest]
           .filter(Boolean)
           .join(", "),
-        promoCode: appliedPromoCode,
-        useMeGoPoints: clubMember,
-        holdUntil: holdUntil ?? undefined,
+        promoCode: appliedPromoCode || undefined,
       });
       navigate(`/customer/payment/${booking.id}`, {
         state: { bookingId: booking.id },
