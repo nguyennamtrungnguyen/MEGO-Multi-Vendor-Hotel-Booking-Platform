@@ -35,6 +35,7 @@ export default function Payment() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [qrFailed, setQrFailed] = useState(false);
+  const [selectedMethod, setSelectedMethod] = useState<"NONE" | "BANK_TRANSFER" | "PAY_AT_HOTEL">("NONE");
 
   // Report modal/form state
   const [showReportForm, setShowReportForm] = useState(false);
@@ -169,6 +170,22 @@ export default function Payment() {
     }
   };
 
+  const handlePayAtHotel = async () => {
+    if (!booking || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await customerApiMethods.confirmPayment(booking.id, "Thanh toán tại khách sạn");
+      setBooking(updated);
+      await loadAll().catch(() => undefined);
+      toast.success("Đặt phòng thành công! Quý khách sẽ thanh toán tiền mặt khi nhận phòng.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không thể xác nhận thanh toán tại khách sạn.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSubmitReport = async () => {
     if (!bookingId || reportBusy) return;
     setReportBusy(true);
@@ -233,7 +250,15 @@ export default function Payment() {
             <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">
               Mã đơn: {paymentInfo.bookingCode}
             </p>
-            <h1 className="text-2xl font-bold">Thanh toán chuyển khoản ngân hàng</h1>
+            <h1 className="text-2xl font-bold">
+              {currentStatus === "PENDING_PAYMENT"
+                ? selectedMethod === "BANK_TRANSFER"
+                  ? "Thanh toán chuyển khoản ngân hàng"
+                  : selectedMethod === "PAY_AT_HOTEL"
+                    ? "Thanh toán tiền mặt khi nhận phòng"
+                    : "Chọn phương thức thanh toán"
+                : "Thanh toán đơn đặt phòng"}
+            </h1>
           </div>
           {currentStatus === "PENDING_PAYMENT" && (
             <BookingHoldTimer
@@ -269,7 +294,9 @@ export default function Payment() {
                   <div>
                     <h2 className="text-lg font-bold">Đặt phòng thành công!</h2>
                     <p className="text-sm">
-                      Khách sạn đã xác nhận khoản thanh toán {formatVnd(paymentInfo.amount)}.
+                      {booking.payAtHotel
+                        ? `Đơn đã được xác nhận. Quý khách vui lòng thanh toán ${formatVnd(paymentInfo.amount)} bằng tiền mặt tại quầy lễ tân khi nhận phòng.`
+                        : `Khách sạn đã xác nhận khoản thanh toán ${formatVnd(paymentInfo.amount)}.`}
                     </p>
                   </div>
                 </div>
@@ -421,10 +448,49 @@ export default function Payment() {
               </div>
             )}
 
-            {/* Trạng thái PENDING_PAYMENT: Hiển thị QR & thông tin chuyển khoản */}
+            {/* Trạng thái PENDING_PAYMENT: Chọn phương thức thanh toán */}
             {currentStatus === "PENDING_PAYMENT" && (
-              <div className="rounded-2xl bg-white p-6 shadow-sm">
-                <h2 className="text-lg font-bold">Quét mã QR để chuyển khoản</h2>
+              <div className="space-y-4">
+                <div className="rounded-2xl bg-white p-6 shadow-sm">
+                  <h2 className="text-lg font-bold">Phương thức thanh toán</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Vui lòng chọn hình thức thanh toán phù hợp để hoàn tất đơn đặt phòng.
+                  </p>
+                  <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMethod("BANK_TRANSFER")}
+                      className={`rounded-xl border p-4 text-left transition ${
+                        selectedMethod === "BANK_TRANSFER"
+                          ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600"
+                          : "border-slate-200 bg-white hover:border-blue-300"
+                      }`}
+                    >
+                      <div className="font-bold text-slate-900">Thanh toán chuyển khoản ngân hàng</div>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Quét mã QR VietQR 24/7, hiển thị thông tin tài khoản khách sạn.
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMethod("PAY_AT_HOTEL")}
+                      className={`rounded-xl border p-4 text-left transition ${
+                        selectedMethod === "PAY_AT_HOTEL"
+                          ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600"
+                          : "border-slate-200 bg-white hover:border-blue-300"
+                      }`}
+                    >
+                      <div className="font-bold text-slate-900">Thanh toán tiền mặt khi nhận phòng</div>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Không cần trả trước, thanh toán trực tiếp tại quầy lễ tân.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+
+                {selectedMethod === "BANK_TRANSFER" && (
+                  <div className="rounded-2xl bg-white p-6 shadow-sm">
+                    <h2 className="text-lg font-bold">Quét mã QR để chuyển khoản</h2>
                 <p className="mt-1 text-sm text-slate-600">
                   Vui lòng chuyển đúng số tiền và nội dung chuyển khoản bên dưới trước khi hết giờ.
                 </p>
@@ -515,6 +581,36 @@ export default function Payment() {
                     Thanh toán sau
                   </Button>
                 </div>
+              </div>
+                )}
+
+                {selectedMethod === "PAY_AT_HOTEL" && (
+                  <div className="rounded-2xl bg-white p-6 shadow-sm">
+                    <h2 className="text-lg font-bold">Thanh toán tiền mặt tại khách sạn</h2>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Quý khách sẽ thanh toán trực tiếp số tiền{" "}
+                      <strong className="text-blue-600">{formatVnd(paymentInfo.amount)}</strong>{" "}
+                      bằng tiền mặt tại quầy lễ tân khi làm thủ tục nhận phòng.
+                    </p>
+                    <div className="mt-6 flex flex-wrap gap-3">
+                      <Button
+                        variant="contained"
+                        size="large"
+                        disabled={busy || expired}
+                        onClick={() => void handlePayAtHotel()}
+                      >
+                        {busy ? "Đang xác nhận..." : "Xác nhận đặt phòng (Trả tại khách sạn)"}
+                      </Button>
+                      <Button
+                        variant="outlined"
+                        color="inherit"
+                        onClick={() => navigate("/customer/mybookings")}
+                      >
+                        Thanh toán sau
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </section>
