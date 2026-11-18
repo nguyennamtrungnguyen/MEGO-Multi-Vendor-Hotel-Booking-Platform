@@ -82,7 +82,7 @@ export default function BookingDetailPage() {
             title="Không tìm thấy đơn"
             subtitle={error || "Đơn đặt phòng không tồn tại."}
           />
-          <Button component={Link} to="/customer/bookings" variant="contained">
+          <Button component={Link} to="/customer/mybookings" variant="contained">
             Về danh sách đơn
           </Button>
           <Button onClick={() => { setLoading(true); load(); }}>Thử lại</Button>
@@ -114,9 +114,9 @@ export default function BookingDetailPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <div>
-            <Link className="hover:text-[#0F62FE]" to="/customer/bookings">Trang chủ</Link>
+            <Link className="hover:text-[#0F62FE]" to="/">Trang chủ</Link>
             <span className="mx-2">›</span>
-            <Link className="hover:text-[#0F62FE]" to="/customer/bookings">Chi tiết đơn đặt phòng</Link>
+            <Link className="hover:text-[#0F62FE]" to="/customer/mybookings">Đơn đặt phòng</Link>
             <span className="mx-2">›</span>
             <span className="font-semibold text-[#0F62FE]">{booking.bookingCode}</span>
           </div>
@@ -132,7 +132,7 @@ export default function BookingDetailPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center rounded-lg border border-slate-100 bg-white px-4 py-3 shadow-sm">
-          <Link className="text-sm font-semibold text-slate-700 hover:text-[#0F62FE]" to="/customer/bookings">
+          <Link className="text-sm font-semibold text-slate-700 hover:text-[#0F62FE]" to="/customer/mybookings">
             ← Quay lại danh sách đơn
           </Link>
         </div>
