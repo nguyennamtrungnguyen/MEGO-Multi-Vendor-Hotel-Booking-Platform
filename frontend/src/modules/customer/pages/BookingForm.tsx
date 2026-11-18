@@ -244,8 +244,8 @@ export default function BookingForm() {
     try {
       const res = await validatePromo({
         code: promo.trim(),
-        hotelId: Number(room.hotelId),
-        roomTypeId: Number(room.roomTypeId),
+        hotelId: room.hotelId,
+        roomTypeId: room.roomTypeId,
         checkIn: selection.checkIn,
         checkOut: selection.checkOut,
         rooms: selection.rooms,
@@ -303,8 +303,8 @@ export default function BookingForm() {
     setFormError("");
     try {
       const booking = await createBankTransferBooking({
-        hotelId: Number(room.hotelId),
-        roomTypeId: Number(room.roomTypeId),
+        hotelId: room.hotelId,
+        roomTypeId: room.roomTypeId,
         checkIn: selection.checkIn,
         checkOut: selection.checkOut,
         rooms: selection.rooms,
