@@ -22,12 +22,14 @@ export interface RegisterFormValues {
   agreeTerms: boolean;
 }
 
-interface RegisterFormProps {
+export interface RegisterFormProps {
   isLoading: boolean;
   errorMessage?: string | null;
   onSubmit: (values: RegisterFormValues) => void;
   onSocialClick: (provider: "google" | "facebook" | "apple") => void;
   loginLink?: string;
+  showLoginLink?: boolean;
+  showHeader?: boolean;
 }
 
 // Regex for email and Vietnamese phone number
@@ -72,6 +74,8 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
   onSubmit,
   onSocialClick,
   loginLink = "/login",
+  showLoginLink = true,
+  showHeader = true,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -99,22 +103,24 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
   return (
     <div className="w-full max-w-lg mx-auto space-y-5">
       {/* ── Title & Header ── */}
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#1677FF] ring-4 ring-blue-100" />
-          <span className="text-[11px] font-extrabold text-[#1677FF] uppercase tracking-wider">
-            Khách hàng mới
-          </span>
+      {showHeader && (
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#1677FF] ring-4 ring-blue-100" />
+            <span className="text-[11px] font-extrabold text-[#1677FF] uppercase tracking-wider">
+              Khách hàng mới
+            </span>
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            Tạo tài khoản MeGo
+          </h1>
+
+          <p className="text-xs sm:text-sm text-slate-500">
+            Trải nghiệm đặt phòng với giá ưu đãi nhất thị trường
+          </p>
         </div>
-
-        <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-          Tạo tài khoản MeGo
-        </h1>
-
-        <p className="text-xs sm:text-sm text-slate-500">
-          Trải nghiệm đặt phòng với giá ưu đãi nhất thị trường
-        </p>
-      </div>
+      )}
 
       {/* ── Error Banner ── */}
       {errorMessage && (
@@ -392,15 +398,17 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
       <SocialLoginButtons onSocialClick={onSocialClick} />
 
       {/* ── Back to Login Link ── */}
-      <div className="pt-1 text-center text-xs text-slate-500">
-        Đã có tài khoản MeGo?{" "}
-        <Link
-          to={loginLink}
-          className="font-extrabold text-[#1677FF] hover:underline hover:text-blue-700 transition-colors"
-        >
-          Đăng nhập ngay
-        </Link>
-      </div>
+      {showLoginLink && (
+        <div className="pt-1 text-center text-xs text-slate-500">
+          Đã có tài khoản MeGo?{" "}
+          <Link
+            to={loginLink}
+            className="font-extrabold text-[#1677FF] hover:underline hover:text-blue-700 transition-colors"
+          >
+            Đăng nhập ngay
+          </Link>
+        </div>
+      )}
     </div>
   );
 };
