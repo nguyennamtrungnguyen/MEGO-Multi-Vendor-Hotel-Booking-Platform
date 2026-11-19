@@ -14,7 +14,7 @@ interface RoomListProps {
   onSelectRoom: (room: HotelRoom, quantity: number) => void;
 }
 
-type RoomFilterTab = "all" | "standard" | "king" | "breakfast" | "cancellation" | "family";
+type RoomFilterTab = "all" | "standard" | "king" | "cancellation";
 
 const isKingRoom = (room: HotelRoom) =>
   `${room.name} ${room.bedType ?? ""} ${room.subTitle ?? ""}`
@@ -37,9 +37,7 @@ export const RoomList = ({
     return rooms.filter((room) => {
       if (activeTab === "standard") return !isKingRoom(room);
       if (activeTab === "king") return isKingRoom(room);
-      if (activeTab === "breakfast") return room.breakfastIncluded;
       if (activeTab === "cancellation") return room.freeCancellation;
-      if (activeTab === "family") return room.maxGuests >= 3;
       return true;
     });
   }, [rooms, activeTab]);
