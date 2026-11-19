@@ -6,17 +6,32 @@ import { Link } from "react-router-dom";
 // Bọc bên ngoài LoginForm với background và hiệu ứng Giáng Sinh
 // ══════════════════════════════════════════════════════════════════════════════
 
-interface ChristmasFormWrapperProps {
+export interface ChristmasFormWrapperProps {
   children: React.ReactNode;
+  title?: string;
+  subtitle?: React.ReactNode;
+  badgeText?: string;
   registerLink?: string;
   showRegisterLink?: boolean;
+  linkPrompt?: string;
+  linkText?: string;
+  linkTo?: string;
+  footerText?: string;
 }
 
 export const ChristmasFormWrapper: React.FC<ChristmasFormWrapperProps> = ({
   children,
+  title = "Đăng nhập",
+  subtitle,
+  badgeText = "Christmas Special",
   registerLink = "/register",
   showRegisterLink = true,
+  linkPrompt = "Chưa có tài khoản?",
+  linkText = "Đăng ký ngay",
+  linkTo,
+  footerText = "🎅 Merry Christmas & Happy New Year from MEGO Team",
 }) => {
+  const finalLinkTo = linkTo ?? registerLink;
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Hiệu ứng tuyết rơi nhẹ trên khu vực bên phải
@@ -120,24 +135,28 @@ export const ChristmasFormWrapper: React.FC<ChristmasFormWrapperProps> = ({
       </div>
 
       {/* Form content */}
-      <div className="relative z-30 w-full px-6 sm:px-10 lg:px-12 py-16 flex flex-col justify-center">
+      <div className="relative z-30 w-full px-6 sm:px-10 lg:px-12 py-8 sm:py-10 lg:py-12 flex flex-col justify-center">
         {/* Header Christmas */}
         <div className="mb-6 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold mb-3"
             style={{ background: "rgba(232,201,138,0.15)", borderColor: "rgba(232,201,138,0.3)", border: "1px solid" }}>
             <span>🎄</span>
-            <span style={{ color: "#E8C98A" }}>Christmas Special</span>
+            <span style={{ color: "#E8C98A" }}>{badgeText}</span>
             <span>🎄</span>
           </div>
           <h1
             className="text-2xl sm:text-3xl font-black tracking-tight text-white"
             style={{ fontFamily: "'Playfair Display', Georgia, serif", textShadow: "0 2px 8px rgba(0,0,0,0.3)" }}
           >
-            Đăng nhập
+            {title}
           </h1>
           <p className="text-sm mt-1.5" style={{ color: "rgba(255,253,248,0.75)" }}>
-            Chào mừng bạn trở lại với{" "}
-            <span className="font-bold" style={{ color: "#E8C98A" }}>MEGO</span>.
+            {subtitle ?? (
+              <>
+                Chào mừng bạn trở lại với{" "}
+                <span className="font-bold" style={{ color: "#E8C98A" }}>MEGO</span>.
+              </>
+            )}
           </p>
         </div>
 
@@ -152,23 +171,23 @@ export const ChristmasFormWrapper: React.FC<ChristmasFormWrapperProps> = ({
           {children}
         </div>
 
-        {/* Register link */}
+        {/* Register / Login link */}
         {showRegisterLink && (
           <p className="text-center text-xs mt-4" style={{ color: "rgba(255,253,248,0.65)" }}>
-            Chưa có tài khoản?{" "}
+            {linkPrompt}{" "}
             <Link
-              to={registerLink}
+              to={finalLinkTo}
               className="font-bold hover:underline transition-colors"
               style={{ color: "#E8C98A" }}
             >
-              Đăng ký ngay
+              {linkText}
             </Link>
           </p>
         )}
 
         {/* Footer merry christmas */}
         <p className="text-center text-[10px] mt-3" style={{ color: "rgba(255,253,248,0.35)" }}>
-          🎅 Merry Christmas & Happy New Year from MEGO Team
+          {footerText}
         </p>
       </div>
     </div>

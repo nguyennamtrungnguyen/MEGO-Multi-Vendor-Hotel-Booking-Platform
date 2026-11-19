@@ -19,6 +19,21 @@ const isWithin = (date: Date, start: Date, end: Date) =>
   date >= start && date <= end;
 
 export const getSeasonalTheme = (now = new Date(), testDates = TET_DATES): SeasonalTheme => {
+  if (typeof window !== "undefined") {
+    const params = new URLSearchParams(window.location.search);
+    const themeParam = params.get("theme")?.toLowerCase();
+    if (themeParam === "christmas") return "christmas";
+    if (themeParam === "lunar-new-year" || themeParam === "tet") return "lunar-new-year";
+    if (themeParam === "newyear" || themeParam === "new-year") return "new-year";
+    if (themeParam === "normal") return "normal";
+
+    const saved = window.localStorage?.getItem("seasonalTheme")?.toLowerCase();
+    if (saved === "christmas") return "christmas";
+    if (saved === "lunar-new-year" || saved === "tet") return "lunar-new-year";
+    if (saved === "new-year") return "new-year";
+    if (saved === "normal") return "normal";
+  }
+
   const date = atLocalMidnight(now);
   const month = date.getMonth();
   const day = date.getDate();

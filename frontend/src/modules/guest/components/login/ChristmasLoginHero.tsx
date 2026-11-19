@@ -4,7 +4,19 @@ import React, { useEffect, useRef } from "react";
 // CHRISTMAS LOGIN HERO — Khu vực bên trái Winter Wonderland
 // ══════════════════════════════════════════════════════════════════════════════
 
-export const ChristmasLoginHero: React.FC = () => {
+export interface ChristmasLoginHeroProps {
+  title?: string;
+  subtitle?: React.ReactNode;
+  promoTitle?: string;
+  promoDesc?: React.ReactNode;
+}
+
+export const ChristmasLoginHero: React.FC<ChristmasLoginHeroProps> = ({
+  title = "Chào mừng bạn trở lại!",
+  subtitle,
+  promoTitle = "🌟 Ưu đãi Giáng Sinh đặc biệt",
+  promoDesc,
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Snow animation
@@ -326,14 +338,18 @@ export const ChristmasLoginHero: React.FC = () => {
             className="text-2xl lg:text-3xl font-black tracking-tight"
             style={{ color: "#8F101C", fontFamily: "'Playfair Display', Georgia, serif" }}
           >
-            Chào mừng bạn trở lại!
+            {title}
           </h2>
           <p className="text-sm font-medium" style={{ color: "#5a3a2a" }}>
-            Tận hưởng kỳ nghỉ tuyệt vời cùng{" "}
-            <span className="font-bold" style={{ color: "#8F101C" }}>
-              MEGO
-            </span>
-            .
+            {subtitle ?? (
+              <>
+                Tận hưởng kỳ nghỉ tuyệt vời cùng{" "}
+                <span className="font-bold" style={{ color: "#8F101C" }}>
+                  MEGO
+                </span>
+                .
+              </>
+            )}
           </p>
         </div>
 
@@ -376,10 +392,10 @@ export const ChristmasLoginHero: React.FC = () => {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-xs font-bold" style={{ color: "#5a1a20" }}>
-            🌟 Ưu đãi Giáng Sinh đặc biệt
+            {promoTitle}
           </p>
           <p className="text-[10px]" style={{ color: "#7a5a40" }}>
-            Giảm đến 40% cho kỳ nghỉ mùa đông 2024
+            {promoDesc ?? "Giảm đến 40% cho kỳ nghỉ mùa đông 2024"}
           </p>
         </div>
         <span

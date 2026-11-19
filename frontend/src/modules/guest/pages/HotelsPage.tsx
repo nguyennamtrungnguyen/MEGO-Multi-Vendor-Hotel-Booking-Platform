@@ -83,7 +83,6 @@ export const HotelsPage = () => {
 
     const policiesParam = searchParams.get("policies");
     const policies = policiesParam ? policiesParam.split(",") : [];
-
     const priceRange = searchParams.get("priceRange") || undefined;
     const minPriceParam = searchParams.get("minPrice");
     const maxPriceParam = searchParams.get("maxPrice");

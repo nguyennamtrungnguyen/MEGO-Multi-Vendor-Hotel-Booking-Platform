@@ -2,27 +2,42 @@ import React from "react";
 import { Link } from "react-router-dom";
 
 // ══════════════════════════════════════════════════════════════════════════════
-// NEW YEAR FORM WRAPPER — Khu vực bên phải (Champagne & Deep Blue)
+// NEW YEAR FORM WRAPPER — Khu vực bên phải (Đỏ & Gold)
 // ══════════════════════════════════════════════════════════════════════════════
 
-interface NewYearFormWrapperProps {
+export interface NewYearFormWrapperProps {
   children: React.ReactNode;
+  title?: string;
+  subtitle?: React.ReactNode;
+  badgeText?: string;
   registerLink?: string;
   showRegisterLink?: boolean;
   year?: number;
+  linkPrompt?: string;
+  linkText?: string;
+  linkTo?: string;
+  footerText?: string;
 }
 
 export const NewYearFormWrapper: React.FC<NewYearFormWrapperProps> = ({
   children,
+  title = "Đăng nhập",
+  subtitle,
+  badgeText,
   registerLink = "/register",
   showRegisterLink = true,
   year = new Date().getFullYear(),
+  linkPrompt = "Chưa có tài khoản?",
+  linkText = "Đăng ký ngay",
+  linkTo,
+  footerText,
 }) => {
+  const finalLinkTo = linkTo ?? registerLink;
   return (
     <div
       className="relative flex flex-col justify-center min-h-full overflow-hidden"
       style={{
-        background: "linear-gradient(160deg, #0d1a2e 0%, #1a2a4a 50%, #0a0818 100%)",
+        background: "linear-gradient(160deg, #A71925 0%, #C51D2E 48%, #7A0D16 100%)",
       }}
     >
       {/* Sparkle dots trang trí */}
@@ -53,7 +68,7 @@ export const NewYearFormWrapper: React.FC<NewYearFormWrapperProps> = ({
       />
 
       {/* Form content */}
-      <div className="relative z-10 w-full px-6 sm:px-10 lg:px-12 py-16 flex flex-col justify-center">
+      <div className="relative z-10 w-full px-6 sm:px-10 lg:px-12 py-8 sm:py-10 lg:py-12 flex flex-col justify-center">
         {/* Header New Year */}
         <div className="mb-6 text-center">
           <div
@@ -61,18 +76,22 @@ export const NewYearFormWrapper: React.FC<NewYearFormWrapperProps> = ({
             style={{ background: "rgba(232,201,138,0.1)", borderColor: "rgba(232,201,138,0.25)" }}
           >
             <span>🎆</span>
-            <span style={{ color: "#E8C98A" }}>Happy New Year {year}</span>
+            <span style={{ color: "#E8C98A" }}>{badgeText ?? `Happy New Year ${year}`}</span>
             <span>🎆</span>
           </div>
           <h1
             className="text-2xl sm:text-3xl font-black tracking-tight text-white"
             style={{ fontFamily: "'Playfair Display', Georgia, serif", textShadow: "0 0 20px rgba(232,201,138,0.3)" }}
           >
-            Đăng nhập
+            {title}
           </h1>
           <p className="text-sm mt-1.5" style={{ color: "rgba(255,253,248,0.65)" }}>
-            Chào mừng bạn trở lại với{" "}
-            <span className="font-bold" style={{ color: "#E8C98A" }}>MEGO</span>.
+            {subtitle ?? (
+              <>
+                Chào mừng bạn trở lại với{" "}
+                <span className="font-bold" style={{ color: "#E8C98A" }}>MEGO</span>.
+              </>
+            )}
           </p>
         </div>
 
@@ -87,22 +106,22 @@ export const NewYearFormWrapper: React.FC<NewYearFormWrapperProps> = ({
           {children}
         </div>
 
-        {/* Register link */}
+        {/* Register / Login link */}
         {showRegisterLink && (
           <p className="text-center text-xs mt-4" style={{ color: "rgba(255,253,248,0.5)" }}>
-            Chưa có tài khoản?{" "}
+            {linkPrompt}{" "}
             <Link
-              to={registerLink}
+              to={finalLinkTo}
               className="font-bold hover:underline transition-colors"
               style={{ color: "#E8C98A" }}
             >
-              Đăng ký ngay
+              {linkText}
             </Link>
           </p>
         )}
 
         <p className="text-center text-[10px] mt-3" style={{ color: "rgba(255,253,248,0.25)" }}>
-          🥂 Happy New Year {year} from MEGO Team
+          {footerText ?? `🥂 Happy New Year ${year} from MEGO Team`}
         </p>
       </div>
     </div>

@@ -22,8 +22,19 @@ import PaymentSecurityPage from "../components/policies/pages/PaymentSecurityPag
 import OperatingRegulationsPage from "../components/policies/pages/OperatingRegulationsPage";
 import SitemapPage from "../modules/guest/pages/SitemapPage";
 import CheckInPassPage from "../modules/guest/pages/CheckInPassPage";
+import AuthLayout from "../components/layout/AuthLayout";
 
 export const guestRoutes: RouteObject[] = [
+  {
+    path: "/login",
+    element: <AuthLayout />,
+    children: [{ index: true, element: <LoginPage /> }],
+  },
+  {
+    path: "/register",
+    element: <AuthLayout />,
+    children: [{ index: true, element: <RegisterPage /> }],
+  },
   {
     path: "/",
     element: <MainLayout />,
@@ -67,14 +78,6 @@ export const guestRoutes: RouteObject[] = [
             <MyBookingsPage />
           </ProtectedRoute>
         ),
-      },
-      {
-        path: "login",
-        element: <LoginPage />,
-      },
-      {
-        path: "register",
-        element: <RegisterPage />,
       },
       {
         path: "forgot-password",

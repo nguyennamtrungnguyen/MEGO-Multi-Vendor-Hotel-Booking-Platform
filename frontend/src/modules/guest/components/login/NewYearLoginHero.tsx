@@ -1,14 +1,24 @@
 import React, { useEffect, useRef } from "react";
 
 // ══════════════════════════════════════════════════════════════════════════════
-// NEW YEAR LOGIN HERO — Khu vực bên trái (Champagne & Gold)
+// NEW YEAR LOGIN HERO — Khu vực bên trái (Đỏ & Gold)
 // ══════════════════════════════════════════════════════════════════════════════
 
-interface NewYearLoginHeroProps {
+export interface NewYearLoginHeroProps {
   year?: number;
+  title?: string;
+  subtitle?: string;
+  promoTitle?: string;
+  promoDesc?: string;
 }
 
-export const NewYearLoginHero: React.FC<NewYearLoginHeroProps> = ({ year = new Date().getFullYear() }) => {
+export const NewYearLoginHero: React.FC<NewYearLoginHeroProps> = ({
+  year = new Date().getFullYear(),
+  title = "Chào mừng bạn trở lại!",
+  subtitle = "Năm mới, hành trình mới cùng MEGO",
+  promoTitle = "Ưu đãi Năm Mới đặc biệt",
+  promoDesc,
+}) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Fireworks / particles animation
@@ -57,7 +67,7 @@ export const NewYearLoginHero: React.FC<NewYearLoginHeroProps> = ({ year = new D
 
     let frame = 0;
     const draw = () => {
-      ctx.fillStyle = "rgba(10,8,30,0.18)";
+      ctx.fillStyle = "rgba(122,13,22,0.18)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       frame++;
@@ -94,7 +104,7 @@ export const NewYearLoginHero: React.FC<NewYearLoginHeroProps> = ({ year = new D
   return (
     <div
       className="relative w-full h-full min-h-[580px] lg:min-h-[660px] rounded-3xl overflow-hidden flex flex-col select-none"
-      style={{ background: "linear-gradient(135deg, #0a0818 0%, #1a1035 50%, #0d1a2e 100%)" }}
+      style={{ background: "linear-gradient(135deg, #7A0D16 0%, #B51525 48%, #DC1F32 100%)" }}
     >
       {/* Fireworks canvas */}
       <canvas
@@ -159,10 +169,10 @@ export const NewYearLoginHero: React.FC<NewYearLoginHeroProps> = ({ year = new D
               className="text-xl font-black"
               style={{ color: "#FFFDF8", fontFamily: "'Playfair Display', Georgia, serif" }}
             >
-              Chào mừng bạn trở lại!
+              {title}
             </p>
             <p className="text-xs mt-1" style={{ color: "rgba(255,253,248,0.6)" }}>
-              Năm mới, hành trình mới cùng MEGO
+              {subtitle}
             </p>
           </div>
           <span className="text-4xl" style={{ filter: "drop-shadow(0 0 8px rgba(232,201,138,0.5))" }}>🎆</span>
@@ -206,10 +216,10 @@ export const NewYearLoginHero: React.FC<NewYearLoginHeroProps> = ({ year = new D
         <span className="text-xl">🎉</span>
         <div className="flex-1 min-w-0">
           <p className="text-xs font-bold" style={{ color: "#E8C98A" }}>
-            Ưu đãi Năm Mới đặc biệt
+            {promoTitle}
           </p>
           <p className="text-[10px]" style={{ color: "rgba(255,253,248,0.5)" }}>
-            Giảm đến 50% cho kỳ nghỉ đầu năm {year}
+            {promoDesc ?? `Giảm đến 50% cho kỳ nghỉ đầu năm ${year}`}
           </p>
         </div>
         <span

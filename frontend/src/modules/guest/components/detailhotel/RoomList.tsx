@@ -14,7 +14,12 @@ interface RoomListProps {
   onSelectRoom: (room: HotelRoom, quantity: number) => void;
 }
 
-type RoomFilterTab = "all" | "breakfast" | "cancellation" | "family";
+type RoomFilterTab = "all" | "standard" | "king" | "cancellation";
+
+const isKingRoom = (room: HotelRoom) =>
+  `${room.name} ${room.bedType ?? ""} ${room.subTitle ?? ""}`
+    .toLowerCase()
+    .includes("king");
 
 export const RoomList = ({
   hotelId,
@@ -30,9 +35,9 @@ export const RoomList = ({
 
   const filteredRooms = useMemo(() => {
     return rooms.filter((room) => {
-      if (activeTab === "breakfast") return room.breakfastIncluded;
+      if (activeTab === "standard") return !isKingRoom(room);
+      if (activeTab === "king") return isKingRoom(room);
       if (activeTab === "cancellation") return room.freeCancellation;
-      if (activeTab === "family") return room.maxGuests >= 3;
       return true;
     });
   }, [rooms, activeTab]);
@@ -65,29 +70,29 @@ export const RoomList = ({
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab("breakfast")}
+            onClick={() => setActiveTab("standard")}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1 ${
-              activeTab === "breakfast"
+              activeTab === "standard"
                 ? "bg-white text-[#1677FF] shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            {activeTab === "breakfast" && <Check className="w-3 h-3 text-[#1677FF]" />}
-            Bao gồm bữa sáng
+            {activeTab === "standard" && <Check className="w-3 h-3 text-[#1677FF]" />}
+            Phòng tiêu chuẩn ({rooms.filter((room) => !isKingRoom(room)).length})
           </button>
-      
           <button
             type="button"
-            onClick={() => setActiveTab("family")}
+            onClick={() => setActiveTab("king")}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1 ${
-              activeTab === "family"
+              activeTab === "king"
                 ? "bg-white text-[#1677FF] shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            {activeTab === "family" && <Check className="w-3 h-3 text-[#1677FF]" />}
-            Gia đình (3+)
+            {activeTab === "king" && <Check className="w-3 h-3 text-[#1677FF]" />}
+            Phòng King size ({rooms.filter(isKingRoom).length})
           </button>
+         
         </div>
       </div>
 
