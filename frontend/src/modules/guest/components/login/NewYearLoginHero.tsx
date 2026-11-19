@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 
 // ══════════════════════════════════════════════════════════════════════════════
-// NEW YEAR LOGIN HERO — Khu vực bên trái (Champagne & Gold)
+// NEW YEAR LOGIN HERO — Khu vực bên trái (Đỏ & Gold)
 // ══════════════════════════════════════════════════════════════════════════════
 
 interface NewYearLoginHeroProps {
@@ -57,7 +57,7 @@ export const NewYearLoginHero: React.FC<NewYearLoginHeroProps> = ({ year = new D
 
     let frame = 0;
     const draw = () => {
-      ctx.fillStyle = "rgba(10,8,30,0.18)";
+      ctx.fillStyle = "rgba(122,13,22,0.18)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       frame++;
@@ -94,7 +94,7 @@ export const NewYearLoginHero: React.FC<NewYearLoginHeroProps> = ({ year = new D
   return (
     <div
       className="relative w-full h-full min-h-[580px] lg:min-h-[660px] rounded-3xl overflow-hidden flex flex-col select-none"
-      style={{ background: "linear-gradient(135deg, #0a0818 0%, #1a1035 50%, #0d1a2e 100%)" }}
+      style={{ background: "linear-gradient(135deg, #7A0D16 0%, #B51525 48%, #DC1F32 100%)" }}
     >
       {/* Fireworks canvas */}
       <canvas

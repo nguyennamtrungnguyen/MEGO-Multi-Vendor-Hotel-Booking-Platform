@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 
 // ══════════════════════════════════════════════════════════════════════════════
-// NEW YEAR FORM WRAPPER — Khu vực bên phải (Champagne & Deep Blue)
+// NEW YEAR FORM WRAPPER — Khu vực bên phải (Đỏ & Gold)
 // ══════════════════════════════════════════════════════════════════════════════
 
 interface NewYearFormWrapperProps {
@@ -22,7 +22,7 @@ export const NewYearFormWrapper: React.FC<NewYearFormWrapperProps> = ({
     <div
       className="relative flex flex-col justify-center min-h-full overflow-hidden"
       style={{
-        background: "linear-gradient(160deg, #0d1a2e 0%, #1a2a4a 50%, #0a0818 100%)",
+        background: "linear-gradient(160deg, #A71925 0%, #C51D2E 48%, #7A0D16 100%)",
       }}
     >
       {/* Sparkle dots trang trí */}
