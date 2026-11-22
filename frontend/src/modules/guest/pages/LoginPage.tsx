@@ -4,11 +4,12 @@ import { toast } from "react-toastify";
 import {
   LoginHero,
   LoginForm,
-  ChristmasFormWrapper,
   ChristmasLoginHero,
-  NewYearFormWrapper,
+  ChristmasFormWrapper,
   NewYearLoginHero,
-  getSeasonalTheme,
+  NewYearFormWrapper,
+  FestivalAuthWrapper,
+  FestivalAuthHero,
 } from "../components/login";
 import { useAppDispatch, useAppSelector } from "../../../stores/store";
 import { loginSuccess } from "../../../stores/authSlice";
@@ -17,17 +18,18 @@ import {
   AuthApiError,
   getPostLoginPath,
 } from "../../../services/auth.service";
+import { useTheme } from "../../../contexts/ThemeContext";
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
+  const { isFestival, currentEvent } = useTheme();
 
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const seasonalTheme = getSeasonalTheme();
 
   // Redirect nội bộ (nếu có) — getPostLoginPath sẽ chặn open redirect
   const explicitRedirect =
@@ -35,7 +37,7 @@ export const LoginPage: React.FC = () => {
     (location.state as { from?: string } | undefined)?.from ||
     null;
 
-  // Redirect if already authenticated (bao gồm ngay sau khi đăng nhập thành công)
+  // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated) {
       navigate(getPostLoginPath(user?.role, explicitRedirect), {
@@ -45,9 +47,9 @@ export const LoginPage: React.FC = () => {
   }, [isAuthenticated, user?.role, navigate, explicitRedirect]);
 
   useEffect(() => {
-    document.title = "Đăng nhập tài khoản | MeGo Khách sạn & Resort";
+    document.title = `Đăng nhập tài khoản | ${isFestival ? currentEvent.name : "MeGo Khách sạn & Resort"}`;
     window.scrollTo(0, 0);
-  }, []);
+  }, [isFestival, currentEvent.name]);
 
   // Form submit handler — POST /api/auth/login
   const handleLoginSubmit = async (values: {
@@ -68,13 +70,11 @@ export const LoginPage: React.FC = () => {
         autoClose: 3000,
       });
 
-      // Effect phía trên sẽ điều hướng theo redirect / vai trò
       dispatch(loginSuccess({ user: AuthService.toAuthUser(res), token: res.jwt }));
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Đăng nhập thất bại.";
 
-      // 403 + chưa xác minh email → gửi lại OTP và chuyển sang trang xác minh
       if (
         err instanceof AuthApiError &&
         err.status === 403 &&
@@ -84,7 +84,7 @@ export const LoginPage: React.FC = () => {
           await AuthService.resendOtp(email);
           toast.info("Tài khoản chưa xác minh. Mã OTP mới đã được gửi tới email của bạn.");
         } catch {
-          // Vẫn chuyển trang — người dùng có thể bấm "Gửi lại" tại đó
+          // Vẫn chuyển trang
         }
         const params = new URLSearchParams({ email });
         if (explicitRedirect) params.set("redirect", explicitRedirect);
@@ -111,45 +111,108 @@ export const LoginPage: React.FC = () => {
     );
   };
 
-  return (
-    <div className="relative min-h-[calc(100vh-140px)] bg-gradient-to-br from-[#EEF2FF] via-[#F4F6FC] to-[#E0EAFF] py-6 sm:py-10 lg:py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center overflow-hidden">
-      {/* Ambient Decorative Glow */}
-      <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-blue-400/15 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-indigo-400/15 blur-3xl" />
+  const registerUrl = `/register${searchParams.toString() ? `?${searchParams.toString()}` : ""}`;
+  const isChristmas = isFestival && currentEvent.id === "christmas";
+  const isNewYear = isFestival && (currentEvent.id === "new_year" || currentEvent.id === "tet");
 
-      <div className="relative z-10 w-full max-w-[1240px] bg-white/95 backdrop-blur-xl rounded-[32px] border border-white/80 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12)] overflow-hidden grid grid-cols-1 lg:grid-cols-[1.12fr_1fr] items-stretch">
+  return (
+    <div
+      className="relative min-h-[calc(100vh-140px)] py-6 sm:py-10 lg:py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center overflow-hidden transition-colors duration-300"
+      style={{
+        backgroundColor: "var(--bg-page)",
+      }}
+    >
+      {/* Ambient Decorative Glow */}
+      <div
+        className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full blur-3xl opacity-20"
+        style={{ backgroundColor: isFestival ? currentEvent.accentColor : "#3B82F6" }}
+      />
+      <div
+        className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full blur-3xl opacity-20"
+        style={{ backgroundColor: isFestival ? currentEvent.colors.primary : "#6366F1" }}
+      />
+
+      <div
+        className="relative z-10 w-full max-w-[1240px] rounded-[32px] border shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12)] overflow-hidden grid grid-cols-1 lg:grid-cols-[1.12fr_1fr] items-stretch transition-colors"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderColor: isFestival ? currentEvent.colors.borderColor : "var(--border-default)",
+        }}
+      >
         {/* ── Cột trái (~53%): Brand Hero Banner ── */}
         <div className="hidden lg:block p-3.5">
-          {seasonalTheme === "christmas"
-            ? <ChristmasLoginHero />
-            : seasonalTheme === "lunar-new-year" || seasonalTheme === "new-year"
-              ? <NewYearLoginHero year={new Date().getFullYear()} />
-              : <LoginHero />}
+          {isChristmas ? (
+            <ChristmasLoginHero />
+          ) : isNewYear ? (
+            <NewYearLoginHero />
+          ) : isFestival ? (
+            <FestivalAuthHero />
+          ) : (
+            <LoginHero />
+          )}
         </div>
 
-        {/* ── Cột phải (~47%): Login Form (2-Step Progressive UI) ── */}
-        {seasonalTheme === "christmas" || seasonalTheme === "lunar-new-year" || seasonalTheme === "new-year" ? (
-          seasonalTheme === "christmas" ? (
-            <ChristmasFormWrapper registerLink={`/register${searchParams.toString() ? `?${searchParams.toString()}` : ""}`}>
-              <LoginForm isLoading={isLoading} errorMessage={errorMessage} onSubmit={handleLoginSubmit} onSocialClick={handleSocialClick} registerLink={`/register${searchParams.toString() ? `?${searchParams.toString()}` : ""}`} showRegisterLink={false} />
-            </ChristmasFormWrapper>
-          ) : (
-            <NewYearFormWrapper year={new Date().getFullYear()} registerLink={`/register${searchParams.toString() ? `?${searchParams.toString()}` : ""}`}>
-              <LoginForm isLoading={isLoading} errorMessage={errorMessage} onSubmit={handleLoginSubmit} onSocialClick={handleSocialClick} registerLink={`/register${searchParams.toString() ? `?${searchParams.toString()}` : ""}`} showRegisterLink={false} />
-            </NewYearFormWrapper>
-          )
+        {/* ── Cột phải (~47%): Login Form ── */}
+        {isChristmas ? (
+          <ChristmasFormWrapper
+            title="Đăng nhập tài khoản"
+            badgeText="Giáng Sinh An Lành"
+            linkPrompt="Chưa có tài khoản MeGo?"
+            linkText="Đăng ký nhận ngay 500 điểm"
+            linkTo={registerUrl}
+          >
+            <LoginForm
+              isLoading={isLoading}
+              errorMessage={errorMessage}
+              onSubmit={handleLoginSubmit}
+              onSocialClick={handleSocialClick}
+              registerLink={registerUrl}
+              showRegisterLink={false}
+            />
+          </ChristmasFormWrapper>
+        ) : isNewYear ? (
+          <NewYearFormWrapper
+            title="Đăng nhập tài khoản"
+            badgeText="Chào Năm Mới Rực Rỡ"
+            linkPrompt="Chưa có tài khoản MeGo?"
+            linkText="Đăng ký nhận ngay 500 điểm"
+            linkTo={registerUrl}
+          >
+            <LoginForm
+              isLoading={isLoading}
+              errorMessage={errorMessage}
+              onSubmit={handleLoginSubmit}
+              onSocialClick={handleSocialClick}
+              registerLink={registerUrl}
+              showRegisterLink={false}
+            />
+          </NewYearFormWrapper>
+        ) : isFestival ? (
+          <FestivalAuthWrapper
+            title="Đăng nhập tài khoản"
+            linkPrompt="Chưa có tài khoản MeGo?"
+            linkText="Đăng ký nhận ngay 500 điểm"
+            linkTo={registerUrl}
+          >
+            <LoginForm
+              isLoading={isLoading}
+              errorMessage={errorMessage}
+              onSubmit={handleLoginSubmit}
+              onSocialClick={handleSocialClick}
+              registerLink={registerUrl}
+              showRegisterLink={false}
+            />
+          </FestivalAuthWrapper>
         ) : (
-        <div className="p-6 sm:p-10 lg:p-12 flex flex-col justify-center">
-          <LoginForm
-            isLoading={isLoading}
-            errorMessage={errorMessage}
-            onSubmit={handleLoginSubmit}
-            onSocialClick={handleSocialClick}
-            registerLink={`/register${
-              searchParams.toString() ? `?${searchParams.toString()}` : ""
-            }`}
-          />
-        </div>
+          <div className="p-6 sm:p-10 lg:p-12 flex flex-col justify-center">
+            <LoginForm
+              isLoading={isLoading}
+              errorMessage={errorMessage}
+              onSubmit={handleLoginSubmit}
+              onSocialClick={handleSocialClick}
+              registerLink={registerUrl}
+            />
+          </div>
         )}
       </div>
     </div>

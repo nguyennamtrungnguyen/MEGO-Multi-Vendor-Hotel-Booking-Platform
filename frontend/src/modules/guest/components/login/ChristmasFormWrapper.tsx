@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+import { useTheme } from "../../../../contexts/ThemeContext";
 
 // ══════════════════════════════════════════════════════════════════════════════
 // CHRISTMAS FORM WRAPPER — Khu vực bên phải (Burgundy Christmas Login)
-// Bọc bên ngoài LoginForm với background và hiệu ứng Giáng Sinh
+// Bọc bên ngoài LoginForm với background và hiệu ứng Giáng Sinh chuẩn đẹp
 // ══════════════════════════════════════════════════════════════════════════════
 
 export interface ChristmasFormWrapperProps {
@@ -33,6 +34,7 @@ export const ChristmasFormWrapper: React.FC<ChristmasFormWrapperProps> = ({
 }) => {
   const finalLinkTo = linkTo ?? registerLink;
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { isDark } = useTheme();
 
   // Hiệu ứng tuyết rơi nhẹ trên khu vực bên phải
   useEffect(() => {
@@ -63,7 +65,7 @@ export const ChristmasFormWrapper: React.FC<ChristmasFormWrapperProps> = ({
         y: Math.random() * (canvas.height || 800),
         r: Math.random() * 2.5 + 0.5,
         speed: Math.random() * 0.5 + 0.15,
-        opacity: Math.random() * 0.3 + 0.1,
+        opacity: Math.random() * 0.35 + 0.15,
         drift: (Math.random() - 0.5) * 0.2,
       });
     }
@@ -93,9 +95,11 @@ export const ChristmasFormWrapper: React.FC<ChristmasFormWrapperProps> = ({
 
   return (
     <div
-      className="relative flex flex-col justify-center min-h-full overflow-hidden"
+      className="relative flex flex-col justify-center min-h-full overflow-hidden transition-colors duration-300"
       style={{
-        background: "linear-gradient(160deg, #8F101C 0%, #A71925 45%, #6B0D14 100%)",
+        background: isDark
+          ? "linear-gradient(160deg, #5A0810 0%, #7A101A 45%, #3D0509 100%)"
+          : "linear-gradient(160deg, #8F101C 0%, #A71925 45%, #6B0D14 100%)",
       }}
     >
       {/* Snow canvas */}
@@ -105,27 +109,27 @@ export const ChristmasFormWrapper: React.FC<ChristmasFormWrapperProps> = ({
       />
 
       {/* Họa tiết bông tuyết trang trí góc */}
-      <SnowflakeDecor className="absolute top-6 right-6 w-20 h-20 opacity-10 z-10" />
-      <SnowflakeDecor className="absolute bottom-16 left-4 w-16 h-16 opacity-8 z-10 rotate-45" />
-      <SnowflakeDecor className="absolute top-1/3 left-2 w-12 h-12 opacity-6 z-10" />
-      <SnowflakeDecor className="absolute bottom-1/3 right-2 w-14 h-14 opacity-8 z-10 rotate-30" />
+      <SnowflakeDecor className="absolute top-6 right-6 w-20 h-20 opacity-15 z-10 pointer-events-none" />
+      <SnowflakeDecor className="absolute bottom-16 left-4 w-16 h-16 opacity-10 z-10 rotate-45 pointer-events-none" />
+      <SnowflakeDecor className="absolute top-1/3 left-2 w-12 h-12 opacity-8 z-10 pointer-events-none" />
+      <SnowflakeDecor className="absolute bottom-1/3 right-2 w-14 h-14 opacity-10 z-10 rotate-30 pointer-events-none" />
 
       {/* Cây thông góc trang trí */}
-      <div className="absolute bottom-0 right-0 opacity-8 z-10 pointer-events-none">
+      <div className="absolute bottom-0 right-0 opacity-15 z-10 pointer-events-none">
         <svg viewBox="0 0 60 90" width={60} height={90} fill="none">
-          <rect x="23" y="78" width="14" height="12" rx="2" fill="rgba(36,76,59,0.4)" />
-          <polygon points="4,82 30,52 56,82" fill="rgba(36,76,59,0.3)" />
-          <polygon points="8,62 30,36 52,62" fill="rgba(36,76,59,0.3)" />
-          <polygon points="12,44 30,18 48,44" fill="rgba(36,76,59,0.4)" />
-          <polygon points="16,28 30,4 44,28" fill="rgba(36,76,59,0.4)" />
+          <rect x="23" y="78" width="14" height="12" rx="2" fill="rgba(36,76,59,0.5)" />
+          <polygon points="4,82 30,52 56,82" fill="rgba(36,76,59,0.4)" />
+          <polygon points="8,62 30,36 52,62" fill="rgba(36,76,59,0.4)" />
+          <polygon points="12,44 30,18 48,44" fill="rgba(36,76,59,0.5)" />
+          <polygon points="16,28 30,4 44,28" fill="rgba(36,76,59,0.5)" />
         </svg>
       </div>
-      <div className="absolute bottom-0 left-0 opacity-8 z-10 pointer-events-none">
+      <div className="absolute bottom-0 left-0 opacity-12 z-10 pointer-events-none">
         <svg viewBox="0 0 50 75" width={50} height={75} fill="none">
-          <rect x="19" y="64" width="12" height="11" rx="2" fill="rgba(36,76,59,0.3)" />
-          <polygon points="3,68 25,42 47,68" fill="rgba(36,76,59,0.25)" />
-          <polygon points="6,52 25,30 44,52" fill="rgba(36,76,59,0.25)" />
-          <polygon points="10,36 25,15 40,36" fill="rgba(36,76,59,0.3)" />
+          <rect x="19" y="64" width="12" height="11" rx="2" fill="rgba(36,76,59,0.4)" />
+          <polygon points="3,68 25,42 47,68" fill="rgba(36,76,59,0.35)" />
+          <polygon points="6,52 25,30 44,52" fill="rgba(36,76,59,0.35)" />
+          <polygon points="10,36 25,15 40,36" fill="rgba(36,76,59,0.4)" />
         </svg>
       </div>
 
@@ -135,37 +139,47 @@ export const ChristmasFormWrapper: React.FC<ChristmasFormWrapperProps> = ({
       </div>
 
       {/* Form content */}
-      <div className="relative z-30 w-full px-6 sm:px-10 lg:px-12 py-8 sm:py-10 lg:py-12 flex flex-col justify-center">
+      <div className="relative z-30 w-full px-5 sm:px-9 lg:px-12 py-8 sm:py-10 flex flex-col justify-center">
         {/* Header Christmas */}
-        <div className="mb-6 text-center">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold mb-3"
-            style={{ background: "rgba(232,201,138,0.15)", borderColor: "rgba(232,201,138,0.3)", border: "1px solid" }}>
+        <div className="mb-5 text-center">
+          <div
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold mb-3 shadow-xs"
+            style={{
+              background: "rgba(232,201,138,0.2)",
+              borderColor: "rgba(232,201,138,0.45)",
+              border: "1px solid",
+            }}
+          >
             <span>🎄</span>
-            <span style={{ color: "#E8C98A" }}>{badgeText}</span>
+            <span style={{ color: "#FFD700" }}>{badgeText}</span>
             <span>🎄</span>
           </div>
           <h1
-            className="text-2xl sm:text-3xl font-black tracking-tight text-white"
-            style={{ fontFamily: "'Playfair Display', Georgia, serif", textShadow: "0 2px 8px rgba(0,0,0,0.3)" }}
+            className="text-2xl sm:text-3xl font-black tracking-tight text-white drop-shadow-sm"
+            style={{
+              fontFamily: "'Playfair Display', Georgia, serif",
+              textShadow: "0 2px 10px rgba(0,0,0,0.4)",
+            }}
           >
             {title}
           </h1>
-          <p className="text-sm mt-1.5" style={{ color: "rgba(255,253,248,0.75)" }}>
+          <p className="text-xs sm:text-sm mt-1.5 font-medium" style={{ color: "rgba(255,253,248,0.85)" }}>
             {subtitle ?? (
               <>
                 Chào mừng bạn trở lại với{" "}
-                <span className="font-bold" style={{ color: "#E8C98A" }}>MEGO</span>.
+                <span className="font-extrabold text-[#FFD700]">MEGO</span>.
               </>
             )}
           </p>
         </div>
 
-        {/* Form box */}
+        {/* Form box — Đảm bảo chữ và nền có độ tương phản cao, chữ dễ thấy */}
         <div
-          className="rounded-3xl p-6 sm:p-8 shadow-2xl backdrop-blur-sm"
+          className="rounded-3xl p-5 sm:p-7 shadow-2xl backdrop-blur-md transition-colors christmas-form-box"
           style={{
-            background: "rgba(255,253,248,0.97)",
-            border: "1px solid rgba(232,201,138,0.3)",
+            background: isDark ? "rgba(18, 12, 14, 0.98)" : "rgba(255, 253, 248, 0.98)",
+            border: "1.5px solid rgba(232, 201, 138, 0.45)",
+            boxShadow: "0 20px 50px rgba(0,0,0,0.4)",
           }}
         >
           {children}
@@ -173,12 +187,12 @@ export const ChristmasFormWrapper: React.FC<ChristmasFormWrapperProps> = ({
 
         {/* Register / Login link */}
         {showRegisterLink && (
-          <p className="text-center text-xs mt-4" style={{ color: "rgba(255,253,248,0.65)" }}>
+          <p className="text-center text-xs mt-4 font-medium" style={{ color: "rgba(255,253,248,0.85)" }}>
             {linkPrompt}{" "}
             <Link
               to={finalLinkTo}
-              className="font-bold hover:underline transition-colors"
-              style={{ color: "#E8C98A" }}
+              className="font-extrabold hover:underline underline-offset-2 transition-colors ml-1"
+              style={{ color: "#FFD700" }}
             >
               {linkText}
             </Link>
@@ -186,7 +200,7 @@ export const ChristmasFormWrapper: React.FC<ChristmasFormWrapperProps> = ({
         )}
 
         {/* Footer merry christmas */}
-        <p className="text-center text-[10px] mt-3" style={{ color: "rgba(255,253,248,0.35)" }}>
+        <p className="text-center text-[10.5px] mt-2 font-medium" style={{ color: "rgba(255,253,248,0.6)" }}>
           {footerText}
         </p>
       </div>

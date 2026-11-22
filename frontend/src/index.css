@@ -1,7 +1,10 @@
 @import "tailwindcss";
 
-/* Tailwind v4: cấu hình dark mode dùng class .dark trên <html> */
+/* Tailwind v4: cau hinh dark mode dung class .dark tren <html> */
 @variant dark (&:where(.dark, .dark *));
+
+/* Import festival theme */
+@import "./festival.css";
 
 /* ============================================================================
    MEGO LUXURY HOSPITALITY DESIGN SYSTEM — SINGLE SOURCE OF TRUTH

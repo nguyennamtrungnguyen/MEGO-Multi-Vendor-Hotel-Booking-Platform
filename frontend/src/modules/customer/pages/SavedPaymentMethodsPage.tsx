@@ -100,7 +100,7 @@ export default function SavedPaymentMethodsPage() {
 
   return (
     <AccountLayout>
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
           Phương thức thanh toán
         </h1>
@@ -117,7 +117,7 @@ export default function SavedPaymentMethodsPage() {
         >
           Thêm thẻ mới
         </Button>
-      </header>
+      </div>
 
       <section className="mb-5 flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/70 p-3.5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-[#0F62FE]">

@@ -1,0 +1,456 @@
+/* ==========================================================================
+   FESTIVAL & DAILY THEME CSS - CẬP NHẬT THEO NGÀY TRONG NĂM
+   Được kích hoạt khi <html class="festival"> và tương ứng festival-[event]
+   Tối ưu độ tương phản, nền và chữ sắc nét dễ nhìn, animation mượt mà
+   ========================================================================== */
+
+/* ── 1. Keyframe Animations ── */
+@keyframes festivalSwing {
+  0%   { transform: rotate(-7deg); }
+  100% { transform: rotate(7deg); }
+}
+
+@keyframes festivalGlow {
+  0%   { opacity: 0.75; transform: scale(0.92); filter: drop-shadow(0 0 4px rgba(255,215,0,0.4)); }
+  100% { opacity: 1;    transform: scale(1.12); filter: drop-shadow(0 0 10px rgba(255,215,0,0.8)); }
+}
+
+@keyframes festivalSlideGrad {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes festivalShimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes festivalSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes festivalFloat {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  50%       { transform: translateY(-8px) rotate(1deg); }
+}
+
+@keyframes festivalPulse {
+  0%, 100% { box-shadow: 0 0 6px 1px rgba(255, 160, 0, 0.35); }
+  50%       { box-shadow: 0 0 18px 5px rgba(255, 215, 0, 0.65); }
+}
+
+@keyframes festivalHeartBeat {
+  0%, 100% { transform: scale(1); }
+  25%       { transform: scale(1.1); }
+  50%       { transform: scale(0.95); }
+  75%       { transform: scale(1.08); }
+}
+
+@keyframes festivalTextGlow {
+  0%, 100% { text-shadow: 0 0 4px rgba(255, 215, 0, 0.4); }
+  50%       { text-shadow: 0 0 14px rgba(255, 215, 0, 0.8), 0 0 24px rgba(255, 140, 0, 0.4); }
+}
+
+@keyframes festivalSlideDown {
+  from { transform: translateY(-100%); opacity: 0; }
+  to   { transform: translateY(0);     opacity: 1; }
+}
+
+@keyframes festivalFadeIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes festivalBounce {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-5px); }
+}
+
+@keyframes festivalRainbow {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* ── 2. Utility Helper Classes ── */
+.festival-float     { animation: festivalFloat 3.5s ease-in-out infinite; }
+.festival-bounce    { animation: festivalBounce 1.5s ease-in-out infinite; }
+.festival-spin      { animation: festivalSpin 4s linear infinite; }
+.festival-glow      { animation: festivalTextGlow 3s ease-in-out infinite; }
+.festival-pulse     { animation: festivalPulse 2.5s ease-in-out infinite; }
+.festival-heartbeat { animation: festivalHeartBeat 1.8s ease-in-out infinite; }
+
+.festival-notice-bar {
+  animation: festivalSlideDown 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+/* ── 3. Chỉnh sửa Nền & Chữ toàn cục (Typography & Background Contrast) ── */
+
+/* Header trong chế độ sự kiện (Chỉ áp dụng cho thanh điều hướng Site Header chính) */
+html.festival header.site-header {
+  background: var(--header-bg) !important;
+  border-bottom: 2px solid var(--border-default) !important;
+  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.12) !important;
+  position: relative;
+}
+
+/* Viền gradient chạy dưới Header */
+html.festival header.site-header::after {
+  content: "";
+  position: absolute;
+  bottom: -2px; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #FF4500, #FFD700, #FF8C00, #FF1493, #7FFF00, #00CED1, #FF4500);
+  background-size: 300% 100%;
+  animation: festivalSlideGrad 4s linear infinite;
+  z-index: 50;
+}
+
+/* Chữ trong Header: Sắc nét, tương phản cao, dễ nhìn */
+html.festival header.site-header nav a,
+html.festival header.site-header a[class*="text-"] {
+  font-weight: 600;
+  transition: color 0.2s ease, text-shadow 0.2s ease;
+}
+
+/* Hiệu ứng di chuột lên link trong header */
+html.festival header.site-header nav a:hover {
+  text-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
+}
+
+/* Nền và nội dung trang */
+html.festival body {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Thẻ Card sự kiện: Bo viền tinh tế, nổi bật trên nền */
+html.festival .rounded-2xl,
+html.festival .rounded-xl,
+html.festival .rounded-3xl {
+  border-color: var(--border-default) !important;
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+html.festival .rounded-2xl:hover,
+html.festival .rounded-xl:hover {
+  border-color: var(--brand-accent) !important;
+  box-shadow: 0 10px 30px -4px rgba(0, 0, 0, 0.15) !important;
+  transform: translateY(-3px);
+}
+
+/* Nút CTA chính (Primary button) */
+html.festival button[class*="bg-primary"],
+html.festival a[class*="bg-primary"],
+html.festival .btn-primary {
+  box-shadow: 0 4px 14px 0 rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+html.festival button[class*="bg-primary"]:hover,
+html.festival a[class*="bg-primary"]:hover {
+  transform: translateY(-1.5px);
+  box-shadow: 0 6px 20px 2px rgba(0, 0, 0, 0.25);
+}
+
+/* Chân trang Footer trong Festival Mode */
+html.festival footer {
+  border-top: 2px solid var(--border-default) !important;
+  position: relative;
+  transition: background-color 0.3s ease;
+}
+
+/* ── 4. Tùy biến chi tiết cho ĐĂNG NHẬP, ĐĂNG KÝ VÀ CỔNG ĐỐI TÁC ── */
+
+/* Khung bọc Card Auth lớn */
+html.festival .max-w-\[1240px\] {
+  box-shadow: 0 24px 60px -15px rgba(0, 0, 0, 0.25), 0 0 25px 2px rgba(255, 215, 0, 0.12) !important;
+  border-color: var(--border-default) !important;
+}
+
+/* ── Christmas & New Year Form Box Styling ── */
+.christmas-form-box,
+.newyear-form-box {
+  border: 1.5px solid rgba(232, 201, 138, 0.5) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4), 0 0 25px rgba(232, 201, 138, 0.2) !important;
+}
+
+.christmas-form-box label,
+.newyear-form-box label {
+  color: #1E293B !important;
+  font-weight: 700 !important;
+}
+
+.dark .christmas-form-box label,
+.dark .newyear-form-box label {
+  color: #F8FAFC !important;
+}
+
+.christmas-form-box input:not([type="checkbox"]):not([type="radio"]),
+.newyear-form-box input:not([type="checkbox"]):not([type="radio"]) {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: #CBD5E1 !important;
+}
+
+.dark .christmas-form-box input:not([type="checkbox"]):not([type="radio"]),
+.dark .newyear-form-box input:not([type="checkbox"]):not([type="radio"]) {
+  background-color: #1E293B !important;
+  color: #FFFFFF !important;
+  border-color: #475569 !important;
+}
+
+.christmas-form-box input:focus,
+.newyear-form-box input:focus {
+  border-color: #E8C98A !important;
+  box-shadow: 0 0 0 3px rgba(232, 201, 138, 0.35) !important;
+}
+
+.christmas-form-box button[type="submit"] {
+  background: linear-gradient(135deg, #8F101C 0%, #B22222 50%, #8F101C 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(232, 201, 138, 0.5) !important;
+  box-shadow: 0 4px 18px rgba(143, 16, 28, 0.4) !important;
+}
+
+.christmas-form-box button[type="submit"]:hover {
+  background: linear-gradient(135deg, #A71925 0%, #C0392B 50%, #A71925 100%) !important;
+  box-shadow: 0 6px 25px rgba(232, 201, 138, 0.5) !important;
+}
+
+.newyear-form-box button[type="submit"] {
+  background: linear-gradient(135deg, #B51525 0%, #D4AF37 50%, #8A0E17 100%) !important;
+  color: #FFFFFF !important;
+  font-weight: 800 !important;
+  border: 1px solid rgba(232, 201, 138, 0.6) !important;
+  box-shadow: 0 4px 18px rgba(212, 175, 55, 0.4) !important;
+}
+
+.newyear-form-box button[type="submit"]:hover {
+  background: linear-gradient(135deg, #C51D2E 0%, #FFD700 50%, #A71925 100%) !important;
+  box-shadow: 0 6px 25px rgba(232, 201, 138, 0.6) !important;
+}
+
+/* Đèn Giáng Sinh nhấp nháy */
+.christmas-light {
+  animation: festivalGlow 1.4s ease-in-out infinite alternate;
+}
+
+.christmas-star {
+  animation: festivalStar 3s ease-in-out infinite alternate;
+}
+
+/* Nhãn ô nhập liệu (Labels): Rõ ràng, tương phản cao */
+html.festival label {
+  color: var(--text-primary) !important;
+  font-weight: 700 !important;
+}
+
+/* Ô nhập liệu (Inputs & Textareas): Sắc nét, nền và viền hài hòa */
+html.festival input:not([type="checkbox"]):not([type="radio"]),
+html.festival textarea,
+html.festival select {
+  border-color: var(--border-default) !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+html.festival input:not([type="checkbox"]):not([type="radio"]):focus,
+html.festival textarea:focus,
+html.festival select:focus {
+  border-color: var(--brand-accent) !important;
+  box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.25) !important;
+  outline: none;
+}
+
+/* Nút Submit trong các biểu mẫu Auth & Partner */
+html.festival form button[type="submit"] {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
+  transition: all 0.25s ease !important;
+}
+
+html.festival form button[type="submit"]:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.01) !important;
+  box-shadow: 0 8px 24px rgba(255, 160, 0, 0.35) !important;
+}
+
+/* Dark mode Auth & Partner overrides */
+html.festival.dark input:not([type="checkbox"]):not([type="radio"]),
+html.festival.dark textarea,
+html.festival.dark select {
+  background-color: #1A2639 !important;
+  color: #F8FAFC !important;
+  border-color: #2E405E !important;
+}
+
+html.festival.dark input::placeholder,
+html.festival.dark textarea::placeholder {
+  color: #94A3B8 !important;
+  opacity: 1 !important;
+}
+
+html.festival.dark label {
+  color: #E2E8F0 !important;
+}
+
+/* Cổng Đối Tác (Partner Onboarding Stepper & Cards) */
+html.festival .rounded-3xl.border {
+  border-color: var(--border-default) !important;
+}
+
+html.festival .bg-blue-50 {
+  background-color: rgba(255, 215, 0, 0.12) !important;
+}
+
+/* ── 5. Tùy biến chi tiết theo từng sự kiện ngày (Event Specific Themes) ── */
+
+/* A. Giáng Sinh & Mùa Đông (festival-christmas) */
+html.festival.festival-christmas header {
+  background: rgba(139, 21, 38, 0.95) !important;
+}
+html.festival.festival-christmas header a,
+html.festival.festival-christmas header nav a,
+html.festival.festival-christmas header span {
+  color: #FFF8E7 !important;
+}
+html.festival.festival-christmas header a:hover {
+  color: #FFD700 !important;
+}
+
+/* B. Tết Nguyên Đán (festival-tet) */
+html.festival.festival-tet header {
+  background: rgba(179, 27, 27, 0.96) !important;
+}
+html.festival.festival-tet header a,
+html.festival.festival-tet header nav a,
+html.festival.festival-tet header span {
+  color: #FFF5E1 !important;
+}
+html.festival.festival-tet header a:hover {
+  color: #FFEB3B !important;
+}
+
+/* C. Lễ Tình Nhân Valentine (festival-valentine) */
+html.festival.festival-valentine header {
+  background: rgba(156, 27, 74, 0.95) !important;
+}
+html.festival.festival-valentine header a,
+html.festival.festival-valentine header nav a,
+html.festival.festival-valentine header span {
+  color: #FFF0F5 !important;
+}
+html.festival.festival-valentine header a:hover {
+  color: #FF80AB !important;
+}
+
+/* D. Mùa Hè Rực Rỡ (festival-summer) */
+html.festival.festival-summer header {
+  background: rgba(0, 85, 128, 0.95) !important;
+}
+html.festival.festival-summer header a,
+html.festival.festival-summer header nav a,
+html.festival.festival-summer header span {
+  color: #F0FBFF !important;
+}
+html.festival.festival-summer header a:hover {
+  color: #FFD166 !important;
+}
+
+/* E. Halloween Huyền Bí (festival-halloween) */
+html.festival.festival-halloween header {
+  background: rgba(59, 24, 95, 0.96) !important;
+}
+html.festival.festival-halloween header a,
+html.festival.festival-halloween header nav a,
+html.festival.festival-halloween header span {
+  color: #FFEEDD !important;
+}
+html.festival.festival-halloween header a:hover {
+  color: #FFA726 !important;
+}
+
+/* F. Trung Thu (festival-midautumn) */
+html.festival.festival-midautumn header {
+  background: rgba(28, 35, 64, 0.96) !important;
+}
+html.festival.festival-midautumn header a,
+html.festival.festival-midautumn header nav a,
+html.festival.festival-midautumn header span {
+  color: #FFFDE8 !important;
+}
+html.festival.festival-midautumn header a:hover {
+  color: #FFD700 !important;
+}
+
+/* G. Đại Lễ 30/4 - 1/5 & Giỗ Tổ (festival-liberation) */
+html.festival.festival-liberation header {
+  background: rgba(183, 28, 28, 0.96) !important;
+}
+html.festival.festival-liberation header a,
+html.festival.festival-liberation header nav a,
+html.festival.festival-liberation header span {
+  color: #FFFDE7 !important;
+}
+html.festival.festival-liberation header a:hover {
+  color: #FFD54F !important;
+}
+
+/* H. Chào Năm Mới (festival-newyear) */
+html.festival.festival-newyear header {
+  background: rgba(128, 0, 32, 0.96) !important;
+}
+html.festival.festival-newyear header a,
+html.festival.festival-newyear header nav a,
+html.festival.festival-newyear header span {
+  color: #FFFFFF !important;
+}
+html.festival.festival-newyear header a:hover {
+  color: #FFD700 !important;
+}
+
+/* I. Ngày Phụ Nữ (festival-womenday) */
+html.festival.festival-womenday header {
+  background: rgba(107, 29, 88, 0.95) !important;
+}
+html.festival.festival-womenday header a,
+html.festival.festival-womenday header nav a,
+html.festival.festival-womenday header span {
+  color: #FFFFFF !important;
+}
+html.festival.festival-womenday header a:hover {
+  color: #F48FB1 !important;
+}
+
+/* J. Ngày Thường (festival-daily) */
+html.festival.festival-daily header {
+  background: rgba(15, 34, 61, 0.96) !important;
+}
+html.festival.festival-daily header a,
+html.festival.festival-daily header nav a,
+html.festival.festival-daily header span {
+  color: #FFFFFF !important;
+}
+html.festival.festival-daily header a:hover {
+  color: #D4B483 !important;
+}
+
+/* Dark mode overrides: Bảo đảm độ sáng chữ và tương phản cao */
+html.festival.dark header {
+  background: rgba(14, 18, 26, 0.96) !important;
+  border-bottom-color: rgba(255, 215, 0, 0.25) !important;
+}
+
+/* Tắt animations nếu người dùng cài đặt prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  html.festival header::after,
+  .festival-notice-bar,
+  .festival-float,
+  .festival-bounce,
+  .festival-spin,
+  .festival-glow,
+  .festival-pulse,
+  .festival-heartbeat {
+    animation: none !important;
+  }
+}
