@@ -84,15 +84,15 @@ export const HotelsService = {
     if (!Array.isArray(res.data)) {
       throw new Error("Kết quả tìm kiếm AI trả về không hợp lệ.");
     }
-    return Promise.all(
-      res.data.map(async (vectorHotel) => {
+    const settled = await Promise.allSettled(
+      res.data.map(async (vectorHotel): Promise<HotelItem | null> => {
         const hotelKey = vectorHotel.slug || vectorHotel.id;
         const hotel = await HotelsService.fetchHotelById(hotelKey);
         const resolvedKeys = [hotel.id, hotel.slug]
           .filter(Boolean)
           .map((key) => key.toLowerCase());
         if (!resolvedKeys.includes(hotelKey.toLowerCase())) {
-          throw new Error(`Không tìm thấy khách sạn khớp với kết quả AI: ${hotelKey}`);
+          return null;
         }
         return {
           ...hotel,
@@ -101,6 +101,12 @@ export const HotelsService = {
         };
       }),
     );
+    return settled
+      .filter(
+        (result): result is PromiseFulfilledResult<HotelItem | null> =>
+          result.status === "fulfilled" && result.value !== null,
+      )
+      .map((result) => result.value as HotelItem);
   },
 
   async fetchFeaturedHotels(city?: string): Promise<HotelItem[]> {
