@@ -211,6 +211,7 @@ public class CustomerService {
         if (input.getAdults() > 0 && input.getAdults() > roomType.getMaxAdults() * rooms) {
             throw new BadRequestException("Hạng phòng " + roomType.getName() + " tối đa " + roomType.getMaxAdults() + " người lớn/phòng.");
         }
+        ensureNoDuplicateBooking(user.getId(), hotel, roomType, checkIn, checkOut);
 
         return redisBookingHoldService.acquireTemporaryHold(
                 user.getId(), roomType, checkIn, checkOut, rooms
@@ -225,6 +226,8 @@ public class CustomerService {
     public CustomerBookingDto createBooking(CheckoutInputDto input) {
         User user = getCurrentUser();
         CheckoutContext context = validateCheckout(input);
+        ensureNoDuplicateBooking(
+                user.getId(), context.hotel(), context.roomType(), context.checkIn(), context.checkOut());
 
         // Giữ phòng (khóa tồn kho) và lấy giá thật theo từng đêm
         BigDecimal stayPricePerRoom = inventoryReservationService.hold(
@@ -330,6 +333,27 @@ public class CustomerService {
             throw new BadRequestException("Hạng phòng " + roomType.getName() + " tối đa " + roomType.getMaxAdults() + " người lớn/phòng.");
         }
         return new CheckoutContext(hotel, roomType, checkIn, checkOut, nights, rooms);
+    }
+
+    private void ensureNoDuplicateBooking(Long userId, Hotel hotel, RoomType roomType, LocalDate checkIn, LocalDate checkOut) {
+        List<String> hotelIds = hotel.getSlug() != null && !hotel.getSlug().isBlank()
+                ? List.of(String.valueOf(hotel.getId()), hotel.getSlug())
+                : List.of(String.valueOf(hotel.getId()));
+        List<String> roomTypeIds = List.of(String.valueOf(roomType.getId()), "room-" + roomType.getId());
+        List<BookingStatus> activeStatuses = List.of(
+                BookingStatus.PENDING_PAYMENT,
+                BookingStatus.AWAITING_PARTNER_CONFIRM,
+                BookingStatus.CONFIRMED,
+                BookingStatus.CHECKED_IN,
+                BookingStatus.PAYMENT_DISPUTED
+        );
+        if (bookingRepository.existsOverlappingActiveBooking(
+                userId, hotelIds, roomTypeIds, activeStatuses, checkIn, checkOut)) {
+            throw new BadRequestException(
+                    "Bạn đã có đơn đặt phòng " + roomType.getName() + " tại " + hotel.getName()
+                            + " trong khoảng thời gian từ " + checkIn + " đến " + checkOut
+                            + ". Vui lòng kiểm tra Đơn đặt phòng của tôi hoặc chọn ngày/hạng phòng khác.");
+        }
     }
 
     private BookingAmounts calculateBookingAmounts(User user, CheckoutInputDto input,
