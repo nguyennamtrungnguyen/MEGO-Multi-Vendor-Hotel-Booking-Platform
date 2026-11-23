@@ -100,7 +100,7 @@ public class Booking extends BaseEntity {
 
     @Builder.Default
     @Column(name = "reviewed")
-    private boolean reviewed = false;
+    private Boolean reviewed = false;
 
     @Column(name = "contact_name", length = 150)
     private String contactName;
@@ -122,7 +122,7 @@ public class Booking extends BaseEntity {
 
     @Builder.Default
     @Column(name = "pay_at_hotel")
-    private boolean payAtHotel = false;
+    private Boolean payAtHotel = false;
 
     @Column(name = "paid_amount", precision = 15, scale = 2)
     private BigDecimal paidAmount;
@@ -249,5 +249,13 @@ public class Booking extends BaseEntity {
 
     @Column(name = "cancellation_requested_at")
     private LocalDateTime cancellationRequestedAt;
+
+    public boolean isReviewed() {
+        return Boolean.TRUE.equals(reviewed);
+    }
+
+    public boolean isPayAtHotel() {
+        return Boolean.TRUE.equals(payAtHotel);
+    }
 }
 

@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -29,4 +30,6 @@ public interface PaymentRequestRepository extends JpaRepository<PaymentRequest, 
     List<PaymentRequest> findByHotelIdInAndStatusOrderByCreatedAtDesc(Collection<Long> hotelIds, PaymentRequestStatus status);
 
     List<PaymentRequest> findByBookingIdAndStatusIn(Long bookingId, Collection<PaymentRequestStatus> statuses);
+
+    List<PaymentRequest> findByStatusAndCreatedAtBefore(PaymentRequestStatus status, LocalDateTime before);
 }
