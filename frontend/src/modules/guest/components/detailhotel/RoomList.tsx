@@ -42,6 +42,17 @@ export const RoomList = ({
     });
   }, [rooms, activeTab]);
 
+  const totalSelectedCapacity = useMemo(
+    () =>
+      rooms.reduce((sum, r) => {
+        const qty = selectedQuantities[r.id] ?? 0;
+        if (qty <= 0) return sum;
+        return sum + Math.max(1, r.maxAdults ?? r.maxGuests ?? 2) * qty;
+      }, 0),
+    [rooms, selectedQuantities],
+  );
+  const hasEnoughTotalCapacity = totalSelectedCapacity >= guests;
+
   return (
     <section id="rooms-section" className="space-y-5">
       {/* ── Section Header ── */}
@@ -108,6 +119,7 @@ export const RoomList = ({
               guests={guests}
               selectedRoomId={selectedRoomId}
               selectedQuantities={selectedQuantities}
+              hasEnoughTotalCapacity={hasEnoughTotalCapacity}
               onSelectRoom={onSelectRoom}
             />
           ))}

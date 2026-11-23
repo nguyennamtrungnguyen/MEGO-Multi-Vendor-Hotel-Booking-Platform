@@ -321,6 +321,93 @@ export const HotelDetailPage = () => {
     }
   };
 
+  const handleBookSelectedRooms = async () => {
+    if (!hotel || selectedRooms.length === 0) return;
+    if (selectedRooms.length === 1) {
+      await handleOpenBooking(selectedRooms[0].room, selectedRooms[0].quantity);
+      return;
+    }
+    if (!isAuthenticated) {
+      redirectToLogin("Vui lòng đăng nhập để tiếp tục đặt phòng.");
+      return;
+    }
+
+    const totalCapacity = selectedRooms.reduce(
+      (sum, item) =>
+        sum +
+        Math.max(1, item.room.maxAdults ?? item.room.maxGuests ?? 2) *
+          item.quantity,
+      0,
+    );
+    if (guests > totalCapacity) {
+      toast.error(
+        `Tổng sức chứa các phòng đã chọn là ${totalCapacity} người lớn, chưa đủ cho ${guests} người lớn.`,
+        { position: "top-right", autoClose: 4500 },
+      );
+      scrollToSection("rooms-section");
+      return;
+    }
+
+    let remainingAdults = guests;
+    const allocations = selectedRooms.map((item) => {
+      const cap =
+        Math.max(1, item.room.maxAdults ?? item.room.maxGuests ?? 2) *
+        item.quantity;
+      const assigned = Math.max(1, Math.min(remainingAdults, cap));
+      remainingAdults = Math.max(0, remainingAdults - assigned);
+      return { ...item, adults: assigned };
+    });
+
+    try {
+      await Promise.all(
+        allocations.map((item) =>
+          customerApiMethods.holdRoomTemporarily({
+            hotelId: hotel.id,
+            roomTypeId: item.room.id,
+            checkIn,
+            checkOut,
+            rooms: item.quantity,
+            adults: item.adults,
+          }),
+        ),
+      );
+
+      const holdUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      const [primary, ...rest] = allocations;
+      navigate("/customer/bookingform", {
+        state: {
+          hotelId: hotel.id,
+          hotelName: hotel.name,
+          hotelImageUrl: hotel.coverImage,
+          roomTypeId: primary.room.id,
+          roomName: primary.room.name,
+          roomPricePerNight: primary.room.pricePerNight,
+          promotionCode: primary.room.promotionCode ?? undefined,
+          checkIn,
+          checkOut,
+          rooms: primary.quantity,
+          adults: primary.adults,
+          guests: primary.adults,
+          holdUntil,
+          extraRooms: rest.map((item) => ({
+            roomTypeId: item.room.id,
+            roomName: item.room.name,
+            roomPricePerNight: item.room.pricePerNight,
+            rooms: item.quantity,
+            adults: item.adults,
+            promotionCode: item.room.promotionCode ?? undefined,
+          })),
+        },
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Phòng vừa được khách hàng khác giữ chỗ. Vui lòng chọn phòng hoặc ngày khác!";
+      toast.error(message, { position: "top-right", autoClose: 4500 });
+    }
+  };
+
   // 4. Hotel Not Found State
   if (!hotel && isHotelLoading) {
     return (
@@ -541,6 +628,7 @@ export const HotelDetailPage = () => {
               onRoomsChange={handleRoomsChange}
               onScrollToRooms={handleChooseRoom}
               onBookNow={handleOpenBooking}
+              onBookSelectedRooms={handleBookSelectedRooms}
             />
           </div>
         </div>
