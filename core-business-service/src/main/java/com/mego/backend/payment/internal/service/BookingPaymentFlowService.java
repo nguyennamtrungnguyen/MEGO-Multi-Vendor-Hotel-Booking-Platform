@@ -6,6 +6,10 @@ import com.mego.backend.booking.BookingInventoryService;
 import com.mego.backend.booking.internal.domain.BookingStatus;
 import com.mego.backend.booking.internal.entity.Booking;
 import com.mego.backend.booking.internal.repository.BookingRepository;
+import com.mego.backend.customer.internal.entity.CustomerVoucher;
+import com.mego.backend.customer.internal.entity.PointHistory;
+import com.mego.backend.customer.internal.repository.CustomerVoucherRepository;
+import com.mego.backend.customer.internal.repository.PointHistoryRepository;
 import com.mego.backend.hotel.internal.domain.ApprovalStatus;
 import com.mego.backend.hotel.internal.entity.Hotel;
 import com.mego.backend.hotel.internal.entity.HotelPolicy;
@@ -66,6 +70,8 @@ public class BookingPaymentFlowService {
     private final PaymentRequestRepository paymentRequestRepository;
     private final PaymentReportRepository paymentReportRepository;
     private final PromotionVoucherRepository voucherRepository;
+    private final CustomerVoucherRepository customerVoucherRepository;
+    private final PointHistoryRepository pointHistoryRepository;
     private final UserRepository userRepository;
     private final InventoryReservationService inventoryReservationService;
     private final BookingInventoryService bookingInventoryService;
@@ -145,12 +151,23 @@ public class BookingPaymentFlowService {
         String appliedPromoCode = null;
 
         if (req.getPromoCode() != null && !req.getPromoCode().isBlank()) {
-            PromotionVoucher voucher = resolveAndValidateVoucher(
-                    req.getPromoCode().trim(), hotel.getId(), roomType.getId(), nights, roomPrice);
-            discountAmount = calculateVoucherDiscount(voucher, roomPrice);
-            appliedPromoCode = voucher.getCode();
-            voucher.setUsedCount(voucher.getUsedCount() + 1);
-            voucherRepository.save(voucher);
+            String rawCode = req.getPromoCode().trim().toUpperCase(Locale.ROOT);
+            Optional<CustomerVoucher> personalOpt = customerVoucherRepository.findByUserIdAndCode(user.getId(), rawCode);
+            if (personalOpt.isPresent()) {
+                CustomerVoucher personal = personalOpt.get();
+                validatePersonalVoucher(personal, roomPrice);
+                discountAmount = Math.min(personal.getDiscount().longValue(), roomPrice);
+                appliedPromoCode = personal.getCode();
+                personal.setStatus("USED");
+                customerVoucherRepository.save(personal);
+            } else {
+                PromotionVoucher voucher = resolveAndValidateVoucher(
+                        rawCode, hotel.getId(), roomType.getId(), nights, roomPrice);
+                discountAmount = calculateVoucherDiscount(voucher, roomPrice);
+                appliedPromoCode = voucher.getCode();
+                voucher.setUsedCount(voucher.getUsedCount() + 1);
+                voucherRepository.save(voucher);
+            }
         }
 
         long pointsDiscount = 0L;
@@ -232,6 +249,14 @@ public class BookingPaymentFlowService {
                 .build();
 
         Booking saved = bookingRepository.save(booking);
+        if (pointsUsed > 0) {
+            pointHistoryRepository.save(PointHistory.builder()
+                    .userId(user.getId())
+                    .points(-pointsUsed)
+                    .reason("Dùng điểm giảm giá đơn phòng " + hotel.getName())
+                    .bookingCode(saved.getBookingCode())
+                    .build());
+        }
         return toFlowDto(saved);
     }
 
@@ -513,8 +538,31 @@ public class BookingPaymentFlowService {
         }
 
         try {
+            String rawCode = req.getCode().trim().toUpperCase(Locale.ROOT);
+            User currentUser = null;
+            try {
+                currentUser = getCurrentUser();
+            } catch (Exception ignored) {
+            }
+            if (currentUser != null) {
+                Optional<CustomerVoucher> personalOpt = customerVoucherRepository.findByUserIdAndCode(currentUser.getId(), rawCode);
+                if (personalOpt.isPresent()) {
+                    CustomerVoucher personal = personalOpt.get();
+                    validatePersonalVoucher(personal, originalAmount);
+                    long discount = originalAmount > 0 ? Math.min(personal.getDiscount().longValue(), originalAmount) : 0L;
+                    return PromoValidateResponse.builder()
+                            .valid(true)
+                            .code(personal.getCode())
+                            .name(personal.getName())
+                            .originalAmount(originalAmount)
+                            .discountAmount(discount)
+                            .finalAmount(Math.max(0L, originalAmount - discount))
+                            .message("Áp dụng mã khuyến mãi thành công.")
+                            .build();
+                }
+            }
             PromotionVoucher voucher = resolveAndValidateVoucher(
-                    req.getCode().trim(), hotel.getId(), roomTypeId, nights, originalAmount);
+                    rawCode, hotel.getId(), roomTypeId, nights, originalAmount);
             long discount = originalAmount > 0 ? calculateVoucherDiscount(voucher, originalAmount) : 0L;
             return PromoValidateResponse.builder()
                     .valid(true)
@@ -534,6 +582,20 @@ public class BookingPaymentFlowService {
                     .finalAmount(originalAmount)
                     .message(e.getMessage())
                     .build();
+        }
+    }
+
+    private static void validatePersonalVoucher(CustomerVoucher personal, long roomPrice) {
+        if (!"ACTIVE".equalsIgnoreCase(personal.getStatus())) {
+            throw new BadRequestException("Mã ưu đãi này đã được sử dụng hoặc không còn hiệu lực.");
+        }
+        if (personal.getExpiresAt() != null && personal.getExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Mã ưu đãi này đã hết hạn.");
+        }
+        long discountVal = personal.getDiscount() != null ? personal.getDiscount().longValue() : 0L;
+        long minOrder = discountVal >= 300_000 ? 3_500_000L : discountVal >= 150_000 ? 2_000_000L : discountVal >= 50_000 ? 1_000_000L : 0L;
+        if (roomPrice > 0 && roomPrice < minOrder) {
+            throw new BadRequestException("Mã ưu đãi này áp dụng cho đơn từ " + String.format("%,d", minOrder).replace(',', '.') + "₫.");
         }
     }
 

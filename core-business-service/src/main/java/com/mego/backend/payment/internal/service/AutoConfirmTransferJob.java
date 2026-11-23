@@ -1,9 +1,12 @@
 package com.mego.backend.payment.internal.service;
 
+import com.mego.backend.auth.internal.repository.UserRepository;
 import com.mego.backend.booking.BookingInventoryService;
 import com.mego.backend.booking.internal.domain.BookingStatus;
 import com.mego.backend.booking.internal.entity.Booking;
 import com.mego.backend.booking.internal.repository.BookingRepository;
+import com.mego.backend.customer.internal.entity.PointHistory;
+import com.mego.backend.customer.internal.repository.PointHistoryRepository;
 import com.mego.backend.payment.internal.domain.NotificationRole;
 import com.mego.backend.payment.internal.domain.PaymentRequestStatus;
 import com.mego.backend.payment.internal.entity.PaymentRequest;
@@ -30,6 +33,8 @@ public class AutoConfirmTransferJob {
     private final BookingRepository bookingRepository;
     private final BookingInventoryService bookingInventoryService;
     private final UnifiedNotificationService notificationService;
+    private final UserRepository userRepository;
+    private final PointHistoryRepository pointHistoryRepository;
 
     @Scheduled(fixedDelay = 3000, initialDelay = 5000)
     @Transactional
@@ -84,6 +89,8 @@ public class AutoConfirmTransferJob {
         bookingInventoryService.markSold(booking);
         bookingRepository.save(booking);
 
+        awardLoyaltyPoints(booking);
+
         notificationService.notify(
                 NotificationRole.CUSTOMER,
                 booking.getUserId(),
@@ -93,5 +100,28 @@ public class AutoConfirmTransferJob {
                 booking.getId()
         );
         log.info("[AutoConfirmTransferJob] Đã tự động xác nhận chuyển khoản sau 15s cho đơn {}", booking.getBookingCode());
+    }
+
+    private void awardLoyaltyPoints(Booking booking) {
+        if (booking.getUserId() == null || booking.getBookingCode() == null) return;
+        long paid = booking.getPaidAmount() != null
+                ? booking.getPaidAmount().longValue()
+                : (booking.getTotal() != null ? booking.getTotal().longValue() : 0L);
+        int earnedPoints = (int) (paid / 10_000L);
+        if (earnedPoints <= 0) return;
+        if (pointHistoryRepository.existsByUserIdAndBookingCodeAndPointsGreaterThan(
+                booking.getUserId(), booking.getBookingCode(), 0)) {
+            return;
+        }
+        userRepository.findById(booking.getUserId()).ifPresent(user -> {
+            user.setLoyaltyPoints(user.getLoyaltyPoints() + earnedPoints);
+            userRepository.save(user);
+            pointHistoryRepository.save(PointHistory.builder()
+                    .userId(user.getId())
+                    .points(earnedPoints)
+                    .reason("Tích điểm đặt phòng " + (booking.getHotelName() != null ? booking.getHotelName() : ""))
+                    .bookingCode(booking.getBookingCode())
+                    .build());
+        });
     }
 }

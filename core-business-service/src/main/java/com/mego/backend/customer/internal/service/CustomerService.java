@@ -28,6 +28,7 @@ import com.mego.backend.hotel.internal.repository.HotelRepository;
 import com.mego.backend.inventory.InventoryReservationService;
 import com.mego.backend.inventory.internal.entity.RoomType;
 import com.mego.backend.inventory.internal.repository.RoomTypeRepository;
+import com.mego.backend.promotion.internal.domain.VoucherScope;
 import com.mego.backend.promotion.internal.domain.VoucherType;
 import com.mego.backend.promotion.internal.entity.PromotionVoucher;
 import com.mego.backend.promotion.internal.repository.PromotionVoucherRepository;
@@ -1154,14 +1155,24 @@ public class CustomerService {
                 new LoyaltyDto.RewardVoucherDto("v-3", "Voucher giảm 300.000₫", "Đơn từ 3.500.000₫", 1000, "2026-12-31", BigDecimal.valueOf(300000))
         );
 
-        List<LoyaltyDto.MyVoucherDto> myVouchers = voucherRepository.findByUserIdOrderByCreatedAtDesc(user.getId())
-                .stream().map(v -> LoyaltyDto.MyVoucherDto.builder()
-                        .code(v.getCode())
-                        .name(v.getName())
-                        .expiresAt(v.getExpiresAt() != null ? v.getExpiresAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) : "2026-12-31")
-                        .status(v.getStatus())
-                        .build())
-                .collect(Collectors.toList());
+        List<LoyaltyDto.MyVoucherDto> myVouchers = new ArrayList<>(
+                voucherRepository.findByUserIdOrderByCreatedAtDesc(user.getId())
+                        .stream().map(v -> LoyaltyDto.MyVoucherDto.builder()
+                                .code(v.getCode())
+                                .name(v.getName())
+                                .expiresAt(v.getExpiresAt() != null ? v.getExpiresAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) : "2026-12-31")
+                                .status(v.getStatus())
+                                .build())
+                        .collect(Collectors.toList())
+        );
+        for (PromotionVoucher pv : getActivePlatformVouchers()) {
+            myVouchers.add(LoyaltyDto.MyVoucherDto.builder()
+                    .code(pv.getCode())
+                    .name(pv.getName())
+                    .expiresAt(pv.getEndDate() != null ? pv.getEndDate().toString() : "2026-12-31")
+                    .status("ACTIVE")
+                    .build());
+        }
 
         return LoyaltyDto.builder()
                 .points(points)
@@ -1215,10 +1226,30 @@ public class CustomerService {
         List<SavedPaymentMethodDto> paymentMethods = getPaymentMethods();
         LoyaltyDto loyalty = getLoyalty();
 
-        List<Map<String, Object>> promoCodes = List.of(
-                Map.of("code", "MEGO2026", "description", "Giảm 100.000₫ cho thành viên mới", "discount", 100000, "expiresAt", "2026-12-31", "usesLeft", 5),
-                Map.of("code", "SUMMER200", "description", "Giảm 200.000₫ kỳ nghỉ hè", "discount", 200000, "expiresAt", "2026-08-31", "usesLeft", 2)
-        );
+        List<Map<String, Object>> promoCodes = new ArrayList<>();
+        LocalDateTime nowDt = LocalDateTime.now();
+        for (CustomerVoucher v : voucherRepository.findByUserIdOrderByCreatedAtDesc(user.getId())) {
+            if ("ACTIVE".equalsIgnoreCase(v.getStatus()) && (v.getExpiresAt() == null || !v.getExpiresAt().isBefore(nowDt))) {
+                promoCodes.add(Map.of(
+                        "code", v.getCode(),
+                        "description", v.getName(),
+                        "discount", v.getDiscount() != null ? v.getDiscount().longValue() : 0L,
+                        "expiresAt", v.getExpiresAt() != null ? v.getExpiresAt().toLocalDate().toString() : "2026-12-31",
+                        "usesLeft", 1
+                ));
+            }
+        }
+        for (PromotionVoucher pv : getActivePlatformVouchers()) {
+            int left = pv.getUsageLimit() != null ? Math.max(0, pv.getUsageLimit() - pv.getUsedCount()) : 99;
+            long discountVal = pv.getValue() != null ? pv.getValue().longValue() : 0L;
+            promoCodes.add(Map.of(
+                    "code", pv.getCode(),
+                    "description", pv.getName(),
+                    "discount", discountVal,
+                    "expiresAt", pv.getEndDate() != null ? pv.getEndDate().toString() : "2026-12-31",
+                    "usesLeft", left
+            ));
+        }
 
         Map<String, String> bankTransferInfo = Map.of(
                 "bankName", "Ngân hàng TMCP Quân Đội (MB Bank)",
@@ -1245,6 +1276,17 @@ public class CustomerService {
                 .bankTransferInfo(bankTransferInfo)
                 .pricingConfig(pricingConfig)
                 .build();
+    }
+
+    private List<PromotionVoucher> getActivePlatformVouchers() {
+        LocalDate today = LocalDate.now();
+        return promotionVoucherRepository.findAll().stream()
+                .filter(v -> v.isActive()
+                        && v.getScope() == VoucherScope.PLATFORM
+                        && (v.getStartDate() == null || !today.isBefore(v.getStartDate()))
+                        && (v.getEndDate() == null || !today.isAfter(v.getEndDate()))
+                        && (v.getUsageLimit() == null || v.getUsedCount() < v.getUsageLimit()))
+                .collect(Collectors.toList());
     }
 
     /** Đơn của chính người dùng (theo id hoặc mã đơn); đơn của người khác → 404 như không tồn tại. */

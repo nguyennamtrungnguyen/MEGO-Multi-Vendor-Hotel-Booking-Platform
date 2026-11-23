@@ -10,5 +10,7 @@ import java.util.List;
 public interface PointHistoryRepository extends JpaRepository<PointHistory, Long> {
 
     List<PointHistory> findByUserIdOrderByCreatedAtDesc(Long userId);
+
+    boolean existsByUserIdAndBookingCodeAndPointsGreaterThan(Long userId, String bookingCode, int points);
 }
 
