@@ -217,7 +217,7 @@ export default function LoyaltyRewardsPage() {
         </div>
       )}
 
-      {tab === 1 && (
+      {tab === 1 && (loyalty.pointHistory.length ? (
         <div className="mt-4 overflow-hidden rounded-lg border border-slate-100 bg-white shadow-sm">
           {loyalty.pointHistory.map((row) => (
             <div key={row.id} className="flex justify-between border-b border-slate-100 p-4 text-sm last:border-0">
@@ -226,7 +226,7 @@ export default function LoyaltyRewardsPage() {
             </div>
           ))}
         </div>
-      )}
+      ) : <EmptyState title="Chưa có lịch sử giao dịch điểm." />)}
 
       {tab === 2 && (data.myVouchers.length ? (
         <div className="mt-4 space-y-3">
