@@ -34,7 +34,7 @@ export const RoomCard = ({
   const quantityLabel = isSelected ? String(quantity) : "—";
   const maxAvailable = Math.max(0, room.availableRooms);
   const isSoldOut = maxAvailable <= 0;
-  const maxPerRoom = Math.max(1, room.maxGuests || 2);
+  const maxPerRoom = Math.max(1, room.maxAdults ?? room.maxGuests ?? 2);
   const minRoomsForGuests = Math.ceil(guests / maxPerRoom);
   const isOverCapacity = quantity > 0 && guests > maxPerRoom * quantity;
 
@@ -150,8 +150,12 @@ export const RoomCard = ({
               guests > maxPerRoom ? "text-amber-600 font-semibold" : "text-slate-700"
             }`}>
               <Users className="w-4 h-4 text-slate-400" />
-              Tối đa {room.maxGuests} khách/phòng
-              {guests > maxPerRoom && ` (cần ≥ ${minRoomsForGuests} phòng cho ${guests} khách)`}
+              {room.maxAdults != null
+                ? room.maxChildren
+                  ? `Tối đa ${room.maxAdults} người lớn, ${room.maxChildren} trẻ em/phòng`
+                  : `Tối đa ${room.maxAdults} người lớn/phòng`
+                : `Tối đa ${room.maxGuests} khách/phòng`}
+              {guests > maxPerRoom && ` (cần ≥ ${minRoomsForGuests} phòng cho ${guests} người lớn)`}
             </span>
             <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
               <Maximize2 className="w-4 h-4 text-slate-400" />

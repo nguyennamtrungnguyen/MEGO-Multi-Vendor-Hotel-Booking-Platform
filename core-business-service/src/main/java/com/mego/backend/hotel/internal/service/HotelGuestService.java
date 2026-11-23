@@ -717,6 +717,8 @@ public class HotelGuestService {
                 .name(rt.getName())
                 .bedType(rt.getBedType())
                 .maxGuests(maxGuests)
+                .maxAdults(rt.getMaxAdults())
+                .maxChildren(rt.getMaxChildren())
                 .areaM2(rt.getAreaM2())
                 .originalPrice(salePrice != null ? rt.getBasePrice() : null)
                 .pricePerNight(salePrice != null ? salePrice : rt.getBasePrice())

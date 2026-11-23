@@ -30,6 +30,8 @@ export interface HotelRoom {
   name: string;
   bedType: string | null;
   maxGuests: number;
+  maxAdults?: number;
+  maxChildren?: number;
   areaM2: number | null;
   originalPrice?: number | null;
   pricePerNight: number;

@@ -11,6 +11,7 @@ interface RoomSpecificationsProps {
   view?: string | null;
   bedType: string | null;
   maxGuests: number;
+  maxChildren?: number;
 }
 
 export const RoomSpecifications: React.FC<RoomSpecificationsProps> = ({
@@ -18,6 +19,7 @@ export const RoomSpecifications: React.FC<RoomSpecificationsProps> = ({
   view,
   bedType,
   maxGuests,
+  maxChildren,
 }) => {
   const specs = [
     {
@@ -41,7 +43,7 @@ export const RoomSpecifications: React.FC<RoomSpecificationsProps> = ({
     {
       id: "capacity",
       label: "Sức chứa tối đa",
-      value: `Tối đa ${maxGuests} khách`,
+      value: `Tối đa ${maxGuests} người lớn${maxChildren ? `, ${maxChildren} trẻ em` : ""}`,
       icon: <Users className="w-5 h-5 text-[#1677FF]" />,
     },
   ];
