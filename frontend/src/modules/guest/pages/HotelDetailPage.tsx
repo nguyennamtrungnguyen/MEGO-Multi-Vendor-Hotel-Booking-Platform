@@ -273,7 +273,7 @@ export const HotelDetailPage = () => {
       return;
     }
 
-    const maxPerRoom = Math.max(1, room.maxGuests || 2);
+    const maxPerRoom = Math.max(1, room.maxAdults ?? room.maxGuests ?? 2);
     const maxCapacity = maxPerRoom * quantity;
     if (guests > maxCapacity) {
       const minRoomsNeeded = Math.ceil(guests / maxPerRoom);

@@ -285,7 +285,7 @@ export const BookingSummaryCard = ({
                   : Math.min(room.promotionValue, roomOriginalTotal)
                 : 0;
             const roomFinalTotal = Math.max(0, roomOriginalTotal - roomDiscountAmount);
-            const maxPerRoom = Math.max(1, room.maxGuests || 2);
+            const maxPerRoom = Math.max(1, room.maxAdults ?? room.maxGuests ?? 2);
             const overCap = guests > maxPerRoom * quantity;
             const minNeeded = Math.ceil(guests / maxPerRoom);
             return (
@@ -320,7 +320,7 @@ export const BookingSummaryCard = ({
                     )}
                   </div>
                     <p className="text-[11px] text-slate-500">
-                      {(room.pricePerNight * nightsCount * quantity).toLocaleString("vi-VN")}₫ · Tối đa {maxPerRoom * quantity} khách
+                      {(room.pricePerNight * nightsCount * quantity).toLocaleString("vi-VN")}₫ · Tối đa {maxPerRoom * quantity} người lớn{room.maxChildren ? `, ${room.maxChildren * quantity} trẻ em` : ""}
                     </p>
                   </div>
                 </div>
@@ -343,7 +343,7 @@ export const BookingSummaryCard = ({
         type="button"
         disabled={Boolean(
           selectedRoom &&
-            guests > Math.max(1, selectedRoom.maxGuests || 2) * selectedQuantity,
+            guests > Math.max(1, selectedRoom.maxAdults ?? selectedRoom.maxGuests ?? 2) * selectedQuantity,
         )}
         onClick={() =>
           selectedRoom

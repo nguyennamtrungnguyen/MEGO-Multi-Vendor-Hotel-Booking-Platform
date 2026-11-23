@@ -17,6 +17,8 @@ public class HotelRoomDto {
     private String name;
     private String bedType;
     private int maxGuests;
+    private int maxAdults;
+    private int maxChildren;
     private BigDecimal areaM2;
     private BigDecimal originalPrice;
     private BigDecimal pricePerNight;

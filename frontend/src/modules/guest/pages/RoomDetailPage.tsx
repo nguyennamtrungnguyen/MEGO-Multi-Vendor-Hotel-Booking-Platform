@@ -86,7 +86,7 @@ export const RoomDetailPage: React.FC = () => {
     }
     if (!data?.hotel || !data?.room) return;
 
-    const maxPerRoom = Math.max(1, data.room.maxGuests || 2);
+    const maxPerRoom = Math.max(1, data.room.maxAdults ?? data.room.maxGuests ?? 2);
     const maxCapacity = maxPerRoom * quantity;
     if (guests > maxCapacity) {
       const minRoomsNeeded = Math.ceil(guests / maxPerRoom);
@@ -225,7 +225,8 @@ export const RoomDetailPage: React.FC = () => {
               areaM2={room.areaM2}
               view={room.view}
               bedType={room.bedType}
-              maxGuests={room.maxGuests}
+              maxGuests={room.maxAdults ?? room.maxGuests}
+              maxChildren={room.maxChildren}
             />
 
             {/* Luxury Amenities by Sub-groups */}
@@ -251,7 +252,7 @@ export const RoomDetailPage: React.FC = () => {
         promotionType={room.promotionType}
         promotionValue={room.promotionValue}
         availableRooms={room.availableRooms}
-        maxGuests={room.maxGuests}
+        maxGuests={room.maxAdults ?? room.maxGuests}
         guests={guests}
         quantity={quantity}
         onQuantityChange={setQuantity}
