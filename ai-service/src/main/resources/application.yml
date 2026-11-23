@@ -4,6 +4,8 @@ server:
 spring:
   application:
     name: ai-service
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
   datasource:
     url: ${AI_DB_URL:jdbc:postgresql://localhost:5432/mego_ai_db}
     username: ${AI_DB_USER:mego_ai}

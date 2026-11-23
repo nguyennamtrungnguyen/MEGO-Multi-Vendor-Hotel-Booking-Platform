@@ -9,7 +9,7 @@ server:
 
 # JWT Secret dùng chung với core-business-service (lấy từ biến môi trường JWT_SECRET)
 jwt:
-  secret: ${JWT_SECRET}
+  secret: ${JWT_SECRET:mego-platform-jwt-secret-key-at-least-32-bytes-long-2026}
 
 # Địa chỉ các Microservices nội bộ
 services:

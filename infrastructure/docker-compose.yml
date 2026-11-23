@@ -4,6 +4,10 @@
 # Chạy TOÀN BỘ 11 containers (6 Hạ tầng + 4 Microservices + 1 Frontend) chỉ với
 # 1 lệnh duy nhất từ thư mục gốc của dự án:
 #
+#   docker compose --env-file .env -f infrastructure/docker-compose.yml up -d --build
+#
+# Hoặc chạy trực tiếp (tự động nạp ../.env cho các microservices):
+#
 #   docker compose -f infrastructure/docker-compose.yml up -d --build
 #
 # Hoặc nếu đang đứng trong thư mục infrastructure/:
@@ -25,7 +29,7 @@ services:
     ports:
       - "${MARIADB_PORT_HOST:-3307}:3306"
     environment:
-      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-mego_root_pass_2026}
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-sapassword}
       MARIADB_DATABASE: ${DB_NAME:-mego_hotel_system}
     volumes:
       - mariadb_data:/var/lib/mysql
@@ -147,29 +151,18 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - DB_USERNAME=${DB_USERNAME:-root}
-      - DB_PASSWORD=${DB_PASSWORD:-mego_root_pass_2026}
+      - DB_PASSWORD=${DB_PASSWORD:-sapassword}
       - SPRING_DATASOURCE_URL=jdbc:mariadb://mariadb:3306/${DB_NAME:-mego_hotel_system}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
       - SPRING_DATASOURCE_USERNAME=${DB_USERNAME:-root}
-      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-mego_root_pass_2026}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD:-sapassword}
       - SPRING_JPA_SHOW_SQL=${JPA_SHOW_SQL:-false}
-      - JWT_SECRET=${JWT_SECRET:-mego-platform-jwt-secret-key-at-least-32-bytes-long-2026}
-      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-mego-internal-service-secret-token-2026}
       - RABBITMQ_HOST=rabbitmq
       - RABBITMQ_PORT=5672
       - RABBITMQ_USERNAME=${RABBITMQ_USERNAME:-guest}
       - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
-      - APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:80,http://localhost:3000,http://localhost:5173,http://localhost:8080}
-      - SPRING_MAIL_HOST=${MAIL_HOST:-mailpit}
-      - SPRING_MAIL_PORT=${MAIL_PORT:-1025}
-      - SPRING_MAIL_USERNAME=${MAIL_USERNAME:-}
-      - SPRING_MAIL_PASSWORD=${MAIL_PASSWORD:-}
-      - MAIL_USERNAME=${MAIL_USERNAME:-}
-      - MAIL_PASSWORD=${MAIL_PASSWORD:-}
-      # Mailpit không cần đăng nhập SMTP; dùng Gmail thì đặt cả hai = true trong .env
-      - MAIL_SMTP_AUTH=${MAIL_SMTP_AUTH:-false}
-      - MAIL_SMTP_STARTTLS=${MAIL_SMTP_STARTTLS:-false}
       # Múi giờ nghiệp vụ (Việt Nam): "hôm nay", hạn giữ phòng... giống khi chạy backend trên máy dev.
       # DB vẫn lưu UTC (hibernate.jdbc.time_zone=UTC) nên đổi múi giờ JVM không làm lệch dữ liệu cũ.
+      # Các biến JWT_SECRET, INTERNAL_API_TOKEN, MAIL_*, APP_CORS_ALLOWED_ORIGINS được nạp tự động từ ../.env qua env_file.
       - TZ=${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
       - JAVA_TOOL_OPTIONS=-Duser.timezone=${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
     volumes:
@@ -256,8 +249,7 @@ services:
       - RABBITMQ_USER=${RABBITMQ_USERNAME:-guest}
       - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD:-guest}
       - CORE_SERVICE_URI=http://core-business-service:8081
-      - INTERNAL_API_TOKEN=${INTERNAL_API_TOKEN:-mego-internal-service-secret-token-2026}
-      - AI_BACKFILL_THROTTLE_MS=${AI_BACKFILL_THROTTLE_MS:-250}
+      # INTERNAL_API_TOKEN, GEMINI_API_KEY, AI_BACKFILL_THROTTLE_MS nạp tự động từ ../.env qua env_file
     expose:
       - "8082"
     networks:
@@ -290,11 +282,10 @@ services:
         condition: service_healthy
     environment:
       - SERVER_PORT=8080
-      - JWT_SECRET=${JWT_SECRET:-mego-platform-jwt-secret-key-at-least-32-bytes-long-2026}
       - CORE_SERVICE_URI=http://core-business-service:8081
       - AI_SERVICE_URI=http://ai-service:8082
       - TRACKING_SERVICE_URI=http://tracking-service:8083
-      - APP_CORS_ALLOWED_ORIGINS=${APP_CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:80,http://localhost:3000,http://localhost:5173}
+      # JWT_SECRET và APP_CORS_ALLOWED_ORIGINS nạp tự động từ ../.env qua env_file
     ports:
       - "8080:8080"
     networks:
@@ -322,7 +313,7 @@ services:
       api-gateway:
         condition: service_healthy
     ports:
-      - "5173:80"
+      - "${FRONTEND_PORT:-5173}:80"
     networks:
       - mego_internal_net
     healthcheck:

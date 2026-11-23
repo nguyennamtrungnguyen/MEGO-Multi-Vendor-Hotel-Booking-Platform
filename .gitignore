@@ -1,8 +1,6 @@
-# Environment files (Security - never commit secrets)
-.env
+# Environment files (Cho phép commit .env để clone về chạy ngay; chỉ ignore file override cá nhân .env.local)
 .env.local
 .env.*.local
-**/.env
 **/.env.local
 **/.env.*.local
 
