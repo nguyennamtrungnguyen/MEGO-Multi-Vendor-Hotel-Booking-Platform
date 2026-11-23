@@ -119,6 +119,25 @@ public class BookingPaymentFlowService {
             throw new BadRequestException("Số trẻ em vượt quá sức chứa của " + req.getRooms() + " phòng.");
         }
 
+        List<String> hotelIds = hotel.getSlug() != null && !hotel.getSlug().isBlank()
+                ? List.of(String.valueOf(hotel.getId()), hotel.getSlug())
+                : List.of(String.valueOf(hotel.getId()));
+        List<String> roomTypeIds = List.of(String.valueOf(roomType.getId()), "room-" + roomType.getId());
+        List<BookingStatus> activeStatuses = List.of(
+                BookingStatus.PENDING_PAYMENT,
+                BookingStatus.AWAITING_PARTNER_CONFIRM,
+                BookingStatus.CONFIRMED,
+                BookingStatus.CHECKED_IN,
+                BookingStatus.PAYMENT_DISPUTED
+        );
+        if (bookingRepository.existsOverlappingActiveBooking(
+                user.getId(), hotelIds, roomTypeIds, activeStatuses, req.getCheckIn(), req.getCheckOut())) {
+            throw new BadRequestException(
+                    "Bạn đã có đơn đặt phòng " + roomType.getName() + " tại " + hotel.getName()
+                            + " trong khoảng thời gian từ " + req.getCheckIn() + " đến " + req.getCheckOut()
+                            + ". Vui lòng kiểm tra Đơn đặt phòng của tôi hoặc chọn ngày/hạng phòng khác.");
+        }
+
         int nights = (int) ChronoUnit.DAYS.between(req.getCheckIn(), req.getCheckOut());
         long roomPrice = calculateRoomPrice(roomType, req.getCheckIn(), req.getCheckOut(), req.getRooms());
         long taxAmount = Math.round(roomPrice * 0.10);

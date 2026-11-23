@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -75,5 +76,17 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
     List<Booking> findByStatusAndPaymentMethodAndCreatedAtBefore(
             BookingStatus status, String paymentMethod, LocalDateTime before);
+
+    @Query("SELECT COUNT(b) > 0 FROM Booking b WHERE b.userId = :userId " +
+           "AND b.hotelId IN :hotelIds AND b.roomTypeId IN :roomTypeIds " +
+           "AND b.status IN :activeStatuses " +
+           "AND b.checkInDate < :checkOut AND b.checkOutDate > :checkIn")
+    boolean existsOverlappingActiveBooking(
+            @Param("userId") Long userId,
+            @Param("hotelIds") Collection<String> hotelIds,
+            @Param("roomTypeIds") Collection<String> roomTypeIds,
+            @Param("activeStatuses") Collection<BookingStatus> activeStatuses,
+            @Param("checkIn") LocalDate checkIn,
+            @Param("checkOut") LocalDate checkOut);
 }
 
