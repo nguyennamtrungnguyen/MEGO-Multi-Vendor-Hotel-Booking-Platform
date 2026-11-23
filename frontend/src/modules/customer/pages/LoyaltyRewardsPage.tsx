@@ -109,7 +109,7 @@ export default function LoyaltyRewardsPage() {
 
   return (
     <AccountLayout>
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
           Điểm thưởng & Hạng thành viên
         </h1>
@@ -120,7 +120,7 @@ export default function LoyaltyRewardsPage() {
           <InfoOutlined sx={{ fontSize: 15 }} />
           Quy chế tích điểm & điều khoản
         </button>
-      </header>
+      </div>
 
       <section className="relative mb-6 overflow-hidden rounded-xl bg-gradient-to-br from-[#f8d57b] via-[#eab34b] to-[#b97809] p-5 text-[#44270a] shadow-lg shadow-amber-900/15 sm:p-7">
         <div className="absolute -right-20 -top-24 h-64 w-64 rounded-full bg-white/10" />

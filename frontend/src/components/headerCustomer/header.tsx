@@ -16,7 +16,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   return (
     <header
-      className={`sticky top-0 z-40 w-full border-b shadow-xs transition-all duration-200 ${className}`}
+      className={`site-header sticky top-0 z-40 w-full border-b shadow-xs transition-all duration-200 ${className}`}
       style={{
         backgroundColor: "var(--header-bg)",
         borderColor: "var(--header-border)",

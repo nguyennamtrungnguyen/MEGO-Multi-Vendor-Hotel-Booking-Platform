@@ -22,6 +22,7 @@ import PartnerPublicShell from "../components/public/PartnerPublicShell";
 import { APPLICATION_STATUS_LABELS, EMPTY_ONBOARDING_FORM, REQUIRED_DOCUMENTS } from "../data/onboardingMock";
 import onboardingApi, { OnboardingFieldError } from "../services/onboardingApi";
 import type { DocumentCategory, OnboardingForm, PartnerApplication } from "../types/partner.types";
+import { useTheme } from "../../../contexts/ThemeContext";
 
 const STEP_COPY = [
   { title: "Thông tin người đại diện quản trị", description: "Đầu mối chịu trách nhiệm pháp lý và tiếp nhận thông báo hợp đồng điện tử." },
@@ -36,6 +37,7 @@ const hasAllDocuments = (files: DocumentFiles) => REQUIRED_DOCUMENTS.every((doc)
 
 export const PartnerRegisterPage = () => {
   const navigate = useNavigate();
+  const { isFestival, currentEvent } = useTheme();
   const [initialDraft] = useState(() => onboardingApi.loadDraft());
   const [step, setStep] = useState(0);
   const [files, setFiles] = useState<DocumentFiles>({});
@@ -121,8 +123,20 @@ export const PartnerRegisterPage = () => {
     >
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Đăng ký đối tác</h1>
-          <p className="mt-1 text-sm text-slate-500">Hoàn tất 4 bước để đưa cơ sở lưu trú của bạn lên MeGo. Thời gian ước tính: 10 phút.</p>
+          {isFestival && (
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold mb-2 shadow-xs"
+              style={{
+                backgroundColor: currentEvent.accentColor,
+                color: "#1A0A00",
+              }}
+            >
+              <span>{currentEvent.icons.left}</span>
+              <span>{currentEvent.tag} • Gói Đối Tác Đặc Quyền</span>
+            </span>
+          )}
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-[var(--text-primary)]">Đăng ký đối tác</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-[var(--text-secondary)]">Hoàn tất 4 bước để đưa cơ sở lưu trú của bạn lên MeGo. Thời gian ước tính: 10 phút.</p>
         </div>
       </div>
 
@@ -153,12 +167,27 @@ export const PartnerRegisterPage = () => {
           onSubmit={handleSubmit}
         >
           {({ values, isSubmitting }) => (
-            <Form noValidate className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
-              <div className="mb-6 flex items-start gap-3 border-b border-slate-100 pb-5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-base font-extrabold text-[#004CCD] dark:text-blue-300">{step + 1}</span>
+            <Form
+              noValidate
+              className="rounded-3xl border p-5 sm:p-6 transition-colors"
+              style={{
+                backgroundColor: "var(--bg-surface)",
+                borderColor: isFestival ? currentEvent.colors.borderColor : "var(--border-default)",
+              }}
+            >
+              <div className="mb-6 flex items-start gap-3 border-b border-slate-100 dark:border-slate-800 pb-5">
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-base font-extrabold"
+                  style={{
+                    backgroundColor: isFestival ? "rgba(255, 215, 0, 0.2)" : "rgba(0, 76, 205, 0.1)",
+                    color: isFestival ? currentEvent.colors.primary : "#004CCD",
+                  }}
+                >
+                  {step + 1}
+                </span>
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">{STEP_COPY[step].title}</h2>
-                  <p className="text-sm text-slate-500">{STEP_COPY[step].description}</p>
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-[var(--text-primary)]">{STEP_COPY[step].title}</h2>
+                  <p className="text-sm text-slate-500 dark:text-[var(--text-secondary)]">{STEP_COPY[step].description}</p>
                 </div>
               </div>
 
@@ -174,17 +203,17 @@ export const PartnerRegisterPage = () => {
               {step === DOCUMENTS_STEP && <StepDocuments files={files} showMissing={showMissingDocs} onChange={handleFileChange} />}
               {step === LAST_STEP && <StepPayout />}
 
-              <div className="mt-8 flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-8 flex flex-col-reverse gap-3 border-t border-slate-100 dark:border-slate-800 pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => { onboardingApi.saveDraft(values); toast.success("Đã lưu bản nháp trên thiết bị này. Bạn có thể quay lại hoàn tất sau."); }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-white/10 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-white/10 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/20 transition-colors"
                   >
                     <SaveOutlined sx={{ fontSize: 18 }} /> Lưu bản nháp
                   </button>
                   {step > 0 && (
-                    <button type="button" onClick={() => goToStep(step - 1)} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                    <button type="button" onClick={() => goToStep(step - 1)} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors">
                       <ArrowBackOutlined sx={{ fontSize: 18 }} /> Quay lại
                     </button>
                   )}
@@ -192,7 +221,12 @@ export const PartnerRegisterPage = () => {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#004CCD] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 hover:bg-[#003db3] disabled:cursor-wait disabled:opacity-70"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold text-white shadow-lg disabled:cursor-wait disabled:opacity-70 transition-all cursor-pointer"
+                  style={{
+                    background: isFestival
+                      ? `linear-gradient(135deg, ${currentEvent.colors.primary}, ${currentEvent.colors.primaryHover})`
+                      : "#004CCD",
+                  }}
                 >
                   {step < LAST_STEP ? (
                     <>Tiếp tục <ArrowForwardOutlined sx={{ fontSize: 18 }} /></>

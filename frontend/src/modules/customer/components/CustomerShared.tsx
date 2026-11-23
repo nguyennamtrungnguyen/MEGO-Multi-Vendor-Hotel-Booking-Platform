@@ -14,10 +14,10 @@ export function PageHeading({
   subtitle?: string;
 }) {
   return (
-    <header className="mb-6">
+    <div className="mb-6 bg-transparent">
       <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
       {subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}
-    </header>
+    </div>
   );
 }
 export function EmptyState({

@@ -5,4 +5,6 @@ export * from "./ChristmasFormWrapper";
 export * from "./ChristmasLoginHero";
 export * from "./NewYearFormWrapper";
 export * from "./NewYearLoginHero";
+export * from "./FestivalAuthWrapper";
+export * from "./FestivalAuthHero";
 export * from "./seasonalTheme";
