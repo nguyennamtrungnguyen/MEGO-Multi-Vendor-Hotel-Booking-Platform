@@ -8,7 +8,6 @@ import ReportProblemOutlinedIcon from "@mui/icons-material/ReportProblemOutlined
 import { toast } from "react-toastify";
 import { customerApiMethods } from "../services/customerApi";
 import {
-  claimTransfer,
   getCustomerV2UnreadCount,
   getPaymentInfo,
   getPaymentState,
@@ -32,7 +31,6 @@ export default function Payment() {
   const [paymentInfo, setPaymentInfo] = useState<PaymentInfoDto | null>(null);
   const [paymentState, setPaymentState] = useState<PaymentStateDto | null>(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [qrFailed, setQrFailed] = useState(false);
 
@@ -114,9 +112,18 @@ export default function Payment() {
         // Bỏ qua lỗi mạng thoáng qua khi polling
       }
     },
-    4000,
+    3000,
     shouldPollState
   );
+
+  useEffect(() => {
+    if (currentStatus === "CONFIRMED" && booking) {
+      navigate(
+        `/customer/payment-result?status=success&bookingCode=${encodeURIComponent(booking.bookingCode)}&bookingId=${encodeURIComponent(booking.id)}&vnp_ResponseCode=00`,
+        { replace: true },
+      );
+    }
+  }, [currentStatus, booking, navigate]);
 
   // Polling thông báo chưa đọc mỗi 20 giây
   usePolling(
@@ -148,24 +155,6 @@ export default function Payment() {
       toast.success(`Đã sao chép ${label}`);
     } catch {
       toast.info(`${label}: ${text}`);
-    }
-  };
-
-  const handleClaimTransfer = async () => {
-    if (!bookingId || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const nextState = await claimTransfer(bookingId);
-      setPaymentState(nextState);
-      toast.success("Đã gửi thông báo chuyển khoản tới khách sạn.");
-    } catch (err) {
-      if (err instanceof PaymentFlowApiError && err.status === 409) {
-        await loadAll().catch(() => undefined);
-      }
-      setError(err instanceof Error ? err.message : "Không thể gửi xác nhận chuyển khoản.");
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -287,7 +276,7 @@ export default function Payment() {
                   </Button>
                 </div>
               </div>
-              )}
+            )}
 
             {/* Trạng thái REJECTED */}
             {currentStatus === "REJECTED" && (
@@ -344,11 +333,10 @@ export default function Payment() {
                   <CircularProgress size={22} />
                   <div>
                     <h2 className="text-lg font-bold text-slate-900">
-                      Đang chờ khách sạn xác nhận thanh toán...
+                      Đang xác minh giao dịch chuyển khoản...
                     </h2>
                     <p className="text-sm text-slate-600">
-                      Hệ thống tự động kiểm tra trạng thái mỗi vài giây. Bạn có thể F5 hoặc mở lại
-                      trang này bất kỳ lúc nào.
+                      Hệ thống đang tự động kiểm tra giao dịch (hoàn tất sau khoảng 15 giây).
                     </p>
                   </div>
                 </div>
@@ -500,21 +488,18 @@ export default function Payment() {
                   </div>
                 </div>
 
+                <div className="mt-5 flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm text-blue-800">
+                  <CircularProgress size={18} />
+                  <span>Hệ thống đang tự động kiểm tra giao dịch chuyển khoản</span>
+                </div>
+
                 <div className="mt-6 flex flex-wrap gap-3">
-                  <Button
-                    variant="contained"
-                    size="large"
-                    disabled={busy || expired}
-                    onClick={() => void handleClaimTransfer()}
-                  >
-                    {busy ? "Đang gửi..." : "Tôi đã chuyển tiền"}
-                  </Button>
                   <Button
                     variant="outlined"
                     color="inherit"
-                    onClick={() => navigate("/customer/mybookings")}
+                    onClick={() => navigate(-1)}
                   >
-                    Thanh toán sau
+                    Quay lại
                   </Button>
                 </div>
               </div>
@@ -550,7 +535,7 @@ export default function Payment() {
               formError=""
               onContinue={() => undefined}
               isExpired={expired}
-              isSaving={busy}
+              isSaving={false}
               readOnly
             />
           </aside>
