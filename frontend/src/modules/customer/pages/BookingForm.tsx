@@ -21,6 +21,14 @@ type LocationState = Partial<BookingSelection> & {
   roomName?: string;
   roomPricePerNight?: number;
   promotionCode?: string;
+  extraRooms?: Array<{
+    roomTypeId: string;
+    roomName: string;
+    roomPricePerNight: number;
+    rooms: number;
+    adults: number;
+    promotionCode?: string;
+  }>;
 };
 const today = new Date().toISOString().slice(0, 10);
 const EMPTY_LOCATION_STATE: LocationState = {};
@@ -324,6 +332,38 @@ export default function BookingForm() {
         discount: discount + pointsDiscount,
         total,
       });
+      if (state.extraRooms?.length) {
+        const guestFullName =
+          guestType === "other" ? accompanyingGuest.trim() : name.trim();
+        const guestPhoneValue =
+          guestType === "other" ? accompanyingPhone.trim() : phone.trim();
+        const guestEmailValue = email.trim();
+        const specialRequestValue = [...selectedRequests, specialRequest]
+          .filter(Boolean)
+          .join(", ");
+        for (const extra of state.extraRooms) {
+          const extraSub = extra.roomPricePerNight * nights * extra.rooms;
+          const extraTax = Math.round(extraSub * taxRate);
+          await createBankTransferBooking({
+            hotelId: room.hotelId,
+            roomTypeId: extra.roomTypeId,
+            checkIn: selection.checkIn,
+            checkOut: selection.checkOut,
+            rooms: extra.rooms,
+            adults: extra.adults,
+            children: 0,
+            guestName: guestFullName,
+            guestPhone: guestPhoneValue,
+            guestEmail: guestEmailValue,
+            specialRequest: specialRequestValue,
+            promoCode: extra.promotionCode || undefined,
+            subtotal: extraSub,
+            taxes: extraTax,
+            discount: 0,
+            total: extraSub + extraTax,
+          });
+        }
+      }
       navigate(`/customer/payment/${booking.id}`, {
         state: { bookingId: booking.id },
       });
@@ -389,6 +429,26 @@ export default function BookingForm() {
           <span>3. Kết quả và vé điện tử</span>
         </div>
         <BookingHoldTimer holdUntil={holdUntil} variant="booking-form" />
+        {state.extraRooms && state.extraRooms.length > 0 && (
+          <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
+            <p className="font-bold">
+              Bạn đang đặt {1 + state.extraRooms.length} loại phòng cùng lúc tại {room?.hotelName || "khách sạn"}:
+            </p>
+            <ul className="mt-1 list-disc pl-5 space-y-0.5 text-[11px]">
+              <li>
+                {room?.roomName} × {selection.rooms} ({selection.adults} người lớn)
+              </li>
+              {state.extraRooms.map((extra) => (
+                <li key={extra.roomTypeId}>
+                  {extra.roomName} × {extra.rooms} ({extra.adults} người lớn)
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-[11px] text-blue-700">
+              Hệ thống sẽ tạo đơn riêng cho từng loại phòng và tự động xác nhận chuyển khoản sau 15 giây.
+            </p>
+          </div>
+        )}
         {(remainingSeconds === 0 ||
           formError.toLowerCase().includes("phòng") ||
           formError.toLowerCase().includes("giữ chỗ")) && (

@@ -34,6 +34,7 @@ interface BookingSummaryCardProps {
   onRoomsChange: (val: number) => void;
   onScrollToRooms: () => void;
   onBookNow: (room: HotelRoom, quantity: number) => void;
+  onBookSelectedRooms?: () => void;
 }
 
 export const BookingSummaryCard = ({
@@ -56,11 +57,22 @@ export const BookingSummaryCard = ({
   onGuestsChange,
   onScrollToRooms,
   onBookNow,
+  onBookSelectedRooms,
 }: BookingSummaryCardProps) => {
   const selectedRoomCount = selectedRooms.reduce(
     (total, selection) => total + selection.quantity,
     0,
   );
+  const totalSelectedCapacity = selectedRooms.reduce(
+    (total, selection) =>
+      total +
+      Math.max(1, selection.room.maxAdults ?? selection.room.maxGuests ?? 2) *
+        selection.quantity,
+    0,
+  );
+  const isMultiRoomSelection = selectedRooms.length > 1;
+  const isTotalUnderCapacity =
+    selectedRoomCount > 0 && guests > totalSelectedCapacity;
   const primarySelectedRoom = selectedRoom ?? selectedRooms[selectedRooms.length - 1]?.room ?? null;
   const primarySelectedQuantity =
     selectedRoom ? selectedQuantity : selectedRooms[selectedRooms.length - 1]?.quantity ?? 0;
@@ -286,7 +298,7 @@ export const BookingSummaryCard = ({
                 : 0;
             const roomFinalTotal = Math.max(0, roomOriginalTotal - roomDiscountAmount);
             const maxPerRoom = Math.max(1, room.maxAdults ?? room.maxGuests ?? 2);
-            const overCap = guests > maxPerRoom * quantity;
+            const overCap = !isMultiRoomSelection && guests > maxPerRoom * quantity;
             const minNeeded = Math.ceil(guests / maxPerRoom);
             return (
               <div
@@ -332,6 +344,11 @@ export const BookingSummaryCard = ({
               </div>
             );
           })}
+          {isMultiRoomSelection && isTotalUnderCapacity && (
+            <div className="rounded-xl bg-red-50 border border-red-200 p-2.5 text-[11px] font-semibold text-red-600 leading-snug">
+              Tổng sức chứa {selectedRoomCount} phòng đã chọn là {totalSelectedCapacity} người lớn, chưa đủ cho {guests} người lớn. Vui lòng chọn thêm phòng hoặc giảm số khách.
+            </div>
+          )}
           <p className="text-[10px] leading-relaxed text-slate-500">
             Mỗi loại phòng được đặt và thanh toán thành đơn riêng.
           </p>
@@ -342,17 +359,27 @@ export const BookingSummaryCard = ({
       <button
         type="button"
         disabled={Boolean(
-          selectedRoom &&
-            guests > Math.max(1, selectedRoom.maxAdults ?? selectedRoom.maxGuests ?? 2) * selectedQuantity,
+          selectedRoomCount > 0
+            ? isTotalUnderCapacity
+            : selectedRoom &&
+                guests > Math.max(1, selectedRoom.maxAdults ?? selectedRoom.maxGuests ?? 2) * selectedQuantity,
         )}
         onClick={() =>
-          selectedRoom
-            ? onBookNow(selectedRoom, selectedQuantity)
-            : onScrollToRooms()
+          isMultiRoomSelection && onBookSelectedRooms
+            ? onBookSelectedRooms()
+            : selectedRoom
+              ? onBookNow(selectedRoom, selectedQuantity)
+              : onScrollToRooms()
         }
         className="w-full py-3 px-4 rounded-xl bg-[#1677FF] hover:bg-blue-600 active:scale-95 disabled:bg-slate-300 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold text-sm shadow-md shadow-blue-500/20 transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
       >
-        <span>{selectedRoom ? "Đặt ngay loại đang chọn" : "Chọn phòng trống"}</span>
+        <span>
+          {isMultiRoomSelection
+            ? `Đặt ${selectedRoomCount} phòng đã chọn`
+            : selectedRoom
+              ? "Đặt ngay loại đang chọn"
+              : "Chọn phòng trống"}
+        </span>
         <ChevronRight className="w-4 h-4" />
       </button>
 
