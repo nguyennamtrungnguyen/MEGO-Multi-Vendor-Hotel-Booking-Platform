@@ -72,5 +72,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
            "AND b.partnerRespondBy IS NOT NULL AND b.partnerRespondBy < :now " +
            "AND (b.partnerOverdueNotified IS NULL OR b.partnerOverdueNotified = false)")
     List<Booking> findOverduePartnerConfirmBookings(@Param("status") BookingStatus status, @Param("now") LocalDateTime now);
+
+    List<Booking> findByStatusAndPaymentMethodAndCreatedAtBefore(
+            BookingStatus status, String paymentMethod, LocalDateTime before);
 }
 
