@@ -6,7 +6,7 @@ import LockOutlined from "@mui/icons-material/LockOutlined";
 import SendOutlined from "@mui/icons-material/SendOutlined";
 import { useAppSelector } from "../../../stores/store";
 import LoadError from "../components/shared/LoadError";
-import partnerFinanceApi, { maskAccount, SETTLEMENT_DAYS } from "../services/partnerFinanceApi";
+import partnerFinanceApi, { maskAccount } from "../services/partnerFinanceApi";
 import type { PayoutDto, PayoutStatus, WalletSummaryDto } from "../types/backend.types";
 import { formatDate, formatTime, formatVnd } from "../utils/formatters";
 
@@ -232,10 +232,11 @@ const PayoutsContent = () => {
             <p className="mt-1 text-3xl font-extrabold">{formatVnd(Math.max(0, wallet.availableBalance))}</p>
             {wallet.availableBalance < 0 && <p className="mt-1 text-xs font-semibold text-amber-200">Đang nợ hoa hồng {formatVnd(-wallet.availableBalance)} từ các đơn trả tại khách sạn.</p>}
             <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
-              <div><dt className="text-blue-100">Chờ đối soát (T+{SETTLEMENT_DAYS})</dt><dd className="text-sm font-bold">{formatVnd(wallet.pendingBalance)}</dd></div>
+              <div><dt className="text-blue-100">MeGo đang giữ (chờ khách trả phòng)</dt><dd className="text-sm font-bold">{formatVnd(wallet.heldBalance)}</dd></div>
               <div><dt className="text-blue-100">Lệnh đang xử lý</dt><dd className="text-sm font-bold">{formatVnd(wallet.inProgressPayouts)}</dd></div>
               <div className="col-span-2"><dt className="text-blue-100">Đã giải ngân tháng này</dt><dd className="text-sm font-bold">{formatVnd(wallet.paidThisMonth)}</dd></div>
             </dl>
+            <p className="mt-3 text-xs text-blue-100">Khách trả phòng xong, MeGo tự động chuyển doanh thu (đã trừ hoa hồng) vào tài khoản nhận tiền bên dưới.</p>
           </section>
 
           <section className="rounded-3xl border border-slate-200/80 bg-white p-5">

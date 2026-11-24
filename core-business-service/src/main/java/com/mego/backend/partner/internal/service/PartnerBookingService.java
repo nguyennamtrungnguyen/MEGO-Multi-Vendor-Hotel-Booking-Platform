@@ -2,7 +2,6 @@ package com.mego.backend.partner.internal.service;
 
 import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.booking.BookingDecisionEvent;
-import com.mego.backend.promotion.internal.repository.PromotionVoucherRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import com.mego.backend.booking.internal.domain.BookingStatus;
 import com.mego.backend.booking.internal.entity.Booking;
@@ -45,7 +44,6 @@ public class PartnerBookingService {
     private final PartnerAuthHelper authHelper;
     private final com.mego.backend.booking.BookingInventoryService bookingInventoryService;
     private final ApplicationEventPublisher eventPublisher;
-    private final PromotionVoucherRepository promotionVoucherRepository;
 
     /** Đơn của khách sạn (đã kiểm quyền sở hữu), đọc cả đơn cũ lưu slug. */
     private List<Booking> hotelBookings(Long hotelId) {
@@ -330,12 +328,6 @@ public class PartnerBookingService {
         return b.getStatus() == BookingStatus.PENDING_PAYMENT && "AWAITING_CONFIRMATION".equals(b.getPaymentStatus());
     }
 
-    private static void requireAwaitingPayment(Booking b) {
-        if (!isAwaitingPayment(b)) {
-            throw new BadRequestException("Đơn không ở trạng thái chờ xác nhận thanh toán.");
-        }
-    }
-
     /** Số tiền khách đã trả. Đơn chờ xác nhận chưa ghi nhận tiền: tính theo tổng tiền đơn (khách báo đã thanh toán). */
     static BigDecimal amountPaid(Booking b) {
         if (b.getPaidAmount() != null && b.getPaidAmount().signum() > 0) return b.getPaidAmount();
@@ -386,7 +378,8 @@ public class PartnerBookingService {
         b.setCancellationDecidedAt(LocalDateTime.now());
         b.setCancellationNote(cleanNote);
         if (paid.signum() > 0) {
-            b.setPaymentStatus(refund.compareTo(paid) == 0 ? "REFUNDED" : refund.signum() > 0 ? "PARTIALLY_REFUNDED" : "PAID");
+            // Có hoàn tiền thì MeGo phải chuyển trả khách: chờ admin xác nhận đã hoàn (REFUNDING → REFUNDED / PARTIALLY_REFUNDED)
+            b.setPaymentStatus(refund.signum() > 0 ? "REFUNDING" : "PAID");
         }
         bookingInventoryService.release(b);
 
@@ -426,67 +419,6 @@ public class PartnerBookingService {
         eventPublisher.publishEvent(new BookingDecisionEvent(
                 b.getId(), b.getBookingCode(), b.getUserId(), BookingDecisionEvent.Type.CANCELLATION_REJECTED, null, text));
         return toBookingDto(b);
-    }
-
-    /**
-     * Khách sạn xác nhận đã nhận tiền: đơn chờ xác nhận → CONFIRMED + PAID, chuyển phòng giữ thành đã bán.
-     * Xác nhận được cả khi khách chưa tải ảnh giao dịch (khách sạn tự đối chiếu sao kê).
-     */
-    @Transactional
-    public BookingDto confirmPayment(Long id) {
-        authHelper.requirePermission(PartnerPermission.BOOKING_CANCEL_NOSHOW);
-        Booking b = ownedBooking(id);
-        requireAwaitingPayment(b);
-
-        b.setPaymentStatus("PAID");
-        b.setPaidAmount(b.getTotal() != null ? b.getTotal() : BigDecimal.ZERO);
-        b.setPaymentNote(null);
-        b.setStatus(BookingStatus.CONFIRMED);
-        b.setHoldUntil(null);
-        bookingInventoryService.markSold(b);
-        consumeVoucher(b);
-
-        bookingRepository.save(b);
-        outboxEventService.recordBookingConfirmed(
-                b.getId(),
-                b.getBookingCode(),
-                b.getUserId(),
-                authHelper.resolveHotelId(b.getHotelId()),
-                PartnerAuthHelper.parseNumericId(b.getRoomTypeId()),
-                b.getTotal()
-        );
-        recordEvent(b.getId(), "Khách sạn", "Đã xác nhận nhận thanh toán " + vnd(b.getTotal()));
-        eventPublisher.publishEvent(new BookingDecisionEvent(
-                b.getId(), b.getBookingCode(), b.getUserId(), BookingDecisionEvent.Type.PAYMENT_CONFIRMED, b.getTotal(), null));
-        return toBookingDto(b);
-    }
-
-    /** Khách sạn chưa nhận được tiền / ảnh không khớp: từ chối kèm lý do, khách tải lại ảnh trong thời gian giữ phòng. */
-    @Transactional
-    public BookingDto rejectPayment(Long id, String reason) {
-        authHelper.requirePermission(PartnerPermission.BOOKING_CANCEL_NOSHOW);
-        Booking b = ownedBooking(id);
-        requireAwaitingPayment(b);
-        String text = reason == null ? "" : reason.trim();
-        if (text.length() < 5) throw new BadRequestException("Nhập lý do từ chối (ít nhất 5 ký tự) để gửi cho khách.");
-        if (text.length() > 500) throw new BadRequestException("Lý do tối đa 500 ký tự.");
-
-        b.setPaymentStatus("REJECTED");
-        b.setPaymentNote(text);
-        bookingRepository.save(b);
-        recordEvent(b.getId(), "Khách sạn", "Từ chối xác nhận thanh toán. Lý do: " + text);
-        eventPublisher.publishEvent(new BookingDecisionEvent(
-                b.getId(), b.getBookingCode(), b.getUserId(), BookingDecisionEvent.Type.PAYMENT_REJECTED, null, text));
-        return toBookingDto(b);
-    }
-
-    private void consumeVoucher(Booking b) {
-        Long hotelId = authHelper.resolveHotelId(b.getHotelId());
-        if (b.getVoucherCode() == null || hotelId == null) return;
-        promotionVoucherRepository.findByHotelIdAndCode(hotelId, b.getVoucherCode()).ifPresent(v -> {
-            v.setUsedCount(v.getUsedCount() + 1);
-            promotionVoucherRepository.save(v);
-        });
     }
 
     @Transactional

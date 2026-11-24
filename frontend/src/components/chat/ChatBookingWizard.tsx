@@ -37,7 +37,6 @@ const formatVnd = (amount: number): string =>
   `${Math.round(amount || 0).toLocaleString("vi-VN")}₫`;
 
 const PAYMENT_METHODS = [
-  { value: "Thanh toán tại khách sạn", label: "🏨 Thanh toán trực tiếp tại khách sạn" },
   { value: "Ví điện tử MoMo", label: "📱 Ví điện tử MoMo (Xác nhận tức thì)" },
   { value: "Cổng VNPay QR", label: "💳 Quét mã VNPay QR" },
   { value: "Chuyển khoản ngân hàng", label: "🏦 Chuyển khoản ngân hàng 24/7" },

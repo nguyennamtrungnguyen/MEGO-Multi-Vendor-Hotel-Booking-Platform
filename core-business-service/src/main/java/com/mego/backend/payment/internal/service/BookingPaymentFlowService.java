@@ -23,10 +23,8 @@ import com.mego.backend.payment.internal.domain.NotificationRole;
 import com.mego.backend.payment.internal.domain.PaymentReportStatus;
 import com.mego.backend.payment.internal.domain.PaymentRequestStatus;
 import com.mego.backend.payment.internal.dto.*;
-import com.mego.backend.payment.internal.entity.HotelPaymentAccount;
 import com.mego.backend.payment.internal.entity.PaymentReport;
 import com.mego.backend.payment.internal.entity.PaymentRequest;
-import com.mego.backend.payment.internal.repository.HotelPaymentAccountRepository;
 import com.mego.backend.payment.internal.repository.PaymentReportRepository;
 import com.mego.backend.payment.internal.repository.PaymentRequestRepository;
 import com.mego.backend.promotion.internal.domain.VoucherScope;
@@ -66,7 +64,6 @@ public class BookingPaymentFlowService {
     private final HotelRepository hotelRepository;
     private final RoomTypeRepository roomTypeRepository;
     private final RoomInventoryRepository roomInventoryRepository;
-    private final HotelPaymentAccountRepository paymentAccountRepository;
     private final PaymentRequestRepository paymentRequestRepository;
     private final PaymentReportRepository paymentReportRepository;
     private final PromotionVoucherRepository voucherRepository;
@@ -78,6 +75,7 @@ public class BookingPaymentFlowService {
     private final PaymentAccountService paymentAccountService;
     private final UnifiedNotificationService notificationService;
     private final FileStorageService fileStorageService;
+    private final PlatformPaymentService platformPaymentService;
 
     @Value("${mego.payment.hold-minutes:10}")
     private int holdMinutes;
@@ -108,9 +106,7 @@ public class BookingPaymentFlowService {
             throw new BadRequestException("Khách sạn hiện không hoạt động.");
         }
 
-        HotelPaymentAccount paymentAccount = paymentAccountRepository.findByHotelId(hotel.getId())
-                .orElseThrow(() -> new BadRequestException("Khách sạn chưa hỗ trợ chuyển khoản"));
-
+        // Khách thanh toán vào tài khoản của nền tảng MeGo (MeGo giữ tiền), không chuyển thẳng cho khách sạn.
         Long roomTypeId = resolveRoomTypeId(req.getRoomTypeId());
         RoomType roomType = roomTypeRepository.findById(roomTypeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy loại phòng."));
@@ -241,11 +237,11 @@ public class BookingPaymentFlowService {
                 .holdUntil(holdExpiresAt)
                 .holdExpiresAt(holdExpiresAt)
                 .inventoryState("HELD")
-                .bankCode(paymentAccount.getBankCode())
-                .bankName(paymentAccount.getBankName())
-                .accountNo(paymentAccount.getAccountNo())
-                .accountName(paymentAccount.getAccountName())
-                .qrImageUrl(paymentAccount.getQrImageUrl())
+                .bankCode(platformPaymentService.bankCode())
+                .bankName(platformPaymentService.bankName())
+                .accountNo(platformPaymentService.accountNo())
+                .accountName(platformPaymentService.accountName())
+                .qrImageUrl(null)
                 .build();
 
         Booking saved = bookingRepository.save(booking);
@@ -330,57 +326,32 @@ public class BookingPaymentFlowService {
                 .build();
     }
 
+    /**
+     * Khách báo đã chuyển tiền cho MeGo. MeGo là bên nhận tiền nên đơn được xác nhận ngay (giả lập đối soát ngân hàng),
+     * khách sạn không phải xác nhận. Gọi lặp an toàn.
+     */
     @Transactional
     public PaymentStateDto claimTransfer(Long bookingId) {
         User user = getCurrentUser();
         Booking booking = bookingRepository.findByIdAndUserIdForUpdate(bookingId, user.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn đặt phòng."));
 
-        // Idempotent: nếu đã báo chuyển khoản và đang chờ đối tác xác nhận thì trả về trạng thái hiện tại
-        if (booking.getStatus() == BookingStatus.AWAITING_PARTNER_CONFIRM && "CLAIMED".equals(booking.getPaymentStatus())) {
+        if (booking.getStatus() == BookingStatus.CONFIRMED && "PAID".equals(booking.getPaymentStatus())) {
             return getPaymentState(bookingId);
         }
 
-        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
+        boolean legacyAwaiting = booking.getStatus() == BookingStatus.AWAITING_PARTNER_CONFIRM;
+        if (booking.getStatus() != BookingStatus.PENDING_PAYMENT && !legacyAwaiting) {
             throw new ConflictException("Trạng thái đơn đã thay đổi, không thể báo đã chuyển tiền.", booking.getStatus().name());
         }
 
-        LocalDateTime now = LocalDateTime.now();
         LocalDateTime holdExp = booking.getHoldExpiresAt() != null ? booking.getHoldExpiresAt() : booking.getHoldUntil();
-        if (holdExp != null && now.isAfter(holdExp)) {
+        if (!legacyAwaiting && holdExp != null && LocalDateTime.now().isAfter(holdExp)) {
             throw new ConflictException("Đơn đặt phòng đã hết hạn giữ chỗ.", booking.getStatus().name());
         }
 
-        LocalDateTime respondBy = now.plusMinutes(partnerResponseMinutes);
-        booking.setStatus(BookingStatus.AWAITING_PARTNER_CONFIRM);
-        booking.setPaymentStatus("CLAIMED");
-        booking.setClaimedAt(now);
-        booking.setPartnerRespondBy(respondBy);
-        bookingRepository.save(booking);
-
-        Long hotelIdLong = parseHotelId(booking.getHotelId());
-        long amount = booking.getTotal() != null ? booking.getTotal().longValue() : 0L;
-
-        paymentRequestRepository.findFirstByBookingIdAndStatus(booking.getId(), PaymentRequestStatus.PENDING)
-                .orElseGet(() -> paymentRequestRepository.save(PaymentRequest.builder()
-                        .bookingId(booking.getId())
-                        .hotelId(hotelIdLong != null ? hotelIdLong : 0L)
-                        .amount(amount)
-                        .transferContent(booking.getBookingCode())
-                        .status(PaymentRequestStatus.PENDING)
-                        .respondBy(respondBy)
-                        .build()));
-
-        if (hotelIdLong != null) {
-            notificationService.notifyPartnerByHotelId(
-                    hotelIdLong,
-                    "NEW_PAYMENT_REQUEST",
-                    "Yêu cầu xác nhận chuyển khoản mới",
-                    "Đơn " + booking.getBookingCode() + " đã báo chuyển " + String.format("%,d", amount) + "đ. Vui lòng kiểm tra và xác nhận.",
-                    booking.getId()
-            );
-        }
-
+        platformPaymentService.confirmReceived(booking);
+        expirePendingRequests(booking.getId());
         return getPaymentState(bookingId);
     }
 
@@ -484,33 +455,22 @@ public class BookingPaymentFlowService {
         }
 
         if (booking.getStatus() == BookingStatus.CONFIRMED) {
-            long daysBefore = ChronoUnit.DAYS.between(LocalDate.now(), booking.getCheckInDate());
-            long totalAmount = booking.getTotal() != null ? booking.getTotal().longValue() : 0L;
-            long refundAmount;
-            if (daysBefore > 3) {
-                refundAmount = totalAmount;
-            } else if (daysBefore >= 1) {
-                refundAmount = Math.round(totalAmount * 0.5);
-            } else {
-                refundAmount = 0L;
+            // Đơn đã thanh toán qua MeGo: khách sạn quyết định số tiền hoàn, MeGo hoàn từ khoản đang giữ.
+            if ("PENDING".equals(booking.getCancellationStatus())) {
+                throw new ConflictException("Yêu cầu hủy đã được gửi, đang chờ khách sạn xử lý.", booking.getStatus().name());
             }
-
-            booking.setStatus(BookingStatus.CANCELLED);
-            booking.setCancelReason(cleanReason);
+            booking.setCancellationStatus("PENDING");
             booking.setCancellationReason(cleanReason);
-            booking.setCancellationRefund(BigDecimal.valueOf(refundAmount));
-            if (refundAmount > 0 && "PAID".equals(booking.getPaymentStatus())) {
-                booking.setPaymentStatus("REFUNDING");
-            }
-            bookingInventoryService.release(booking);
+            booking.setCancellationRequestedAt(LocalDateTime.now());
             bookingRepository.save(booking);
 
             if (hotelIdLong != null) {
                 notificationService.notifyPartnerByHotelId(
                         hotelIdLong,
-                        "BOOKING_CANCELLED",
-                        "Khách hàng đã hủy đơn",
-                        "Đơn " + booking.getBookingCode() + " đã bị khách hủy. Lý do: " + cleanReason,
+                        "CANCELLATION_REQUESTED",
+                        "Khách yêu cầu hủy đơn",
+                        "Đơn " + booking.getBookingCode() + " có yêu cầu hủy. Lý do: " + cleanReason
+                                + ". Vui lòng nhập số tiền hoàn cho khách, MeGo sẽ hoàn từ khoản đang giữ.",
                         booking.getId()
                 );
             }

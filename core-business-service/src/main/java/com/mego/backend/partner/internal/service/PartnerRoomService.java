@@ -1,6 +1,7 @@
 package com.mego.backend.partner.internal.service;
 
 import com.mego.backend.booking.internal.domain.BookingStatus;
+import com.mego.backend.booking.internal.entity.Booking;
 import com.mego.backend.booking.internal.repository.BookingRepository;
 import com.mego.backend.inventory.internal.entity.RoomInventory;
 import com.mego.backend.inventory.internal.repository.RoomInventoryRepository;
@@ -28,6 +29,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -179,6 +181,62 @@ public class PartnerRoomService {
         if (typeIds.isEmpty()) return List.of();
         List<Room> rooms = roomRepository.findByRoomTypeIdIn(typeIds);
         return rooms.stream().map(this::toRoomDto).collect(Collectors.toList());
+    }
+
+    /**
+     * Sơ đồ phòng: mọi phòng vật lý của khách sạn kèm khách đang ở. Phòng có đơn CHECKED_IN luôn hiện "Có khách"
+     * dù cột trạng thái chưa kịp cập nhật.
+     */
+    @Transactional(readOnly = true)
+    public List<RoomBoardItemDto> roomBoard(Long hotelId) {
+        authHelper.assertOwnsHotel(hotelId);
+        Map<Long, RoomType> typeById = roomTypeRepository.findByHotelId(hotelId).stream()
+                .collect(Collectors.toMap(RoomType::getId, rt -> rt));
+        if (typeById.isEmpty()) return List.of();
+        List<Room> rooms = roomRepository.findByRoomTypeIdIn(new ArrayList<>(typeById.keySet()));
+        if (rooms.isEmpty()) return List.of();
+        Map<Long, Booking> stays = bookingRepository
+                .findByRoomIdInAndStatus(rooms.stream().map(Room::getId).toList(), BookingStatus.CHECKED_IN).stream()
+                .collect(Collectors.toMap(Booking::getRoomId, b -> b, (a, b) -> a));
+        return rooms.stream().map(r -> toBoardItem(r, typeById, stays.get(r.getId()))).collect(Collectors.toList());
+    }
+
+    /**
+     * Đổi nhanh trạng thái phòng (dọn xong, bảo trì...). "Có khách" chỉ đặt được qua nhận phòng và phòng đang có
+     * khách phải trả phòng trước, để sơ đồ luôn khớp với đơn.
+     */
+    @Transactional
+    public RoomDto setRoomStatus(Long roomId, RoomStatus status) {
+        authHelper.requirePermission(PartnerPermission.BOOKING_CHECKIN_CHECKOUT);
+        Room room = ownedRoom(roomId);
+        if (status == null) throw new BadRequestException("Thiếu trạng thái phòng.");
+        if (status == RoomStatus.OCCUPIED) {
+            throw new BadRequestException("Trạng thái \"Có khách\" chỉ đặt được khi nhận phòng cho một đơn.");
+        }
+        if (!bookingRepository.findByRoomIdInAndStatus(List.of(roomId), BookingStatus.CHECKED_IN).isEmpty()) {
+            throw new BadRequestException("Phòng " + room.getRoomNumber() + " đang có khách. Hãy trả phòng cho đơn trước.");
+        }
+        room.setStatus(status);
+        roomRepository.save(room);
+        return toRoomDto(room);
+    }
+
+    private RoomBoardItemDto toBoardItem(Room r, Map<Long, RoomType> typeById, Booking stay) {
+        Long typeId = r.getRoomType() != null ? r.getRoomType().getId() : null;
+        RoomType type = typeId != null ? typeById.get(typeId) : null;
+        return RoomBoardItemDto.builder()
+                .id(r.getId())
+                .roomTypeId(typeId)
+                .roomTypeName(type != null ? type.getName() : null)
+                .roomNumber(r.getRoomNumber())
+                .floor(r.getFloor())
+                .status(stay != null ? RoomStatus.OCCUPIED : r.getStatus())
+                .bookingId(stay != null ? stay.getId() : null)
+                .bookingCode(stay != null ? stay.getBookingCode() : null)
+                .guestName(stay != null ? stay.getContactName() : null)
+                .checkIn(stay != null && stay.getCheckInDate() != null ? stay.getCheckInDate().toString() : null)
+                .checkOut(stay != null && stay.getCheckOutDate() != null ? stay.getCheckOutDate().toString() : null)
+                .build();
     }
 
     @Transactional(readOnly = true)

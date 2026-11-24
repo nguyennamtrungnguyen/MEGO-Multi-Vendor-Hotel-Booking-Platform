@@ -152,18 +152,6 @@ public class PartnerOpsController {
         return ResponseEntity.ok(bookingService.approveCancellation(id, refund, note));
     }
 
-    /** Xác nhận đã nhận tiền của đơn khách đã thanh toán (chờ xác nhận) → đơn CONFIRMED. */
-    @PostMapping("/bookings/{id}/payment/confirm")
-    public ResponseEntity<BookingDto> confirmPayment(@PathVariable Long id) {
-        return ResponseEntity.ok(bookingService.confirmPayment(id));
-    }
-
-    /** Từ chối xác nhận thanh toán (body {reason}); khách tải lại ảnh giao dịch. */
-    @PostMapping("/bookings/{id}/payment/reject")
-    public ResponseEntity<BookingDto> rejectPayment(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        return ResponseEntity.ok(bookingService.rejectPayment(id, body.get("reason")));
-    }
-
     @PostMapping("/bookings/{id}/cancellation/reject")
     public ResponseEntity<BookingDto> rejectCancellation(@PathVariable Long id, @RequestBody Map<String, String> body) {
         String note = body.get("note");

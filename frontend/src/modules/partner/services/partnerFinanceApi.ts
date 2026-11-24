@@ -3,13 +3,14 @@
  * Mock tính hoàn toàn từ đơn đặt phòng (partnerBookingApi) để số liệu khớp giữa các màn:
  *  - ghi nhận doanh thu khi trả phòng (STAY), khi ghi No-show, hoặc khi duyệt hủy có phí;
  *  - hoa hồng = commissionRate% × doanh thu (không tính phụ phí khách sạn thu trực tiếp);
- *  - đối soát T+3 sau ngày ghi nhận; số dư khả dụng = phần MeGo thu hộ đã đối soát − hoa hồng − lệnh rút.
+ *  - khách trả phòng xong là đối soát ngay (T+0) và MeGo tự chuyển tiền cho khách sạn; số dư khả dụng = phần MeGo thu hộ đã đối soát − hoa hồng − lệnh rút.
  */
 
 import store from "../../../stores/store";
 import type {
   BookingDto,
   PayoutAccountDto,
+  PayoutAccountRequest,
   PayoutDto,
   PayoutRequest,
   RevenueReportDto,
@@ -25,7 +26,7 @@ import { assertOwnsHotel, currentUserEmail, nextMockId, ownedHotelIds, updateMoc
 
 export const MIN_PAYOUT = 200_000;
 export const DAILY_PAYOUT_LIMIT = 500_000_000;
-export const SETTLEMENT_DAYS = 3;
+export const SETTLEMENT_DAYS = 0;
 
 /** Hồ sơ thanh toán chép theo ChatDataSeeder (partner_profiles), commission_rate mặc định 15.00 */
 const PAYOUT_ACCOUNTS: Record<string, PayoutAccountDto> = {
@@ -153,6 +154,7 @@ const partnerWallet = (db: PartnerMockDb, email: string, today: string): WalletS
   return {
     availableBalance: settled - committed,
     pendingBalance: sumBy(transactions.filter((tx) => tx.settlementStatus === "PENDING"), walletDelta),
+    heldBalance: 0,
     inProgressPayouts: sumBy(payouts.filter((item) => item.status === "PENDING" || item.status === "APPROVED"), (item) => item.amount),
     paidThisMonth: sumBy(payouts.filter((item) => item.status === "PAID" && (item.processedAt ?? "").startsWith(month)), (item) => item.amount),
     minPayout: MIN_PAYOUT,
@@ -228,6 +230,34 @@ export const partnerFinanceApi = {
     if (!PARTNER_USE_MOCK) return partnerRequest("get", "/partner/wallet", "Không tải được số dư.");
     await mockDelay(300);
     return updateMockDb((db) => partnerWallet(db, currentUserEmail(), todayIso()));
+  },
+
+  /** GET /api/partner/payout-account : tài khoản nhận tiền hiện tại (chỉ chủ cơ sở) */
+  async getPayoutAccount(): Promise<PayoutAccountDto> {
+    if (!PARTNER_USE_MOCK) return partnerRequest("get", "/partner/payout-account", "Không tải được tài khoản nhận tiền.");
+    await mockDelay(250);
+    assertOwner();
+    return { ...accountOf(currentUserEmail()) };
+  },
+
+  /** PUT /api/partner/payout-account : chủ cơ sở đổi tài khoản nhận tiền */
+  async updatePayoutAccount(request: PayoutAccountRequest): Promise<PayoutAccountDto> {
+    if (!PARTNER_USE_MOCK) return partnerRequest("put", "/partner/payout-account", "Không lưu được tài khoản nhận tiền.", request);
+    await mockDelay(500);
+    assertOwner();
+    const number = request.bankAccountNumber.replace(/[\s.-]/g, "");
+    if (!/^\d{6,20}$/.test(number)) throw new PartnerApiError("Số tài khoản chỉ gồm chữ số, dài 6–20 ký tự.", 400);
+    if (!request.bankName.trim()) throw new PartnerApiError("Vui lòng chọn ngân hàng.", 400);
+    if (request.bankAccountHolder.trim().length < 2) throw new PartnerApiError("Vui lòng nhập tên chủ tài khoản.", 400);
+    const email = currentUserEmail();
+    const next: PayoutAccountDto = {
+      ...accountOf(email),
+      bankName: request.bankName.trim(),
+      bankAccountNumber: number,
+      bankAccountHolder: request.bankAccountHolder.trim().replace(/\s+/g, " ").toUpperCase(),
+    };
+    PAYOUT_ACCOUNTS[email] = next;
+    return { ...next };
   },
 
   /** GET /api/partner/payouts */

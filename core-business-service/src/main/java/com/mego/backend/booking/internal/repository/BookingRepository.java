@@ -47,6 +47,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     /** Có đơn nào (mọi trạng thái) đặt hạng phòng này không; {@code room_type_id} lưu "5" hoặc "room-5". */
     boolean existsByRoomTypeIdIn(Collection<String> roomTypeIds);
 
+    /** Đơn đang ở theo trạng thái trong các buồng cho trước (sơ đồ phòng của đối tác). */
+    List<Booking> findByRoomIdInAndStatus(Collection<Long> roomIds, BookingStatus status);
+
     /** Có đơn còn hiệu lực (đã xác nhận / đang ở) được gán vào buồng này không. */
     boolean existsByRoomIdAndStatusIn(Long roomId, Collection<BookingStatus> statuses);
 
@@ -73,6 +76,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
            "AND b.partnerRespondBy IS NOT NULL AND b.partnerRespondBy < :now " +
            "AND (b.partnerOverdueNotified IS NULL OR b.partnerOverdueNotified = false)")
     List<Booking> findOverduePartnerConfirmBookings(@Param("status") BookingStatus status, @Param("now") LocalDateTime now);
+
+    /** Đơn theo trạng thái thanh toán (hàng đợi hoàn tiền của admin), mới cập nhật trước. */
+    List<Booking> findByPaymentStatusInOrderByUpdatedAtDesc(Collection<String> paymentStatuses);
 
     List<Booking> findByStatusAndPaymentMethodAndCreatedAtBefore(
             BookingStatus status, String paymentMethod, LocalDateTime before);

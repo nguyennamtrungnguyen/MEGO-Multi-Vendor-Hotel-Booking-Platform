@@ -151,6 +151,29 @@ export interface RoomDto {
   status: RoomStatus;
 }
 
+/** GET /api/partner/hotels/{hotelId}/room-board : phòng vật lý kèm khách đang ở */
+export interface RoomBoardItemDto {
+  id: number;
+  roomTypeId: number;
+  roomTypeName: string | null;
+  roomNumber: string;
+  floor: number | null;
+  status: RoomStatus;
+  /** Đơn đang ở trong phòng; null nếu phòng không có khách */
+  bookingId: number | null;
+  bookingCode: string | null;
+  guestName: string | null;
+  checkIn: string | null;
+  checkOut: string | null;
+}
+
+/** PUT /api/partner/payout-account */
+export interface PayoutAccountRequest {
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountHolder: string;
+}
+
 /** POST /api/partner/room-types/{id}/rooms, PUT /api/partner/rooms/{id} */
 export type RoomRequest = Pick<RoomDto, "roomNumber" | "floor" | "status">;
 
@@ -268,6 +291,8 @@ export type PaymentStatus =
   | "FAILED"
   | "REFUNDED"
   | "PARTIALLY_REFUNDED"
+  /** Khách sạn đã duyệt hủy, MeGo đang hoàn tiền cho khách */
+  | "REFUNDING"
   /** Khách đã thanh toán, chờ khách sạn xác nhận đã nhận tiền */
   | "AWAITING_CONFIRMATION"
   /** Khách sạn từ chối xác nhận, khách cần gửi lại ảnh giao dịch */
@@ -361,7 +386,7 @@ export interface BookingDto extends BookingSummaryDto {
   paymentNote?: string | null;
 }
 
-export type BookingQuickFilter = "ARRIVING_TODAY" | "IN_HOUSE" | "DEPARTING_TODAY" | "NEEDS_ACTION" | "AWAITING_PAYMENT";
+export type BookingQuickFilter = "ARRIVING_TODAY" | "IN_HOUSE" | "DEPARTING_TODAY" | "NEEDS_ACTION";
 
 export interface BookingListFilters {
   status?: BookingStatus;
@@ -413,7 +438,7 @@ export type PayoutStatus = "PENDING" | "APPROVED" | "PAID" | "REJECTED";
 
 /** Loại doanh thu ghi nhận: lưu trú hoàn tất (ghi nhận khi trả phòng), No-show, phí hủy */
 export type RevenueKind = "STAY" | "NO_SHOW" | "CANCELLATION_FEE";
-/** Đối soát T+3 sau ngày ghi nhận; REFUNDED = đơn đã hoàn trả hoàn toàn */
+/** Đối soát ngay khi khách trả phòng (T+0); REFUNDED = đơn đã hoàn trả hoàn toàn */
 export type SettlementStatus = "PENDING" | "SETTLED";
 
 export interface RevenueTransactionDto {
@@ -505,10 +530,12 @@ export interface PayoutAccountDto {
 }
 
 export interface WalletSummaryDto {
-  /** Có thể rút ngay = đối soát xong − các lệnh rút chưa bị từ chối */
+  /** Số dư MeGo sẽ chuyển (hoặc đã chuyển tự động) cho khách sạn = đối soát xong − các lệnh chi chưa bị từ chối */
   availableBalance: number;
-  /** Đang chờ đối soát (T+3) */
+  /** Chờ đối soát (hiện luôn 0: doanh thu ghi nhận khi khách trả phòng và đối soát ngay) */
   pendingBalance: number;
+  /** Tiền MeGo đang giữ: đơn đã thanh toán, khách chưa trả phòng (đã trừ hoa hồng) */
+  heldBalance: number;
   /** Lệnh đang chờ duyệt / đang chuyển */
   inProgressPayouts: number;
   paidThisMonth: number;

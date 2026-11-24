@@ -201,7 +201,10 @@ public class AdminBookingService {
 
         double totalVal = b.getTotal() != null ? b.getTotal().doubleValue() : 0.0;
         double paidVal = b.getPaidAmount() != null ? b.getPaidAmount().doubleValue() : ("PAID".equalsIgnoreCase(payStatus) ? totalVal : 0.0);
-        Double refundVal = "REFUNDED".equalsIgnoreCase(payStatus) ? totalVal : null;
+        boolean refundState = "REFUNDING".equalsIgnoreCase(payStatus) || "REFUNDED".equalsIgnoreCase(payStatus) || "PARTIALLY_REFUNDED".equalsIgnoreCase(payStatus);
+        Double refundVal = refundState
+                ? (b.getCancellationRefund() != null ? b.getCancellationRefund().doubleValue() : ("REFUNDED".equalsIgnoreCase(payStatus) ? totalVal : null))
+                : null;
 
         return AdminBookingDto.builder()
                 .id(b.getId().toString())
@@ -228,7 +231,7 @@ public class AdminBookingService {
                 .totalAmount(totalVal > 0 ? totalVal : 2500000.0)
                 .paidAmount(paidVal)
                 .refundAmount(refundVal)
-                .refundDate("REFUNDED".equalsIgnoreCase(payStatus) ? "26/10/2026" : null)
+                .refundDate(b.getRefundCompletedAt() != null ? b.getRefundCompletedAt().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) : null)
                 .paymentMethod(payMethod)
                 .paymentStatus(payStatus)
                 .bookingStatus(bookStatus)

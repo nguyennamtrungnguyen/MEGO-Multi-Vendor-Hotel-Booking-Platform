@@ -54,5 +54,8 @@ public class CustomerBookingDto {
     private String cancellationRequestedAt;
     private java.math.BigDecimal cancellationRefund;
     private String cancellationNote;
+    /** Mã tham chiếu + thời điểm MeGo đã hoàn tiền cho khách (null khi chưa hoàn xong). */
+    private String refundReference;
+    private String refundCompletedAt;
 }
 

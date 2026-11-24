@@ -11,6 +11,8 @@ import java.math.BigDecimal;
 public class WalletSummaryDto {
     private BigDecimal availableBalance;
     private BigDecimal pendingBalance;
+    /** Tiền MeGo đang giữ (đơn đã thanh toán, khách chưa trả phòng), sau khi trừ hoa hồng. */
+    private BigDecimal heldBalance;
     private BigDecimal inProgressPayouts;
     private BigDecimal paidThisMonth;
     private BigDecimal minPayout;

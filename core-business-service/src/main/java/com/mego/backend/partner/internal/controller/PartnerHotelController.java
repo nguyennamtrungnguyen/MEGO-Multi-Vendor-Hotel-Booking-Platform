@@ -1,6 +1,8 @@
 package com.mego.backend.partner.internal.controller;
 
+import com.mego.backend.inventory.internal.domain.RoomStatus;
 import com.mego.backend.partner.internal.dto.*;
+import com.mego.backend.shared.exception.BadRequestException;
 import com.mego.backend.partner.internal.service.PartnerHotelService;
 import com.mego.backend.partner.internal.service.PartnerInventoryService;
 import com.mego.backend.partner.internal.service.PartnerRoomService;
@@ -91,6 +93,22 @@ public class PartnerHotelController {
     @GetMapping("/hotels/{hotelId}/rooms")
     public ResponseEntity<List<RoomDto>> listHotelRooms(@PathVariable Long hotelId) {
         return ResponseEntity.ok(roomService.listHotelRooms(hotelId));
+    }
+
+    @GetMapping("/hotels/{hotelId}/room-board")
+    public ResponseEntity<List<RoomBoardItemDto>> roomBoard(@PathVariable Long hotelId) {
+        return ResponseEntity.ok(roomService.roomBoard(hotelId));
+    }
+
+    @PatchMapping("/rooms/{id}/status")
+    public ResponseEntity<RoomDto> setRoomStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
+        RoomStatus status;
+        try {
+            status = RoomStatus.valueOf(String.valueOf(body.get("status")).trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Trạng thái phòng không hợp lệ.");
+        }
+        return ResponseEntity.ok(roomService.setRoomStatus(id, status));
     }
 
     @GetMapping("/room-types/{id}/rooms")

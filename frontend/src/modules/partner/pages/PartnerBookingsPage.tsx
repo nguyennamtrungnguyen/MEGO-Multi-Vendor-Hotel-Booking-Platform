@@ -6,7 +6,6 @@ import FlightLandOutlined from "@mui/icons-material/FlightLandOutlined";
 import FlightTakeoffOutlined from "@mui/icons-material/FlightTakeoffOutlined";
 import HotelOutlined from "@mui/icons-material/HotelOutlined";
 import PeopleOutlined from "@mui/icons-material/PeopleOutlined";
-import PaymentsOutlined from "@mui/icons-material/PaymentsOutlined";
 import ReportProblemOutlined from "@mui/icons-material/ReportProblemOutlined";
 import RestartAltOutlined from "@mui/icons-material/RestartAltOutlined";
 import SearchOffOutlined from "@mui/icons-material/SearchOffOutlined";
@@ -31,7 +30,7 @@ import type {
 import { formatDayMonth, formatDate, formatVnd } from "../utils/formatters";
 
 const PAGE_SIZES = [10, 20];
-const QUICK_FILTERS: BookingQuickFilter[] = ["ARRIVING_TODAY", "IN_HOUSE", "DEPARTING_TODAY", "NEEDS_ACTION", "AWAITING_PAYMENT"];
+const QUICK_FILTERS: BookingQuickFilter[] = ["ARRIVING_TODAY", "IN_HOUSE", "DEPARTING_TODAY", "NEEDS_ACTION"];
 
 interface LoadState<T> {
   key: string;
@@ -160,12 +159,11 @@ const BookingsContent = ({ hotel }: { hotel: HotelSummaryDto }) => {
       {stats.error && stats.key === statsKey ? (
         <LoadError message={stats.error} onRetry={reload} />
       ) : (
-        <section className="grid grid-cols-2 gap-4 lg:grid-cols-5" aria-label="Chỉ số đặt phòng">
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Chỉ số đặt phòng">
           <KpiButton icon={FlightLandOutlined} label="Đến hôm nay" value={statsData?.arrivingToday ?? "–"} hint="Đơn chờ nhận phòng" tone="bg-blue-50 text-[#1677FF]" active={filters.quick === "ARRIVING_TODAY"} onClick={() => update({ quick: filters.quick === "ARRIVING_TODAY" ? undefined : "ARRIVING_TODAY", status: undefined })} />
           <KpiButton icon={HotelOutlined} label="Đang lưu trú" value={statsData ? `${statsData.inHouse}/${statsData.totalRooms}` : "–"} hint="Đơn đang ở / tổng phòng mở bán" tone="bg-emerald-50 text-emerald-600" active={filters.quick === "IN_HOUSE"} onClick={() => update({ quick: filters.quick === "IN_HOUSE" ? undefined : "IN_HOUSE", status: undefined })} />
           <KpiButton icon={FlightTakeoffOutlined} label="Trả phòng hôm nay" value={statsData?.departingToday ?? "–"} hint="Khách đang ở, đi hôm nay" tone="bg-violet-50 text-violet-600" active={filters.quick === "DEPARTING_TODAY"} onClick={() => update({ quick: filters.quick === "DEPARTING_TODAY" ? undefined : "DEPARTING_TODAY", status: undefined })} />
           <KpiButton icon={ReportProblemOutlined} label="Cần xử lý" value={statsData ? statsData.pendingCancellations + statsData.overdueArrivals : "–"} hint={statsData ? `${statsData.pendingCancellations} yêu cầu hủy · ${statsData.overdueArrivals} quá giờ đến` : " "} tone="bg-red-50 text-red-500" active={filters.quick === "NEEDS_ACTION"} onClick={() => update({ quick: filters.quick === "NEEDS_ACTION" ? undefined : "NEEDS_ACTION", status: undefined })} />
-          <KpiButton icon={PaymentsOutlined} label="Chờ xác nhận thanh toán" value={statsData?.awaitingPayments ?? "–"} hint="Khách đã thanh toán, chờ bạn xác nhận" tone="bg-amber-50 text-amber-600" active={filters.quick === "AWAITING_PAYMENT"} onClick={() => update({ quick: filters.quick === "AWAITING_PAYMENT" ? undefined : "AWAITING_PAYMENT", status: undefined })} />
         </section>
       )}
 

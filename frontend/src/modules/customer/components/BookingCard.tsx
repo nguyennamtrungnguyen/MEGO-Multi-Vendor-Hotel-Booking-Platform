@@ -73,12 +73,6 @@ export function BookingCard({ booking }: { booking: CustomerBooking }) {
               <CheckCircleOutlined sx={{ fontSize: 13 }} /> Đã thanh toán 100% qua VNPAY
             </span>
           )}
-          {booking.paymentStatus === "AWAITING_CONFIRMATION" && (
-            <span className="flex items-center gap-1 font-semibold text-amber-600">Chờ khách sạn xác nhận thanh toán</span>
-          )}
-          {booking.paymentStatus === "REJECTED" && (
-            <span className="flex items-center gap-1 font-semibold text-red-600">Khách sạn chưa xác nhận thanh toán, vui lòng tải lại ảnh</span>
-          )}
           {booking.cancellationStatus === "PENDING" && (
             <span className="flex items-center gap-1 font-semibold text-amber-600">Đã gửi yêu cầu hủy, chờ khách sạn</span>
           )}
@@ -196,17 +190,6 @@ export function BookingCard({ booking }: { booking: CustomerBooking }) {
               sx={{ borderRadius: "8px", backgroundColor: "#0F62FE", "&:hover": { backgroundColor: "#0052CC" } }}
             >
               Thanh toán ngay
-            </Button>
-          )}
-          {booking.status === "PENDING_PAYMENT" && (booking.paymentStatus === "AWAITING_CONFIRMATION" || booking.paymentStatus === "REJECTED") && (
-            <Button
-              component={Link}
-              to={`/customer/bookings/${booking.id}`}
-              size="small"
-              variant="contained"
-              sx={{ borderRadius: "8px", backgroundColor: "#0F62FE", "&:hover": { backgroundColor: "#0052CC" } }}
-            >
-              {booking.paymentProofUrl ? "Xem / đổi ảnh giao dịch" : "Tải ảnh giao dịch"}
             </Button>
           )}
         </div>

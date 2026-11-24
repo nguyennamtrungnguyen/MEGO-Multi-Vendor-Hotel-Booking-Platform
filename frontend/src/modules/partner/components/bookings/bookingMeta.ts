@@ -47,6 +47,7 @@ export const SURCHARGE_LABELS: Record<SurchargeType, string> = {
 
 /** Mô tả tình trạng thanh toán ngắn gọn cho bảng & thẻ */
 export const paymentSummary = (booking: Pick<BookingSummaryDto, "status" | "paymentMethod" | "paymentStatus" | "totalAmount" | "paidAmount">): { label: string; className: string } => {
+  if (booking.paymentStatus === "REFUNDING") return { label: "MeGo đang hoàn tiền", className: "text-amber-600" };
   if (booking.paymentStatus === "REFUNDED") return { label: "Đã hoàn tiền", className: "text-slate-500" };
   if (booking.paymentStatus === "PARTIALLY_REFUNDED") return { label: "Đã hoàn một phần", className: "text-slate-500" };
   if (booking.status === "PENDING_PAYMENT") return { label: "Chờ khách thanh toán", className: "text-amber-600" };

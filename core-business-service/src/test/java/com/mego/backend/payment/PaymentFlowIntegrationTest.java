@@ -23,8 +23,6 @@ import com.mego.backend.partner.internal.domain.PartnerApprovalStatus;
 import com.mego.backend.partner.internal.entity.PartnerProfile;
 import com.mego.backend.partner.internal.repository.PartnerProfileRepository;
 import com.mego.backend.payment.internal.domain.NotificationRole;
-import com.mego.backend.payment.internal.entity.HotelPaymentAccount;
-import com.mego.backend.payment.internal.repository.HotelPaymentAccountRepository;
 import com.mego.backend.payment.internal.repository.PaymentReportRepository;
 import com.mego.backend.payment.internal.repository.PaymentRequestRepository;
 import com.mego.backend.payment.internal.repository.UnifiedNotificationRepository;
@@ -70,7 +68,6 @@ class PaymentFlowIntegrationTest {
     @Autowired private HotelRepository hotelRepository;
     @Autowired private RoomTypeRepository roomTypeRepository;
     @Autowired private RoomInventoryRepository roomInventoryRepository;
-    @Autowired private HotelPaymentAccountRepository paymentAccountRepository;
     @Autowired private BookingRepository bookingRepository;
     @Autowired private PaymentRequestRepository paymentRequestRepository;
     @Autowired private PaymentReportRepository paymentReportRepository;
@@ -165,14 +162,6 @@ class PaymentFlowIntegrationTest {
                 .active(true)
                 .build());
 
-        paymentAccountRepository.save(HotelPaymentAccount.builder()
-                .hotelId(hotel.getId())
-                .bankCode("VCB")
-                .bankName("Vietcombank")
-                .accountNo("0123456789")
-                .accountName("MEGO HORIZON")
-                .build());
-
         customerToken = tokenFor(customerUser);
         otherCustomerToken = tokenFor(otherCustomerUser);
         partnerToken = tokenFor(partnerUser);
@@ -189,7 +178,7 @@ class PaymentFlowIntegrationTest {
     }
 
     @Test
-    void fullHappyPath_bookingClaimPartnerConfirmAndNotifications() throws Exception {
+    void fullHappyPath_customerPaysMeGoAndOrderConfirmsWithoutHotel() throws Exception {
         LocalDate checkIn = LocalDate.now().plusDays(5);
         LocalDate checkOut = LocalDate.now().plusDays(7);
 
@@ -228,12 +217,12 @@ class PaymentFlowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"hotelId":%d,"roomTypeId":%d,"checkIn":"%s","checkOut":"%s","rooms":1,"adults":2,"children":0,
-                                 "guestName":"Nguyen Van Khach","guestPhone":"0901111222","promoCode":"%s"}
+                                 "guestName":"Nguyen Van Khach","guestPhone":"0901111222","useMeGoPoints":false,"promoCode":"%s"}
                                 """.formatted(hotel.getId(), roomType.getId(), checkIn, checkOut, promoCode)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
                 .andExpect(jsonPath("$.paymentStatus").value("UNPAID"))
-                .andExpect(jsonPath("$.totalAmount").value(1600000))
+                .andExpect(jsonPath("$.totalAmount").value(1800000)  /* 2.000.000 + 10% thuế − 400.000 giảm */)
                 .andExpect(jsonPath("$.holdExpiresAt").isNotEmpty())
                 .andReturn();
 
@@ -241,62 +230,55 @@ class PaymentFlowIntegrationTest {
         long bookingId = createdJson.get("id").asLong();
         String bookingCode = createdJson.get("bookingCode").asText();
 
-        // Payment info & VietQR
+        // Thông tin thanh toán: tiền chuyển vào tài khoản của nền tảng MeGo (không phải của khách sạn)
         mockMvc.perform(get("/api/customer/bookings/{id}/payment-info", bookingId)
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.amount").value(1600000))
+                .andExpect(jsonPath("$.amount").value(1800000))
                 .andExpect(jsonPath("$.transferContent").value(bookingCode))
-                .andExpect(jsonPath("$.qrUrl").value(org.hamcrest.Matchers.containsString("https://img.vietqr.io/image/VCB-0123456789-compact2.png")));
+                .andExpect(jsonPath("$.accountName").value("CONG TY MEGO"))
+                .andExpect(jsonPath("$.qrUrl").value(org.hamcrest.Matchers.containsString("https://img.vietqr.io/image/VCB-1903000000001-compact2.png")));
 
         // Wrong customer cannot read payment info (404)
         mockMvc.perform(get("/api/customer/bookings/{id}/payment-info", bookingId)
                         .header("Authorization", "Bearer " + otherCustomerToken))
                 .andExpect(status().isNotFound());
 
-        // Claim transfer (and idempotency check on 2nd call)
+        // MeGo nhận tiền → đơn xác nhận ngay, khách sạn không phải xác nhận (gọi lặp vẫn ổn)
         mockMvc.perform(post("/api/customer/bookings/{id}/claim-transfer", bookingId)
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("AWAITING_PARTNER_CONFIRM"))
-                .andExpect(jsonPath("$.paymentStatus").value("CLAIMED"));
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.paymentStatus").value("PAID"));
 
         mockMvc.perform(post("/api/customer/bookings/{id}/claim-transfer", bookingId)
                         .header("Authorization", "Bearer " + customerToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("AWAITING_PARTNER_CONFIRM"));
-
-        assertThat(paymentRequestRepository.findByBookingIdAndStatusIn(bookingId,
-                List.of(com.mego.backend.payment.internal.domain.PaymentRequestStatus.PENDING))).hasSize(1);
-
-        // Partner lists payment requests & confirms
-        MvcResult listReqRes = mockMvc.perform(get("/api/partner/payment-requests?status=PENDING")
-                        .header("Authorization", "Bearer " + partnerToken))
-                .andExpect(status().isOk())
-                .andReturn();
-        JsonNode reqArr = objectMapper.readTree(listReqRes.getResponse().getContentAsString());
-        long paymentRequestId = reqArr.get(0).get("id").asLong();
-
-        mockMvc.perform(post("/api/partner/payment-requests/{id}/confirm", paymentRequestId)
-                        .header("Authorization", "Bearer " + partnerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
 
-        // (f) Double confirm returns 409 Conflict
-        mockMvc.perform(post("/api/partner/payment-requests/{id}/confirm", paymentRequestId)
-                        .header("Authorization", "Bearer " + partnerToken))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.latestStatus").value("CONFIRMED"));
+        Booking paid = bookingRepository.findById(bookingId).orElseThrow();
+        assertThat(paid.getPaidAmount()).isEqualByComparingTo("1800000");
+        assertThat(paymentRequestRepository.findByBookingIdAndStatusIn(bookingId,
+                List.of(com.mego.backend.payment.internal.domain.PaymentRequestStatus.PENDING))).isEmpty();
 
-        // Customer received BOOKING_CONFIRMED notification
+        // Khách nhận thông báo xác nhận
         mockMvc.perform(get("/api/customer/v2/notifications?unreadOnly=true")
                         .header("Authorization", "Bearer " + customerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].type").value("BOOKING_CONFIRMED"));
+
+        // Khách sạn chỉ được báo có đơn mới đã thanh toán (MeGo giữ tiền), không có màn xác nhận thanh toán nữa
+        mockMvc.perform(get("/api/partner/v2/notifications?unreadOnly=true")
+                        .header("Authorization", "Bearer " + partnerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].type").value("BOOKING_PAID"));
+        mockMvc.perform(get("/api/partner/payment-requests")
+                        .header("Authorization", "Bearer " + partnerToken))
+                .andExpect(status().is4xxClientError());
     }
 
     @Test
-    void createBookingWithoutPaymentAccount_returns400() throws Exception {
+    void hotelWithoutOwnBankAccountCanStillBeBooked_becausePlatformCollects() throws Exception {
         Hotel noBankHotel = hotelRepository.save(Hotel.builder()
                 .partnerProfileId(hotel.getPartnerProfileId())
                 .destination(hotel.getDestination())
@@ -319,19 +301,23 @@ class PaymentFlowIntegrationTest {
         LocalDate checkIn = LocalDate.now().plusDays(3);
         LocalDate checkOut = LocalDate.now().plusDays(4);
 
-        mockMvc.perform(post("/api/customer/bookings/bank-transfer")
+        MvcResult res = mockMvc.perform(post("/api/customer/bookings/bank-transfer")
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"hotelId":%d,"roomTypeId":%d,"checkIn":"%s","checkOut":"%s","rooms":1,"adults":2,"children":0,
-                                 "guestName":"Khach","guestPhone":"0901111222"}
+                                 "guestName":"Khach","guestPhone":"0901111222","useMeGoPoints":false}
                                 """.formatted(noBankHotel.getId(), rt.getId(), checkIn, checkOut)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Khách sạn chưa hỗ trợ chuyển khoản"));
+                .andExpect(status().isOk())
+                .andReturn();
+        long id = objectMapper.readTree(res.getResponse().getContentAsString()).get("id").asLong();
+        Booking created = bookingRepository.findById(id).orElseThrow();
+        assertThat(created.getAccountNo()).isEqualTo("1903000000001");
+        assertThat(created.getAccountName()).isEqualTo("CONG TY MEGO");
     }
 
     @Test
-    void partnerRejectAndHoldExpiryReleaseInventory() throws Exception {
+    void holdExpiryReleasesInventory() throws Exception {
         LocalDate checkIn = LocalDate.now().plusDays(10);
         LocalDate checkOut = LocalDate.now().plusDays(11);
 
@@ -344,44 +330,14 @@ class PaymentFlowIntegrationTest {
                 .version(0L)
                 .build());
 
-        // Create & claim -> partner rejects
-        MvcResult createRes = mockMvc.perform(post("/api/customer/bookings/bank-transfer")
-                        .header("Authorization", "Bearer " + customerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"hotelId":%d,"roomTypeId":%d,"checkIn":"%s","checkOut":"%s","rooms":1,"adults":2,"children":0,
-                                 "guestName":"Khach","guestPhone":"0901111222"}
-                                """.formatted(hotel.getId(), roomType.getId(), checkIn, checkOut)))
-                .andExpect(status().isOk())
-                .andReturn();
-        long bookingId = objectMapper.readTree(createRes.getResponse().getContentAsString()).get("id").asLong();
-
-        mockMvc.perform(post("/api/customer/bookings/{id}/claim-transfer", bookingId)
-                        .header("Authorization", "Bearer " + customerToken))
-                .andExpect(status().isOk());
-
-        long reqId = paymentRequestRepository.findFirstByBookingIdOrderByCreatedAtDesc(bookingId).orElseThrow().getId();
-        mockMvc.perform(post("/api/partner/payment-requests/{id}/reject", reqId)
-                        .header("Authorization", "Bearer " + partnerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"reason":"Chưa nhận được tiền"}
-                                """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("REJECTED"));
-
-        Booking rejected = bookingRepository.findById(bookingId).orElseThrow();
-        assertThat(rejected.getStatus()).isEqualTo(BookingStatus.REJECTED);
-        RoomInventory invAfterReject = roomInventoryRepository.findByRoomTypeIdAndDateBetween(roomType.getId(), checkIn, checkOut).get(0);
-        assertThat(invAfterReject.getAvailableRooms()).isEqualTo(5);
-
+        // Đơn chưa thanh toán giữ phòng; hết hạn thì nhả phòng
         // (c) Hold expiry job
         MvcResult expireRes = mockMvc.perform(post("/api/customer/bookings/bank-transfer")
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"hotelId":%d,"roomTypeId":%d,"checkIn":"%s","checkOut":"%s","rooms":2,"adults":2,"children":0,
-                                 "guestName":"Khach","guestPhone":"0901111222"}
+                                 "guestName":"Khach","guestPhone":"0901111222","useMeGoPoints":false}
                                 """.formatted(hotel.getId(), roomType.getId(), checkIn, checkOut)))
                 .andExpect(status().isOk())
                 .andReturn();
@@ -410,15 +366,19 @@ class PaymentFlowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"hotelId":%d,"roomTypeId":%d,"checkIn":"%s","checkOut":"%s","rooms":1,"adults":2,"children":0,
-                                 "guestName":"Khach","guestPhone":"0901111222"}
+                                 "guestName":"Khach","guestPhone":"0901111222","useMeGoPoints":false}
                                 """.formatted(hotel.getId(), roomType.getId(), checkIn, checkOut)))
                 .andExpect(status().isOk())
                 .andReturn();
         long bookingId = objectMapper.readTree(createRes.getResponse().getContentAsString()).get("id").asLong();
 
-        mockMvc.perform(post("/api/customer/bookings/{id}/claim-transfer", bookingId)
-                        .header("Authorization", "Bearer " + customerToken))
-                .andExpect(status().isOk());
+        // Đơn kiểu cũ (trước khi MeGo thu tiền): đang chờ đối tác xác nhận chuyển khoản
+        Booking legacy = bookingRepository.findById(bookingId).orElseThrow();
+        legacy.setStatus(BookingStatus.AWAITING_PARTNER_CONFIRM);
+        legacy.setPaymentStatus("CLAIMED");
+        legacy.setClaimedAt(LocalDateTime.now());
+        legacy.setPartnerRespondBy(LocalDateTime.now().plusMinutes(10));
+        bookingRepository.save(legacy);
 
         // Before partnerRespondBy -> 400
         mockMvc.perform(multipart("/api/customer/bookings/{id}/payment-report", bookingId)
@@ -453,10 +413,6 @@ class PaymentFlowIntegrationTest {
         mockMvc.perform(get("/api/admin/payment-reports")
                         .header("Authorization", "Bearer " + partnerToken))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(get("/api/partner/payment-requests")
-                        .header("Authorization", "Bearer " + customerToken))
-                .andExpect(status().isForbidden());
-
         // Admin adds note, marks IN_PROGRESS, resolves CONFIRM_BOOKING
         mockMvc.perform(post("/api/admin/payment-reports/{id}/notes", reportId)
                         .header("Authorization", "Bearer " + adminToken)
@@ -481,7 +437,7 @@ class PaymentFlowIntegrationTest {
                 .andExpect(jsonPath("$.status").value("RESOLVED"))
                 .andExpect(jsonPath("$.bookingStatus").value("CONFIRMED"));
 
-        // (h) Customer cancels CONFIRMED (>3 days -> 100% refund)
+        // (h) Khách hủy đơn đã thanh toán: thành yêu cầu hủy chờ khách sạn nhập số tiền hoàn (không tự hoàn theo chính sách)
         mockMvc.perform(post("/api/customer/bookings/{id}/cancel-flow", bookingId)
                         .header("Authorization", "Bearer " + customerToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -489,8 +445,18 @@ class PaymentFlowIntegrationTest {
                                 {"reason":"Đổi lịch công tác"}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("CANCELLED"))
-                .andExpect(jsonPath("$.paymentStatus").value("REFUNDING"))
-                .andExpect(jsonPath("$.refundAmount").value(1000000));
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
+        Booking requested = bookingRepository.findById(bookingId).orElseThrow();
+        assertThat(requested.getCancellationStatus()).isEqualTo("PENDING");
+        assertThat(requested.getCancellationRefund()).isNull();
+
+        // Gửi lần hai khi đang chờ → 409
+        mockMvc.perform(post("/api/customer/bookings/{id}/cancel-flow", bookingId)
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reason":"Đổi lịch công tác"}
+                                """))
+                .andExpect(status().isConflict());
     }
 }
