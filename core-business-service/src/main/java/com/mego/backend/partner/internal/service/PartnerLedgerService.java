@@ -26,7 +26,8 @@ import java.util.stream.Collectors;
  *   <li>Mỗi đơn sinh tối đa 1 giao dịch: {@code STAY} khi trả phòng (COMPLETED), {@code NO_SHOW} khi ghi không đến
  *       (tiền khách đã trả), {@code CANCELLATION_FEE} khi duyệt hủy có phí.</li>
  *   <li>Hoa hồng = commissionRate% × doanh thu (không tính phụ phí khách sạn thu trực tiếp).</li>
- *   <li>Đối soát T+{@value #SETTLEMENT_DAYS} sau ngày ghi nhận.</li>
+ *   <li>Khách thanh toán vào tài khoản MeGo; MeGo giữ tiền tới khi khách trả phòng (đơn COMPLETED), rồi trả cho khách sạn
+ *       ngay trong ngày ghi nhận (đối soát T+{@value #SETTLEMENT_DAYS}, xem PartnerAutoPayoutJob).</li>
  *   <li>Ảnh hưởng tới ví = phần MeGo thu hộ − hoa hồng: đơn trả tại khách sạn ra số âm (khách sạn nợ hoa hồng).</li>
  * </ul>
  * Quy tắc giống hệt mock frontend ({@code partnerFinanceApi.ts}) để số liệu không đổi khi chuyển sang API thật.
@@ -35,7 +36,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PartnerLedgerService {
 
-    public static final int SETTLEMENT_DAYS = 3;
+    public static final int SETTLEMENT_DAYS = 0;
     public static final String PAY_AT_HOTEL = "PAY_AT_HOTEL";
     public static final String BANK_TRANSFER = "BANK_TRANSFER";
     public static final String VNPAY = "VNPAY";
@@ -127,6 +128,31 @@ public class PartnerLedgerService {
                 .settlementStatus(!settlesOn.isAfter(today) ? "SETTLED" : "PENDING")
                 .settlesOn(settlesOn.toString())
                 .build();
+    }
+
+    /**
+     * Tiền MeGo đang giữ cho đơn đã thanh toán nhưng khách chưa trả phòng (đã trả − hoa hồng).
+     * Khi khách trả phòng, khoản này thành doanh thu và được chuyển cho khách sạn.
+     */
+    static BigDecimal heldNet(Booking b, BigDecimal commissionRate) {
+        if (b == null || b.getStatus() == null) return BigDecimal.ZERO;
+        if (b.getStatus() != BookingStatus.CONFIRMED && b.getStatus() != BookingStatus.CHECKED_IN) return BigDecimal.ZERO;
+        if (PAY_AT_HOTEL.equals(paymentMethodCode(b))) return BigDecimal.ZERO;
+        BigDecimal paid = paidAmount(b, true);
+        if (paid.signum() <= 0) return BigDecimal.ZERO;
+        BigDecimal commission = paid.multiply(nz(commissionRate)).divide(HUNDRED, 0, RoundingMode.HALF_UP);
+        return paid.subtract(commission);
+    }
+
+    /** Tổng tiền MeGo đang giữ hộ các khách sạn (đơn đã thanh toán, khách chưa trả phòng). */
+    @Transactional(readOnly = true)
+    public BigDecimal heldBalance(Collection<Hotel> hotels, BigDecimal commissionRate) {
+        List<String> keys = hotels.stream().flatMap(h -> PartnerAuthHelper.bookingHotelKeys(h).stream()).toList();
+        if (keys.isEmpty()) return BigDecimal.ZERO;
+        BigDecimal rate = commissionRate != null ? commissionRate : new BigDecimal("15.00");
+        return bookingRepository.findByHotelIdInOrderByCreatedAtDesc(keys).stream()
+                .map(b -> heldNet(b, rate))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /** Phần giao dịch cộng/trừ vào ví: MeGo thu hộ − hoa hồng. */

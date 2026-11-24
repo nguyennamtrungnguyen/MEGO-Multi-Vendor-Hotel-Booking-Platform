@@ -15,6 +15,8 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ className = "" }) 
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  // Đối tác (chủ cơ sở / nhân viên) đăng nhập ở trang chủ vẫn cần lối vào cổng quản lý khách sạn
+  const isPartner = user?.role === "PARTNER" || user?.role === "PARTNER_STAFF";
 
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -78,7 +80,20 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ className = "" }) 
           </Link>
         </div>
       ) : (
-        /* Khu vực tài khoản khi ĐÃ ĐĂNG NHẬP */
+        <>
+        {isPartner && (
+          <Link
+            to="/partner"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-[13.5px] font-semibold text-white bg-[#1677FF] hover:bg-[#0f62d4] active:bg-[#0950b7] rounded-[10px] shadow-xs hover:shadow transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 whitespace-nowrap active:scale-[0.98]
+              dark:bg-[var(--brand-primary)] dark:hover:bg-[var(--brand-primary-hover)]"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01" />
+            </svg>
+            <span className="hidden sm:inline">Quản lý khách sạn</span>
+          </Link>
+        )}
+        {/* Khu vực tài khoản khi ĐÃ ĐĂNG NHẬP */}
         <div className="relative" ref={userMenuRef}>
           <button
             type="button"
@@ -127,6 +142,19 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ className = "" }) 
               </div>
 
               <div className="py-1">
+                {isPartner && (
+                  <Link
+                    to="/partner"
+                    onClick={() => setIsUserMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-[13px] font-semibold text-blue-600 hover:bg-blue-50 transition-colors
+                      dark:text-[var(--brand-primary)] dark:hover:bg-[var(--brand-primary-bg)]"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01" />
+                    </svg>
+                    Quản lý khách sạn
+                  </Link>
+                )}
                 <Link
                   to="/customer/profile"
                   onClick={() => setIsUserMenuOpen(false)}
@@ -168,6 +196,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ className = "" }) 
             </div>
           )}
         </div>
+        </>
       )}
     </div>
   );

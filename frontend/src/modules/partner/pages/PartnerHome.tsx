@@ -120,7 +120,7 @@ const PartnerDashboard = ({ hotel }: { hotel: HotelSummaryDto }) => {
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <RevenueOccupancyChart trend={data.trend} today={data.today} />
-        <RoomStatusCard roomStatus={data.roomStatus} onUpdate={() => navigate("/partner/inventory")} />
+        <RoomStatusCard roomStatus={data.roomStatus} onUpdate={() => navigate("/partner/room-board")} />
       </div>
 
       <RecentBookingsTable bookings={data.recentBookings} totalBookings={data.totalBookings} />

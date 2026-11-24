@@ -27,7 +27,6 @@ import {
 import { customerApiMethods } from "../services/customerApi";
 import type { CustomerBooking } from "../types/customer.types";
 import { calcCancelFee } from "../utils/cancelPolicy";
-import PaymentProofCard from "../components/PaymentProofCard";
 import { formatDate, formatVnd } from "../utils/formatters";
 export default function BookingDetailPage() {
   const { bookingId = "" } = useParams();
@@ -52,7 +51,9 @@ export default function BookingDetailPage() {
           ? "Chờ xác nhận thanh toán"
           : booking.paymentStatus === "REJECTED"
             ? "Thanh toán bị từ chối"
-            : booking.paymentStatus === "PARTIALLY_REFUNDED"
+            : booking.paymentStatus === "REFUNDING"
+              ? "MeGo đang hoàn tiền"
+              : booking.paymentStatus === "PARTIALLY_REFUNDED"
               ? "Đã hoàn tiền một phần"
               : booking.paymentStatus === "REFUNDED"
                 ? "Đã hoàn tiền"
@@ -318,9 +319,6 @@ export default function BookingDetailPage() {
               <Button fullWidth variant="outlined" href={`tel:${booking.contactPhone}`} sx={{ minHeight: 38, borderRadius: "8px", borderColor: "#e8edfb", bgcolor: "#f1f4ff", color: "#334155", py: 1.05, fontSize: 12, fontWeight: 500, textTransform: "none", "&:hover": { borderColor: "#cbd9ff", bgcolor: "#eaf0ff" } }}><Phone className="mr-2 h-4 w-4 text-[#0f62fe]" /> Hỗ trợ VIP 24/7 (Miễn cước 1900 1234)</Button>
               {["PENDING_PAYMENT", "CONFIRMED"].includes(booking.status) && booking.cancellationStatus !== "PENDING" && <><Button fullWidth color="error" variant="outlined" onClick={() => setCancelOpen(true)} sx={{ minHeight: 38, borderRadius: "8px", borderColor: "#ffd9d9", bgcolor: "#ffebeb", color: "#ef4444", py: 1.05, fontSize: 12, fontWeight: 700, textTransform: "none", "&:hover": { borderColor: "#ffc1c1", bgcolor: "#ffe2e2" } }}>⊗&nbsp; Yêu cầu Hủy phòng</Button><p className="text-center text-xs text-slate-500">Hủy miễn phí đến {formatDate(booking.checkIn)}</p></>}
             </section>
-            {booking.status === "PENDING_PAYMENT" && (booking.paymentStatus === "AWAITING_CONFIRMATION" || booking.paymentStatus === "REJECTED") && (
-              <PaymentProofCard booking={booking} onUpdated={setBooking} />
-            )}
             {booking.cancellationStatus === "PENDING" && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
                 <b>Đã gửi yêu cầu hủy, chờ khách sạn xác nhận</b>
@@ -336,6 +334,11 @@ export default function BookingDetailPage() {
             {booking.status === "CANCELLED" && booking.cancellationStatus === "APPROVED" && (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-800">
                 <b>Khách sạn đã duyệt hủy · Số tiền hoàn: {formatVnd(booking.cancellationRefund ?? 0)}</b>
+                {(booking.cancellationRefund ?? 0) > 0 && (
+                  booking.paymentStatus === "REFUNDING"
+                    ? <p className="mt-1 font-semibold text-amber-700">MeGo đang xử lý hoàn tiền, khoản này sẽ về phương thức thanh toán của bạn.</p>
+                    : <p className="mt-1 font-semibold">MeGo đã hoàn tiền{booking.refundReference ? ` · Mã tham chiếu: ${booking.refundReference}` : ""}.</p>
+                )}
                 {booking.cancellationNote && <p className="mt-1">Ghi chú: {booking.cancellationNote}</p>}
               </div>
             )}

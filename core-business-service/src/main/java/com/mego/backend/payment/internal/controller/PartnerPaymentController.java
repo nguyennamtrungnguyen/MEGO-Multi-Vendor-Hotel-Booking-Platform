@@ -3,12 +3,8 @@ package com.mego.backend.payment.internal.controller;
 import com.mego.backend.partner.internal.entity.PartnerProfile;
 import com.mego.backend.partner.internal.service.PartnerAuthHelper;
 import com.mego.backend.payment.internal.domain.NotificationRole;
-import com.mego.backend.payment.internal.domain.PaymentRequestStatus;
 import com.mego.backend.payment.internal.dto.*;
-import com.mego.backend.payment.internal.service.PartnerPaymentRequestService;
-import com.mego.backend.payment.internal.service.PaymentAccountService;
 import com.mego.backend.payment.internal.service.UnifiedNotificationService;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,40 +17,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PartnerPaymentController {
 
-    private final PaymentAccountService paymentAccountService;
-    private final PartnerPaymentRequestService partnerPaymentRequestService;
     private final UnifiedNotificationService notificationService;
     private final PartnerAuthHelper partnerAuthHelper;
-
-    @GetMapping("/hotels/{hotelId}/payment-account")
-    public ResponseEntity<HotelPaymentAccountDto> getHotelPaymentAccount(@PathVariable Long hotelId) {
-        return ResponseEntity.ok(paymentAccountService.getPartnerAccount(hotelId));
-    }
-
-    @PutMapping("/hotels/{hotelId}/payment-account")
-    public ResponseEntity<HotelPaymentAccountDto> upsertHotelPaymentAccount(
-            @PathVariable Long hotelId,
-            @Valid @RequestBody HotelPaymentAccountDto request) {
-        return ResponseEntity.ok(paymentAccountService.upsertPartnerAccount(hotelId, request));
-    }
-
-    @GetMapping("/payment-requests")
-    public ResponseEntity<List<PaymentRequestDto>> listPaymentRequests(
-            @RequestParam(required = false) PaymentRequestStatus status) {
-        return ResponseEntity.ok(partnerPaymentRequestService.listPaymentRequests(status));
-    }
-
-    @PostMapping("/payment-requests/{id}/confirm")
-    public ResponseEntity<PaymentRequestDto> confirmPaymentRequest(@PathVariable Long id) {
-        return ResponseEntity.ok(partnerPaymentRequestService.confirmPaymentRequest(id));
-    }
-
-    @PostMapping("/payment-requests/{id}/reject")
-    public ResponseEntity<PaymentRequestDto> rejectPaymentRequest(
-            @PathVariable Long id,
-            @Valid @RequestBody RejectPaymentRequestDto request) {
-        return ResponseEntity.ok(partnerPaymentRequestService.rejectPaymentRequest(id, request.getReason()));
-    }
 
     @GetMapping("/v2/notifications")
     public ResponseEntity<List<NotificationDto>> getNotifications(

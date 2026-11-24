@@ -9,7 +9,7 @@ import { PAYMENT_METHOD_LABELS } from "../components/bookings/bookingMeta";
 import RevenueChart from "../components/finance/RevenueChart";
 import HotelRequired from "../components/layout/HotelRequired";
 import LoadError from "../components/shared/LoadError";
-import partnerFinanceApi, { SETTLEMENT_DAYS } from "../services/partnerFinanceApi";
+import partnerFinanceApi from "../services/partnerFinanceApi";
 import partnerRoomApi from "../services/partnerRoomApi";
 import type { HotelSummaryDto, PaymentMethod, RevenueKind, RevenueReportDto, RevenueTransactionDto, RoomTypeDto } from "../types/backend.types";
 import { addDays, formatCompactVnd, formatDate, formatVnd, todayIso } from "../utils/formatters";
@@ -105,7 +105,7 @@ const RevenueContent = ({ hotel }: { hotel: HotelSummaryDto }) => {
     <div className="space-y-5">
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6">
         <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">Doanh thu & lịch sử giao dịch</h1>
-        <p className="mt-1 text-sm text-slate-500">{hotel.name} · ghi nhận khi khách trả phòng, đối soát sau {SETTLEMENT_DAYS} ngày</p>
+        <p className="mt-1 text-sm text-slate-500">{hotel.name} · ghi nhận khi khách trả phòng, MeGo chuyển tiền cho khách sạn ngay sau đó</p>
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]">
           <select aria-label="Khoảng thời gian" value={preset} onChange={(event) => choosePreset(event.target.value as Preset)} className={filterClass}>
             <option value="THIS_MONTH">Tháng này</option>

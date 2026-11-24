@@ -37,6 +37,16 @@ public class PartnerFinancePromotionController {
         return ResponseEntity.ok(financeService.getWalletSummary());
     }
 
+    @GetMapping("/payout-account")
+    public ResponseEntity<PayoutAccountDto> getPayoutAccount() {
+        return ResponseEntity.ok(financeService.getPayoutAccount());
+    }
+
+    @PutMapping("/payout-account")
+    public ResponseEntity<PayoutAccountDto> updatePayoutAccount(@RequestBody PayoutAccountRequest req) {
+        return ResponseEntity.ok(financeService.updatePayoutAccount(req));
+    }
+
     @GetMapping("/payouts")
     public ResponseEntity<List<PayoutDto>> listPayouts() {
         return ResponseEntity.ok(financeService.listPayouts());

@@ -5,6 +5,16 @@ USE mego_hotel_system;
 -- Dữ liệu mẫu cho hệ thống MeGo, giữ nguyên cấu trúc bảng/cột của MeGoData.sql.
 -- Ảnh khách sạn lấy từ hotel_data.xlsx (91 khách sạn có ảnh, 765 URL ảnh).
 -- Các thông tin khác (tên, địa chỉ, giá, tồn kho...) là dữ liệu mẫu tự sinh.
+--
+-- TÀI KHOẢN TEST (chỉ dùng cho môi trường dev/test, tạo ở phần cuối file)
+--   Chủ cơ sở Đà Nẵng : partner.test.danang@mego.vn / TestDaNang@2026
+--                       quản lý toàn bộ khách sạn Đà Nẵng (điểm đến 'da-nang'), hồ sơ đã duyệt, có tài khoản ngân hàng
+--   Lễ tân Đà Nẵng    : staff.test.danang@mego.vn   / TestDaNang@2026
+--                       quyền: xem đơn (BOOKING_VIEW), nhận/trả phòng (BOOKING_CHECKIN_CHECKOUT)
+--   Các tài khoản khác trong file (admin@mego.vn, partner.*@gmail.com, staff0xx@mego.vn, khách hàng)
+--   dùng chung mật khẩu đã mã hóa bên dưới; hỏi người tạo file nếu cần.
+--   Khi core khởi động lại, CoreDataSeeder tự tạo thêm partner@mego.vn, customer@mego.vn, staff@mego.vn...
+--   (mật khẩu xem CoreDataSeeder.java) nhưng các tài khoản đó KHÔNG có khách sạn.
 -- ==========================================================
 
 -- Tắt kiểm tra khóa ngoại tạm thời để tránh xung đột khi làm mới dữ liệu
@@ -13593,3 +13603,71 @@ VALUES
 (6958, NOW(), NOW(), 232, '2026-12-03', 7, 5, 2, 3750000.00, b'0', 1),
 (6959, NOW(), NOW(), 232, '2026-12-04', 7, 5, 0, 4300000.00, b'0', 1),
 (6960, NOW(), NOW(), 232, '2026-12-05', 7, 6, 1, 4300000.00, b'0', 1);
+
+-- ==========================================================
+-- TÀI KHOẢN TEST: đối tác quản lý các khách sạn Đà Nẵng
+--   partner.test.danang@mego.vn / TestDaNang@2026 (chủ cơ sở)
+--   staff.test.danang@mego.vn   / TestDaNang@2026 (lễ tân)
+-- Mật khẩu lưu dạng bcrypt giống backend. Chạy lại nhiều lần không tạo trùng.
+-- Phần này chuyển các khách sạn Đà Nẵng từ partner.danang@gmail.com sang tài khoản test.
+-- Muốn trả lại cho partner.danang@gmail.com:
+--   UPDATE hotel_hotels h JOIN hotel_destinations d ON d.id = h.destination_id
+--   SET h.partner_profile_id = (SELECT p.id FROM partner_profiles p JOIN auth_users u ON u.id = p.user_id
+--                               WHERE u.email = 'partner.danang@gmail.com')
+--   WHERE d.slug = 'da-nang';
+-- ==========================================================
+
+SET @pwd := '$2a$10$UEiRSeyplIpmRTzK4otrzOqHo.sVVTt8oeLAeRRfLelApw63E6HKG';
+
+-- 1. Tài khoản chủ cơ sở
+INSERT INTO auth_users (created_at, updated_at, email, email_verified, full_name, phone, gender, nationality,
+                        address, loyalty_points, password_hash, role, status)
+VALUES (NOW(), NOW(), 'partner.test.danang@mego.vn', b'1', 'Đối Tác Test Đà Nẵng', '0905111888', 'MALE', 'Việt Nam',
+        '120 Võ Nguyên Giáp, Ngũ Hành Sơn, Đà Nẵng', 0, @pwd, 'PARTNER', 'ACTIVE')
+ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), role = 'PARTNER', status = 'ACTIVE',
+                        email_verified = b'1', updated_at = NOW();
+
+SET @owner_uid := (SELECT id FROM auth_users WHERE email = 'partner.test.danang@mego.vn');
+
+-- 2. Hồ sơ đối tác đã được MeGo duyệt (có tài khoản ngân hàng để test rút tiền)
+INSERT INTO partner_profiles (created_at, updated_at, user_id, business_name, address, approval_status,
+                              bank_name, bank_account_number, bank_account_holder, commission_rate, contact_phone, tax_code)
+VALUES (NOW(), NOW(), @owner_uid, 'Công Ty TNHH MeGo Test Đà Nẵng', '120 Võ Nguyên Giáp, Ngũ Hành Sơn, Đà Nẵng', 'APPROVED',
+        'Vietcombank', '0041000123456', 'CONG TY TNHH MEGO TEST DA NANG', 15.00, '0905111888', '0401234567')
+ON DUPLICATE KEY UPDATE approval_status = 'APPROVED', reject_reason = NULL, updated_at = NOW();
+
+SET @pid := (SELECT id FROM partner_profiles WHERE user_id = @owner_uid);
+
+-- 3. Giao toàn bộ khách sạn Đà Nẵng cho tài khoản test
+UPDATE hotel_hotels h
+JOIN hotel_destinations d ON d.id = h.destination_id
+SET h.partner_profile_id = @pid, h.updated_at = NOW()
+WHERE d.slug = 'da-nang';
+
+-- 4. Nhân viên lễ tân của tài khoản test (xem đơn + nhận/trả phòng)
+INSERT INTO auth_users (created_at, updated_at, email, email_verified, full_name, phone, gender, nationality,
+                        loyalty_points, password_hash, role, status)
+VALUES (NOW(), NOW(), 'staff.test.danang@mego.vn', b'1', 'Lễ Tân Test Đà Nẵng', '0905111999', 'FEMALE', 'Việt Nam',
+        0, @pwd, 'PARTNER_STAFF', 'ACTIVE')
+ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), role = 'PARTNER_STAFF', status = 'ACTIVE',
+                        email_verified = b'1', updated_at = NOW();
+
+SET @staff_uid := (SELECT id FROM auth_users WHERE email = 'staff.test.danang@mego.vn');
+
+INSERT INTO partner_staffs (created_at, updated_at, user_id, partner_profile_id, position, hotel_id)
+VALUES (NOW(), NOW(), @staff_uid, @pid, 'FRONT_DESK', NULL)
+ON DUPLICATE KEY UPDATE partner_profile_id = @pid, position = 'FRONT_DESK', updated_at = NOW();
+
+SET @staff_id := (SELECT id FROM partner_staffs WHERE user_id = @staff_uid);
+
+DELETE FROM partner_staff_permissions WHERE staff_id = @staff_id;
+INSERT INTO partner_staff_permissions (staff_id, permission)
+VALUES (@staff_id, 'BOOKING_VIEW'), (@staff_id, 'BOOKING_CHECKIN_CHECKOUT');
+
+-- 5. Kiểm tra nhanh
+SELECT u.email, p.business_name, p.approval_status, COUNT(h.id) AS so_khach_san_da_nang
+FROM partner_profiles p
+JOIN auth_users u ON u.id = p.user_id
+LEFT JOIN hotel_hotels h ON h.partner_profile_id = p.id
+WHERE p.id = @pid
+GROUP BY u.email, p.business_name, p.approval_status;

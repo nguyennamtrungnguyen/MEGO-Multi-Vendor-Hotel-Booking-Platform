@@ -98,7 +98,7 @@ public class AppConfig {
                 // Đăng ký đối tác: chưa có tài khoản nên phải public
                 .requestMatchers(HttpMethod.POST, "/api/partner/applications").permitAll()
                 // Chỉ chủ cơ sở (PARTNER): quản lý nhân viên, ví & rút tiền
-                .requestMatchers("/api/partner/staff/**", "/api/partner/wallet", "/api/partner/payouts/**")
+                .requestMatchers("/api/partner/staff/**", "/api/partner/wallet", "/api/partner/payouts/**", "/api/partner/payout-account")
                     .hasRole("PARTNER")
                 // Còn lại: chủ cơ sở hoặc nhân viên; quyền sở hữu dữ liệu kiểm ở service (PartnerAuthHelper)
                 .requestMatchers("/api/partner/**").hasAnyRole("PARTNER", "PARTNER_STAFF")

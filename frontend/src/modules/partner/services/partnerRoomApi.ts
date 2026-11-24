@@ -1,4 +1,4 @@
-import type { RoomDto, RoomRequest, RoomTypeDto, RoomTypeRequest } from "../types/backend.types";
+import type { RoomBoardItemDto, RoomDto, RoomRequest, RoomStatus, RoomTypeDto, RoomTypeRequest } from "../types/backend.types";
 import { mockDelay, PARTNER_USE_MOCK, PartnerApiError, partnerRequest } from "./partnerHttp";
 import { assertOwnsHotel, nextMockId, readMockDb, updateMockDb, type PartnerMockDb } from "./partnerMockDb";
 
@@ -90,6 +90,51 @@ export const partnerRoomApi = {
     const db = readMockDb();
     const roomTypeIds = new Set(db.roomTypes.filter((item) => item.hotelId === hotelId).map((item) => item.id));
     return db.rooms.filter((room) => roomTypeIds.has(room.roomTypeId));
+  },
+
+  /** GET /api/partner/hotels/{hotelId}/room-board : sơ đồ phòng, kèm khách đang ở */
+  async getRoomBoard(hotelId: number): Promise<RoomBoardItemDto[]> {
+    if (!PARTNER_USE_MOCK) return partnerRequest("get", `/partner/hotels/${hotelId}/room-board`, "Không tải được sơ đồ phòng.");
+    await mockDelay(300);
+    assertOwnsHotel(hotelId);
+    const db = readMockDb();
+    const types = new Map(db.roomTypes.filter((item) => item.hotelId === hotelId).map((item) => [item.id, item]));
+    const stays = new Map(db.bookings.filter((booking) => booking.status === "CHECKED_IN" && booking.roomId !== null).map((booking) => [booking.roomId, booking]));
+    return db.rooms
+      .filter((room) => types.has(room.roomTypeId))
+      .map((room) => {
+        const stay = stays.get(room.id);
+        return {
+          id: room.id,
+          roomTypeId: room.roomTypeId,
+          roomTypeName: types.get(room.roomTypeId)?.name ?? null,
+          roomNumber: room.roomNumber,
+          floor: room.floor,
+          status: stay ? "OCCUPIED" : room.status,
+          bookingId: stay?.id ?? null,
+          bookingCode: stay?.code ?? null,
+          guestName: stay?.guestName ?? null,
+          checkIn: stay?.checkIn ?? null,
+          checkOut: stay?.checkOut ?? null,
+        };
+      });
+  },
+
+  /** PATCH /api/partner/rooms/{id}/status  body: { status } : dọn xong, bảo trì...; "Có khách" chỉ đặt khi nhận phòng */
+  async setRoomStatus(roomId: number, status: RoomStatus): Promise<RoomDto> {
+    if (!PARTNER_USE_MOCK) return partnerRequest("patch", `/partner/rooms/${roomId}/status`, "Không đổi được trạng thái phòng.", { status });
+    await mockDelay(300);
+    if (status === "OCCUPIED") throw new PartnerApiError("Trạng thái \"Có khách\" chỉ đặt được khi nhận phòng cho một đơn.", 400);
+    return updateMockDb((db) => {
+      const room = db.rooms.find((item) => item.id === roomId);
+      if (!room) throw new PartnerApiError("Không tìm thấy phòng.", 404);
+      findRoomType(db, room.roomTypeId);
+      if (db.bookings.some((booking) => booking.status === "CHECKED_IN" && booking.roomId === roomId)) {
+        throw new PartnerApiError(`Phòng ${room.roomNumber} đang có khách. Hãy trả phòng cho đơn trước.`, 400);
+      }
+      room.status = status;
+      return structuredClone(room);
+    });
   },
 
   /** GET /api/partner/room-types/{id}/rooms */

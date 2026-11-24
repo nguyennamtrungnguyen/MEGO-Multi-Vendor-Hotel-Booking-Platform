@@ -13,7 +13,6 @@ import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import { customerApiMethods } from "../services/customerApi";
 import type { CustomerBooking } from "../types/customer.types";
 import BookingProgress from "../components/BookingProgress";
-import PaymentProofCard from "../components/PaymentProofCard";
 import { formatDate, formatVnd } from "../utils/formatters";
 
 export default function PaymentResult() {
@@ -62,14 +61,7 @@ export default function PaymentResult() {
       booking.status !== "CANCELLED" &&
       booking.paymentStatus === "PAID",
   );
-  const awaitingHotel = Boolean(
-    booking &&
-      booking.status === "PENDING_PAYMENT" &&
-      (booking.paymentStatus === "AWAITING_CONFIRMATION" || booking.paymentStatus === "REJECTED"),
-  );
-  const pendingTransfer = Boolean(
-    booking && (booking.paymentStatus === "PENDING" || awaitingHotel),
-  );
+  const pendingTransfer = Boolean(booking && booking.paymentStatus === "PENDING");
 
   if (!booking || (!success && !pendingTransfer)) {
     return (
@@ -100,11 +92,7 @@ export default function PaymentResult() {
         <section className="rounded-xl bg-white px-4 py-7 text-center shadow-sm sm:px-8">
           <CheckCircleIcon sx={{ fontSize: 64, color: "#1677ff" }} />
           <h1 className="mt-3 text-2xl font-extrabold text-[#17233c]">
-            {awaitingHotel
-              ? "Đã gửi thanh toán, chờ khách sạn xác nhận"
-              : pendingTransfer
-                ? "Đang chờ xác nhận thanh toán"
-                : "Đặt phòng thành công!"}
+            {pendingTransfer ? "Đang chờ xác nhận thanh toán" : "Đặt phòng thành công!"}
           </h1>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-600">
             {pendingTransfer
@@ -119,23 +107,15 @@ export default function PaymentResult() {
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs">
             <span className="rounded-full bg-[#e7f8f2] px-3 py-1 font-semibold text-[#008f7b]">
-              {awaitingHotel
-                ? `Chờ khách sạn xác nhận thanh toán qua ${paymentLabel}`
-                : pendingTransfer
-                  ? `Thanh toán tại khách sạn khi nhận phòng`
-                  : `Đã xác nhận thanh toán qua ${paymentLabel}`}
+              {pendingTransfer
+                ? `Thanh toán tại khách sạn khi nhận phòng`
+                : `MeGo đã nhận thanh toán qua ${paymentLabel}`}
             </span>
             <span className="rounded-full bg-[#eaf2ff] px-3 py-1 font-semibold text-[#31527f]">
               Mã {booking.bookingCode}
             </span>
           </div>
         </section>
-
-        {awaitingHotel && (
-          <div className="mt-5">
-            <PaymentProofCard booking={booking} onUpdated={setBooking} />
-          </div>
-        )}
 
         <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
           <section className="overflow-hidden rounded-xl border border-[#e5eaf5] bg-white shadow-sm">

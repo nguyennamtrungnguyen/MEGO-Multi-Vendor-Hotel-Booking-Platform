@@ -6,20 +6,23 @@ import AmenitiesTab from "../components/hotel/AmenitiesTab";
 import GeneralInfoTab from "../components/hotel/GeneralInfoTab";
 import HotelApprovalBanner from "../components/hotel/HotelApprovalBanner";
 import ImagesTab from "../components/hotel/ImagesTab";
+import PayoutAccountTab from "../components/hotel/PayoutAccountTab";
 import PolicyTab from "../components/hotel/PolicyTab";
 import HotelRequired from "../components/layout/HotelRequired";
 import { usePartnerHotel } from "../components/layout/hotelContext";
 import LoadError from "../components/shared/LoadError";
+import { useAppSelector } from "../../../stores/store";
 import partnerHotelApi from "../services/partnerHotelApi";
 import type { AmenityDto, DestinationDto, HotelDto, HotelPolicyDto, HotelSummaryDto } from "../types/backend.types";
 
-type TabKey = "general" | "amenities" | "policy" | "images";
+type TabKey = "general" | "amenities" | "policy" | "images" | "payout";
 
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "general", label: "1. Thông tin chung & vị trí" },
   { key: "amenities", label: "2. Tiện ích" },
   { key: "policy", label: "3. Check-in/out & chính sách" },
   { key: "images", label: "4. Hình ảnh" },
+  { key: "payout", label: "5. Tài khoản nhận tiền" },
 ];
 
 interface HotelInfoData {
@@ -41,6 +44,9 @@ const HotelInfoContent = ({ summary }: { summary: HotelSummaryDto }) => {
   const [state, setState] = useState<LoadState>({ requestId: 0, data: null, error: null });
   const [tab, setTab] = useState<TabKey>("general");
   const [dirty, setDirty] = useState(false);
+  // Tài khoản nhận tiền chỉ chủ cơ sở xem/sửa (nhân viên không có quyền, backend cũng chặn)
+  const isOwner = useAppSelector((state) => state.auth.user?.role) === "PARTNER";
+  const tabs = isOwner ? TABS : TABS.filter((item) => item.key !== "payout");
 
   useEffect(() => {
     let cancelled = false;
@@ -106,7 +112,7 @@ const HotelInfoContent = ({ summary }: { summary: HotelSummaryDto }) => {
       <section className="rounded-3xl border border-slate-200/80 bg-white">
         {/* Tab thật: mỗi tab chỉ hiển thị nội dung của nó (Figma đặt 4 tab nhưng hiện cả trang dài) */}
         <div role="tablist" aria-label="Nhóm thông tin khách sạn" className="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 pt-3 sm:px-5">
-          {TABS.map((item) => (
+          {tabs.map((item) => (
             <button
               key={item.key}
               type="button"
@@ -126,6 +132,7 @@ const HotelInfoContent = ({ summary }: { summary: HotelSummaryDto }) => {
           {tab === "amenities" && <AmenitiesTab hotel={hotel} amenities={amenities} onSaved={updateHotel} onDirtyChange={handleDirtyChange} />}
           {tab === "policy" && <PolicyTab hotelId={hotel.id} policy={policy} onSaved={updatePolicy} onDirtyChange={handleDirtyChange} />}
           {tab === "images" && <ImagesTab hotel={hotel} onSaved={updateHotel} onDirtyChange={handleDirtyChange} />}
+          {tab === "payout" && isOwner && <PayoutAccountTab onDirtyChange={handleDirtyChange} />}
         </div>
       </section>
     </div>

@@ -75,22 +75,13 @@ public class CustomerController {
         return ResponseEntity.ok(customerService.cancelBooking(idOrCode, reason));
     }
 
-    /** Thêm / thay ảnh giao dịch sau khi đã gửi thanh toán. Body {@code {url}} (url từ POST /api/upload). */
-    @PostMapping("/bookings/{idOrCode}/payment-proof")
-    public ResponseEntity<CustomerBookingDto> addPaymentProof(
-            @PathVariable String idOrCode,
-            @RequestBody Map<String, String> body
-    ) {
-        return ResponseEntity.ok(customerService.addPaymentProof(idOrCode, body.get("url")));
-    }
-
     @PostMapping("/bookings/{idOrCode}/confirm-payment")
     public ResponseEntity<CustomerBookingDto> confirmPayment(
             @PathVariable String idOrCode,
             @RequestBody Map<String, String> body
     ) {
         String method = body.getOrDefault("paymentMethod", "Thẻ ngân hàng");
-        return ResponseEntity.ok(customerService.confirmPayment(idOrCode, method, body.get("proofUrl")));
+        return ResponseEntity.ok(customerService.confirmPayment(idOrCode, method));
     }
 
     @GetMapping("/wishlist")

@@ -12,12 +12,12 @@ const PartnerApplicationStatusPage = lazy(() => import("../modules/partner/pages
 const PartnerHome = lazy(() => import("../modules/partner/pages/PartnerHome"));
 const PartnerHotelInfoPage = lazy(() => import("../modules/partner/pages/PartnerHotelInfoPage"));
 const PartnerRoomTypesPage = lazy(() => import("../modules/partner/pages/PartnerRoomTypesPage"));
+const PartnerRoomBoardPage = lazy(() => import("../modules/partner/pages/PartnerRoomBoardPage"));
 const PartnerRatesPage = lazy(() => import("../modules/partner/pages/PartnerRatesPage"));
 const PartnerInventoryPage = lazy(() => import("../modules/partner/pages/PartnerInventoryPage"));
 const PartnerStaffPage = lazy(() => import("../modules/partner/pages/PartnerStaffPage"));
 const PartnerStaffPermissionsPage = lazy(() => import("../modules/partner/pages/PartnerStaffPermissionsPage"));
 const PartnerBookingsPage = lazy(() => import("../modules/partner/pages/PartnerBookingsPage"));
-const PaymentConfirmationsPage = lazy(() => import("../modules/partner/pages/PaymentConfirmationsPage"));
 const PartnerBookingDetailPage = lazy(() => import("../modules/partner/pages/PartnerBookingDetailPage"));
 const PartnerCancellationsPage = lazy(() => import("../modules/partner/pages/PartnerCancellationsPage"));
 const PartnerRevenuePage = lazy(() => import("../modules/partner/pages/PartnerRevenuePage"));
@@ -61,12 +61,12 @@ export const partnerRoutes: RouteObject[] = [
       { path: "dashboard", element: page(<PartnerHome />) },
       { path: "hotel", element: page(<PartnerHotelInfoPage />) },
       { path: "room-types", element: page(<PartnerRoomTypesPage />) },
+      { path: "room-board", element: page(<PartnerRoomBoardPage />) },
       { path: "rates", element: page(<PartnerRatesPage />) },
       { path: "inventory", element: page(<PartnerInventoryPage />) },
       { path: "staff", element: page(<PartnerStaffPage />) },
       { path: "staff/:staffId/permissions", element: page(<PartnerStaffPermissionsPage />) },
       { path: "bookings", element: page(<PartnerBookingsPage />) },
-      { path: "payment-confirmations", element: page(<PaymentConfirmationsPage />) },
       { path: "bookings/:bookingId", element: page(<PartnerBookingDetailPage />) },
       { path: "cancellations", element: page(<PartnerCancellationsPage />) },
       { path: "revenue", element: page(<PartnerRevenuePage />) },

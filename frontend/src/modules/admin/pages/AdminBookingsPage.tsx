@@ -416,6 +416,9 @@ export const AdminBookingsPage: React.FC = () => {
     } else if (s === "PROCESSING" || s === "PENDING") {
       badgeCls = "bg-amber-50 text-amber-800 border-amber-200";
       label = "Đang xử lý";
+    } else if (s === "REFUNDING") {
+      badgeCls = "bg-amber-50 text-amber-800 border-amber-200";
+      label = "Chờ hoàn tiền";
     } else if (s === "REFUNDED") {
       badgeCls = "bg-purple-50 text-purple-700 border-purple-200";
       label = "Đã hoàn tiền";

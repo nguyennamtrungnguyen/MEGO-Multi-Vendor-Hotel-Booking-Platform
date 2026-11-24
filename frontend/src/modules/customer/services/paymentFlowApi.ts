@@ -441,59 +441,6 @@ export const upsertHotelPaymentAccount = async (
   }
 };
 
-export const listPartnerPaymentRequests = async (
-  status?: PaymentRequestStatus
-): Promise<PaymentRequestDto[]> => {
-  try {
-    const url = status
-      ? `/partner/payment-requests?status=${encodeURIComponent(status)}`
-      : "/partner/payment-requests";
-    const res = await apiClient.get<PaymentRequestDto[]>(url);
-    return res.data;
-  } catch (e) {
-    return mapError(e);
-  }
-};
-
-export const confirmPartnerPaymentRequest = async (
-  requestId: number
-): Promise<PaymentRequestDto> => {
-  try {
-    const res = await apiClient.post<PaymentRequestDto>(
-      `/partner/payment-requests/${requestId}/confirm`
-    );
-    return res.data;
-  } catch (e) {
-    return mapError(e);
-  }
-};
-
-export const rejectPartnerPaymentRequest = async (
-  requestId: number,
-  reason: string
-): Promise<PaymentRequestDto> => {
-  try {
-    const res = await apiClient.post<PaymentRequestDto>(
-      `/partner/payment-requests/${requestId}/reject`,
-      { reason }
-    );
-    return res.data;
-  } catch (e) {
-    return mapError(e);
-  }
-};
-
-export const getPartnerV2UnreadCount = async (): Promise<number> => {
-  try {
-    const res = await apiClient.get<{ unreadCount: number }>(
-      "/partner/v2/notifications/unread-count"
-    );
-    return res.data?.unreadCount ?? 0;
-  } catch (e) {
-    return mapError(e);
-  }
-};
-
 // ── Admin APIs ────────────────────────────────────────────────────────────────
 
 export const listAdminPaymentReports = async (

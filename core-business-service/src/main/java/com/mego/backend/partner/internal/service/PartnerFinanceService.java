@@ -136,6 +136,58 @@ public class PartnerFinanceService {
         return wallet(profile, LocalDate.now());
     }
 
+    /** Tài khoản ngân hàng nhận tiền hiện tại của đối tác (chủ cơ sở). */
+    @Transactional(readOnly = true)
+    public PayoutAccountDto getPayoutAccount() {
+        authHelper.requirePermission(PartnerPermission.FINANCE_PAYOUT);
+        return accountOf(authHelper.getCurrentPartnerProfile());
+    }
+
+    /**
+     * Chủ cơ sở đổi tài khoản nhận tiền. Lệnh chi đã tạo giữ nguyên tài khoản tại thời điểm tạo
+     * (đã chụp vào lệnh); các lần MeGo tự chuyển sau đó dùng tài khoản mới.
+     */
+    @Transactional
+    public PayoutAccountDto updatePayoutAccount(PayoutAccountRequest req) {
+        authHelper.requirePermission(PartnerPermission.FINANCE_PAYOUT);
+        PayoutAccountRequest account = normalizeAccount(req);
+        Long profileId = authHelper.getCurrentPartnerProfile().getId();
+        PartnerProfile profile = partnerProfileRepository.findByIdForUpdate(profileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ đối tác."));
+        String before = mask(profile.getBankAccountNumber());
+        profile.setBankName(account.getBankName());
+        profile.setBankAccountNumber(account.getBankAccountNumber());
+        profile.setBankAccountHolder(account.getBankAccountHolder());
+        partnerProfileRepository.save(profile);
+        log.info("[Payout] Đối tác {} đổi tài khoản nhận tiền: {} → {} ({})", profileId, before,
+                mask(account.getBankAccountNumber()), account.getBankName());
+        return accountOf(profile);
+    }
+
+    /** Chuẩn hóa và kiểm tài khoản nhận tiền: số tài khoản chỉ chữ số, tên chủ tài khoản viết hoa. */
+    static PayoutAccountRequest normalizeAccount(PayoutAccountRequest req) {
+        if (req == null) throw new BadRequestException("Thiếu thông tin tài khoản nhận tiền.");
+        String bank = req.getBankName() == null ? "" : req.getBankName().trim();
+        String number = req.getBankAccountNumber() == null ? "" : req.getBankAccountNumber().replaceAll("[\\s.\\-]", "");
+        String holder = req.getBankAccountHolder() == null ? ""
+                : req.getBankAccountHolder().trim().replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
+        if (bank.isEmpty()) throw new BadRequestException("Vui lòng chọn ngân hàng.");
+        if (bank.length() > 100) throw new BadRequestException("Tên ngân hàng tối đa 100 ký tự.");
+        if (!number.matches("\\d{6,20}")) throw new BadRequestException("Số tài khoản chỉ gồm chữ số, dài 6–20 ký tự.");
+        if (holder.length() < 2) throw new BadRequestException("Vui lòng nhập tên chủ tài khoản.");
+        if (holder.length() > 150) throw new BadRequestException("Tên chủ tài khoản tối đa 150 ký tự.");
+        return new PayoutAccountRequest(bank, number, holder);
+    }
+
+    private static PayoutAccountDto accountOf(PartnerProfile profile) {
+        return PayoutAccountDto.builder()
+                .bankName(profile.getBankName())
+                .bankAccountNumber(profile.getBankAccountNumber())
+                .bankAccountHolder(profile.getBankAccountHolder())
+                .commissionRate(commissionRate(profile))
+                .build();
+    }
+
     @Transactional(readOnly = true)
     public List<PayoutDto> listPayouts() {
         PartnerProfile profile = authHelper.getCurrentPartnerProfile();
@@ -217,10 +269,54 @@ public class PartnerFinanceService {
         List<Hotel> hotels = authHelper.hotelsOfProfile(profile.getId());
         List<RevenueTransactionDto> txs = ledgerService.transactions(hotels, rate, today);
         List<Payout> payouts = payoutRepository.findByPartnerProfileIdOrderByRequestedAtDesc(profile.getId());
-        return summarize(txs, payouts, profile, today);
+        return summarize(txs, payouts, profile, today, ledgerService.heldBalance(hotels, rate));
+    }
+
+    /**
+     * Dòng tiền qua MeGo: khi khách trả phòng, MeGo tự chuyển phần doanh thu (trừ hoa hồng) vào tài khoản ngân hàng
+     * của đối tác, không cần đối tác gửi yêu cầu rút. Trả về lệnh chi đã tạo, hoặc empty nếu chưa có gì để chuyển
+     * (hoặc đối tác chưa khai báo tài khoản ngân hàng thì tiền vẫn nằm trong ví).
+     */
+    @Transactional
+    public Optional<PayoutDto> autoPayout(Long partnerProfileId) {
+        PartnerProfile profile = partnerProfileRepository.findByIdForUpdate(partnerProfileId).orElse(null);
+        if (profile == null) return Optional.empty();
+        LocalDate today = LocalDate.now();
+        BigDecimal amount = autoPayoutAmount(wallet(profile, today), profile);
+        if (amount == null) return Optional.empty();
+
+        LocalDateTime now = LocalDateTime.now();
+        Payout saved = payoutRepository.save(Payout.builder()
+                .code("PO-AUTO-" + UUID.randomUUID())
+                .partnerProfileId(profile.getId())
+                .amount(amount)
+                .status(PayoutStatus.PAID)
+                .requestedAt(now)
+                .processedAt(now)
+                .bankName(profile.getBankName())
+                .bankAccountMasked(mask(profile.getBankAccountNumber()))
+                .accountHolder(profile.getBankAccountHolder())
+                .note("MeGo tự động chuyển tiền sau khi khách trả phòng")
+                .build());
+        saved.setCode("PO-AUTO-" + today.format(CODE_DATE) + "-" + String.format("%05d", saved.getId()));
+        saved.setReferenceCode("MEGO-" + saved.getCode());
+        log.info("[Payout] MeGo tự động chuyển {} cho đối tác {} ({})", amount, profile.getId(), saved.getCode());
+        return Optional.of(toPayoutDto(payoutRepository.save(saved)));
+    }
+
+    /** Số tiền MeGo chuyển tự động: toàn bộ số dư khả dụng; null nếu không có số dư dương hoặc chưa có tài khoản nhận tiền. */
+    static BigDecimal autoPayoutAmount(WalletSummaryDto wallet, PartnerProfile profile) {
+        if (profile == null || profile.getBankAccountNumber() == null || profile.getBankAccountNumber().isBlank()) return null;
+        BigDecimal available = wallet.getAvailableBalance();
+        return available != null && available.signum() > 0 ? available : null;
     }
 
     static WalletSummaryDto summarize(List<RevenueTransactionDto> txs, List<Payout> payouts, PartnerProfile profile, LocalDate today) {
+        return summarize(txs, payouts, profile, today, BigDecimal.ZERO);
+    }
+
+    static WalletSummaryDto summarize(List<RevenueTransactionDto> txs, List<Payout> payouts, PartnerProfile profile, LocalDate today,
+                                      BigDecimal held) {
         BigDecimal settled = sum(txs.stream().filter(tx -> "SETTLED".equals(tx.getSettlementStatus())).toList(), PartnerLedgerService::walletDelta);
         BigDecimal pending = sum(txs.stream().filter(tx -> "PENDING".equals(tx.getSettlementStatus())).toList(), PartnerLedgerService::walletDelta);
         List<Payout> active = payouts.stream().filter(p -> p.getStatus() != PayoutStatus.REJECTED).toList();
@@ -229,6 +325,7 @@ public class PartnerFinanceService {
         return WalletSummaryDto.builder()
                 .availableBalance(settled.subtract(sum(active, Payout::getAmount)))
                 .pendingBalance(pending)
+                .heldBalance(held)
                 .inProgressPayouts(sum(active.stream().filter(p -> p.getStatus() == PayoutStatus.PENDING || p.getStatus() == PayoutStatus.APPROVED).toList(), Payout::getAmount))
                 .paidThisMonth(sum(active.stream().filter(p -> p.getStatus() == PayoutStatus.PAID
                         && p.getProcessedAt() != null && p.getProcessedAt().toString().startsWith(month)).toList(), Payout::getAmount))

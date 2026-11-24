@@ -250,6 +250,13 @@ public class Booking extends BaseEntity {
     @Column(name = "cancellation_requested_at")
     private LocalDateTime cancellationRequestedAt;
 
+    /** Mã tham chiếu giao dịch MeGo đã hoàn tiền cho khách (admin nhập khi đánh dấu đã hoàn). */
+    @Column(name = "refund_reference", length = 100)
+    private String refundReference;
+
+    @Column(name = "refund_completed_at")
+    private LocalDateTime refundCompletedAt;
+
     public boolean isReviewed() {
         return Boolean.TRUE.equals(reviewed);
     }

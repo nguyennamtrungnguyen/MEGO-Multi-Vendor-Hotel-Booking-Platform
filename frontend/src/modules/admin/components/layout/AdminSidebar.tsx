@@ -114,6 +114,15 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           ),
         },
         {
+          name: "Hoàn tiền cho khách",
+          path: "/admin/refunds",
+          icon: (
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M3 10h11a5 5 0 010 10H9M3 10l4-4m-4 4l4 4" />
+            </svg>
+          ),
+        },
+        {
           name: "Kiểm duyệt Đánh giá",
           path: "/admin/reviews",
           icon: (

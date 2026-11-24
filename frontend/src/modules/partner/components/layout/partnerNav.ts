@@ -5,6 +5,7 @@ import BedOutlined from "@mui/icons-material/BedOutlined";
 import EventBusyOutlined from "@mui/icons-material/EventBusyOutlined";
 import EventNoteOutlined from "@mui/icons-material/EventNoteOutlined";
 import GridViewOutlined from "@mui/icons-material/GridViewOutlined";
+import MeetingRoomOutlined from "@mui/icons-material/MeetingRoomOutlined";
 import InsertChartOutlined from "@mui/icons-material/InsertChartOutlined";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import LocalOfferOutlined from "@mui/icons-material/LocalOfferOutlined";
@@ -36,6 +37,7 @@ export const PARTNER_NAV: PartnerNavGroup[] = [
       { label: "Tổng quan", path: PARTNER_HOME_PATH, icon: GridViewOutlined },
       { label: "Quản lý Khách sạn", path: "/partner/hotel", icon: ApartmentOutlined },
       { label: "Loại phòng & Phòng", path: "/partner/room-types", icon: BedOutlined },
+      { label: "Sơ đồ phòng", path: "/partner/room-board", icon: MeetingRoomOutlined },
       { label: "Cấu hình Giá phòng", path: "/partner/rates", icon: SellOutlined },
       { label: "Tồn kho & Đóng/Mở bán", path: "/partner/inventory", icon: Inventory2Outlined },
     ],

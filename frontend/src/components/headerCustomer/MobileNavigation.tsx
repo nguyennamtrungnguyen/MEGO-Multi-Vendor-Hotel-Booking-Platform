@@ -17,6 +17,7 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const isPartner = user?.role === "PARTNER" || user?.role === "PARTNER_STAFF";
 
   // Prevent background scrolling when mobile menu is open
   useEffect(() => {
@@ -228,6 +229,18 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
                     </p>
                   </div>
                 </div>
+
+                {isPartner && (
+                  <Link
+                    to="/partner"
+                    onClick={handleClose}
+                    className="flex items-center gap-2 px-3 py-2 text-sm font-semibold rounded-lg transition-colors
+                      text-white bg-[#1677FF] hover:bg-[#0f62d4]
+                      dark:bg-[var(--brand-primary)] dark:hover:bg-[var(--brand-primary-hover)]"
+                  >
+                    Quản lý khách sạn
+                  </Link>
+                )}
 
                 <Link
                   to="/customer/profile"

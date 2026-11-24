@@ -1,6 +1,6 @@
 export type BookingStatus = "PENDING_PAYMENT" | "CONFIRMED" | "CHECKED_IN" | "COMPLETED" | "CANCELLED";
 /** AWAITING_CONFIRMATION: khách đã thanh toán, chờ khách sạn xác nhận; REJECTED: khách sạn từ chối, cần gửi lại ảnh. */
-export type PaymentStatus = "UNPAID" | "PENDING" | "AWAITING_CONFIRMATION" | "REJECTED" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
+export type PaymentStatus = "UNPAID" | "PENDING" | "AWAITING_CONFIRMATION" | "REJECTED" | "PAID" | "REFUNDING" | "PARTIALLY_REFUNDED" | "REFUNDED";
 export type CancellationStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type MemberTier = "BRONZE" | "SILVER" | "GOLD" | "DIAMOND";
 
@@ -27,6 +27,8 @@ export interface CustomerBooking {
   /** Yêu cầu hủy: khách sạn xác nhận và nhập số tiền hoàn */
   cancellationStatus?: CancellationStatus | null; cancellationReason?: string | null; cancellationRequestedAt?: string | null;
   cancellationRefund?: number | null; cancellationNote?: string | null;
+  /** MeGo đã hoàn tiền cho khách: mã tham chiếu + thời điểm (null khi đang chờ hoàn) */
+  refundReference?: string | null; refundCompletedAt?: string | null;
 }
 export interface BookingQuote {
   subtotal: number;

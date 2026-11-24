@@ -67,7 +67,7 @@ export const RoomStatusCard = ({ roomStatus, onUpdate }: RoomStatusCardProps) =>
       </ul>
 
       <button type="button" onClick={onUpdate} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-50 py-2.5 text-sm font-semibold text-[#1677FF] hover:bg-blue-100">
-        <TuneOutlined sx={{ fontSize: 18 }} /> Cập nhật tình trạng phòng
+        <TuneOutlined sx={{ fontSize: 18 }} /> Xem sơ đồ phòng
       </button>
     </section>
   );
