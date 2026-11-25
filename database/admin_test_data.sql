@@ -337,6 +337,10 @@ INSERT INTO booking_bookings (
 -- ĐƠN MẪU HOÀN TIỀN 2: Đang chờ Khách sạn duyệt yêu cầu hủy (Đã trả 1.250.000đ, khách yêu cầu hủy và nhập STK)
 ('MEGO-2026-90122', @u_cust_gold, CAST(@h_dn AS CHAR), 'Danang Bay Sapphire Retreat & Spa', '115 Võ Nguyên Giáp, Ngũ Hành Sơn, Đà Nẵng', 'https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=600', 'rt-102', 'Premier Panorama Suite', 'CONFIRMED', 'PAID', 'MoMo Wallet', CURDATE() + INTERVAL 4 DAY, CURDATE() + INTERVAL 5 DAY, 1, 1, 2, 1150000.00, 100000.00, 0.00, 1250000.00, 1250000.00, 'Đỗ Ngọc Lan Anh', 'customer.gold@mego.vn', '0988776655', 'Đỗ Ngọc Lan Anh', 0, 2, 0, 'MEGO_APP', 'Gold', NULL, 'PENDING', 'Gia đình có việc bận đột xuất cần dời lịch', NULL, NULL, NULL, NOW() - INTERVAL 2 HOUR, NULL, NULL, NULL, 'MBBank', '888809887766', 'DO NGOC LAN ANH', 0, NOW() - INTERVAL 8 HOUR, NOW())
 ON DUPLICATE KEY UPDATE
+    hotel_name = VALUES(hotel_name),
+    hotel_address = VALUES(hotel_address),
+    contact_name = VALUES(contact_name),
+    guest_name = VALUES(guest_name),
     status = VALUES(status),
     payment_status = VALUES(payment_status),
     cancellation_status = VALUES(cancellation_status),
