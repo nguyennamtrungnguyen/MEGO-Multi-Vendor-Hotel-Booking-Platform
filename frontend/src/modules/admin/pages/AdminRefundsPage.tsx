@@ -192,23 +192,25 @@ export default function AdminRefundsPage() {
                     </div>
                   )}
                 </td>
-                <td className="px-4 py-3 text-slate-700 max-w-[160px] truncate" title={item.hotelName || ""}>
+                <td className="px-4 py-3 text-slate-700 min-w-[140px] max-w-[200px]">
                   {item.hotelName}
                 </td>
                 <td className="px-4 py-3 text-right text-slate-600">{formatVnd(item.paidAmount)}</td>
                 <td className="px-4 py-3 text-right font-bold text-[#0F62FE]">{formatVnd(item.refundAmount)}</td>
                 <td className="px-4 py-3 text-right text-slate-500">{formatVnd(item.retainedAmount)}</td>
-                <td className="px-4 py-3 text-xs text-slate-600">
-                  {formatDateTime(item.approvedAt)}
+                <td className="px-4 py-3 text-xs text-slate-600 min-w-[220px]">
+                  <span className="font-medium text-slate-700">{formatDateTime(item.approvedAt)}</span>
                   {item.cancellationReason && (
-                    <p className="mt-1 max-w-[200px] text-slate-500 truncate" title={item.cancellationReason}>
-                      Lý do: {item.cancellationReason}
-                    </p>
+                    <div className="mt-1 rounded bg-slate-50 p-1.5 border border-slate-200/60">
+                      <span className="font-semibold text-slate-700">Lý do khách:</span>{" "}
+                      <span className="text-slate-600">{item.cancellationReason}</span>
+                    </div>
                   )}
                   {item.hotelNote && (
-                    <p className="mt-0.5 max-w-[200px] text-slate-500 truncate" title={item.hotelNote}>
-                      KS: {item.hotelNote}
-                    </p>
+                    <div className="mt-1 rounded bg-blue-50/60 p-1.5 border border-blue-100 text-blue-900">
+                      <span className="font-semibold text-blue-800">Ghi chú KS:</span>{" "}
+                      <span>{item.hotelNote}</span>
+                    </div>
                   )}
                 </td>
                 <td className="px-4 py-3">
