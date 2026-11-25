@@ -396,7 +396,12 @@ INSERT INTO promotion_vouchers (
 -- =====================================================================================
 -- 6. ĐÁNH GIÁ BỊ BÁO CÁO VI PHẠM (review_reviews - status = 'REPORTED' / 'HIDDEN' / 'VISIBLE')
 -- =====================================================================================
-DELETE FROM review_reviews WHERE booking_code IN ('MEGO-2026-90101', 'MEGO-2026-90102', 'MEGO-2026-90104', 'MEGO-2026-90105', 'MEGO-2026-90107', 'MEGO-2026-90109');
+DELETE FROM review_reviews WHERE booking_code IN (
+    'MEGO-2026-90101', 'MEGO-2026-90102', 'MEGO-2026-90103', 'MEGO-2026-90104',
+    'MEGO-2026-90105', 'MEGO-2026-90106', 'MEGO-2026-90107', 'MEGO-2026-90108',
+    'MEGO-2026-90109', 'MEGO-2026-90110', 'MEGO-2026-90111', 'MEGO-2026-90112',
+    'MEGO-2026-90121', 'MEGO-2026-90122'
+);
 
 INSERT INTO review_reviews (
     hotel_id, booking_id, booking_code, room_type_id, room_type_name,
