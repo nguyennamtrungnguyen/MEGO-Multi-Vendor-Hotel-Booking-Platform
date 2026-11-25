@@ -30,8 +30,90 @@ export interface SummaryPendingPartnerItem {
   legalStatus?: string;
 }
 
+// ── COMMON STYLES ────────────────────────────────────────────────────────
+const thinBorder = {
+  top: { style: "thin", color: { rgb: "CBD5E1" } },
+  bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+  left: { style: "thin", color: { rgb: "CBD5E1" } },
+  right: { style: "thin", color: { rgb: "CBD5E1" } },
+};
+
+const styleCompanyHeader = {
+  font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "64748B" } },
+  alignment: { horizontal: "center", vertical: "center" },
+};
+
+const styleMainTitle = {
+  font: { name: "Calibri", sz: 14, bold: true, color: { rgb: "FFFFFF" } },
+  fill: { fgColor: { rgb: "1E40AF" } }, // Royal Blue
+  alignment: { horizontal: "center", vertical: "center" },
+};
+
+const styleSectionTitle = {
+  font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "FFFFFF" } },
+  fill: { fgColor: { rgb: "2563EB" } }, // MeGo Blue
+  alignment: { horizontal: "left", vertical: "center", indent: 1 },
+};
+
+const styleTableHeader = {
+  font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } },
+  fill: { fgColor: { rgb: "F1F5F9" } }, // Slate 100
+  alignment: { horizontal: "center", vertical: "center" },
+  border: thinBorder,
+};
+
+const styleDataLeft = {
+  font: { name: "Calibri", sz: 10, color: { rgb: "334155" } },
+  alignment: { horizontal: "left", vertical: "center" },
+  border: thinBorder,
+};
+
+const styleDataCenter = {
+  font: { name: "Calibri", sz: 10, color: { rgb: "334155" } },
+  alignment: { horizontal: "center", vertical: "center" },
+  border: thinBorder,
+};
+
+const styleDataRight = {
+  font: { name: "Calibri", sz: 10, color: { rgb: "334155" } },
+  alignment: { horizontal: "right", vertical: "center" },
+  border: thinBorder,
+};
+
+const styleDataRightBold = {
+  font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } },
+  alignment: { horizontal: "right", vertical: "center" },
+  border: thinBorder,
+};
+
+const styleSummaryRow = {
+  font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } },
+  fill: { fgColor: { rgb: "FEF3C7" } }, // Vàng nhạt nổi bật
+  border: thinBorder,
+};
+
+/** Helper gán style an toàn cho ô */
+function setCellStyle(
+  ws: XLSX.WorkSheet,
+  r: number,
+  c: number,
+  style: any,
+  fallbackVal?: string | number
+) {
+  const ref = XLSX.utils.encode_cell({ r, c });
+  if (!ws[ref]) {
+    ws[ref] = { v: fallbackVal ?? "", t: typeof fallbackVal === "number" ? "n" : "s" };
+  }
+  ws[ref].s = style;
+}
+
 /** Tải xuống hoặc mở hộp thoại lưu file Excel .xlsx */
-export async function downloadExcelFile(workbook: XLSX.WorkBook, fileName: string): Promise<boolean> {
+export async function downloadExcelFile(
+  workbook: XLSX.WorkBook,
+  fileName: string,
+  preferredLocation: "downloads" | "custom" = "downloads"
+): Promise<boolean> {
+  const finalFileName = fileName.endsWith(".xlsx") ? fileName : `${fileName}.xlsx`;
   const excelBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
   const blob = new Blob([excelBuffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -47,14 +129,13 @@ export async function downloadExcelFile(workbook: XLSX.WorkBook, fileName: strin
     }>;
   };
 
-  if (typeof win.showSaveFilePicker === "function") {
+  if (preferredLocation === "custom" && typeof win.showSaveFilePicker === "function") {
     try {
       const fileHandle = await win.showSaveFilePicker({
-        suggestedName: fileName,
-        startIn: "downloads",
+        suggestedName: finalFileName,
         types: [
           {
-            description: "Báo cáo Microsoft Excel (.xlsx)",
+            description: "Bảng tính Microsoft Excel (*.xlsx)",
             accept: {
               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
             },
@@ -65,19 +146,19 @@ export async function downloadExcelFile(workbook: XLSX.WorkBook, fileName: strin
       await writable.write(blob);
       await writable.close();
       return true;
-    } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return false; // Người dùng chủ động hủy lưu file
+    } catch (err: any) {
+      if (err.name === "AbortError") {
+        return false;
       }
-      console.warn("Không thể mở hộp thoại chọn thư mục, chuyển sang tải mặc định:", err);
+      console.warn("showSaveFilePicker lỗi hoặc bị từ chối, chuyển sang tải mặc định:", err);
     }
   }
 
-  // Fallback: Tự động tải qua thẻ link
+  // Tải trực tiếp vào Downloads folder
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.setAttribute("download", fileName);
+  link.setAttribute("download", finalFileName);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -86,12 +167,7 @@ export async function downloadExcelFile(workbook: XLSX.WorkBook, fileName: strin
 }
 
 /**
- * Xuất BÁO CÁO TỔNG QUAN HỆ THỐNG & HOẠT ĐỘNG TOÀN SÀN MEGO định dạng .xlsx
- * - AutoFit độ rộng cột có padding 4-5 ký tự (đặc biệt cột C không bị cắt chữ).
- * - Gộp ô (Merge cells) tiêu đề chính và tiêu đề các mục (I -> IV) từ cột A đến cột G.
- * - In đậm (Bold) tiêu đề, header, số liệu quan trọng.
- * - Căn phải cho số liệu tiền tệ/doanh thu.
- * - UTF-8 hiển thị chuẩn tiếng Việt 100%.
+ * 1. Xuất BÁO CÁO TỔNG QUAN HỆ THỐNG & HOẠT ĐỘNG TOÀN SÀN MEGO định dạng .xlsx
  */
 export async function exportAdminSummaryToExcel(params: {
   periodDisplay: string;
@@ -104,21 +180,19 @@ export async function exportAdminSummaryToExcel(params: {
 }): Promise<boolean> {
   const { periodDisplay, nowStr, metrics, trendData, regionalData, pendingPartners, periodLabel } = params;
 
-  const totalCols = 7; // Từ cột A đến cột G
-
-  // Cấu trúc dữ liệu theo từng hàng (rawRows)
+  const totalCols = 7; // Cột A đến G
   const rawRows: (string | number | undefined)[][] = [];
 
-  // 1. Tiêu đề chính
+  // Tiêu đề chính
   const mainTitleRow = rawRows.length;
   rawRows.push(["BÁO CÁO TỔNG QUAN HỆ THỐNG & HOẠT ĐỘNG TOÀN SÀN MEGO"]);
 
-  // 2. Metadata kỳ báo cáo
+  // Metadata
   rawRows.push(["Kỳ báo cáo:", periodDisplay]);
   rawRows.push(["Thời gian kết xuất:", nowStr]);
-  rawRows.push([]); // Dòng trống ngăn cách
+  rawRows.push([]);
 
-  // 3. Mục I: Chỉ số KPI toàn sàn
+  // Mục I: Chỉ số KPI toàn sàn
   const section1TitleRow = rawRows.length;
   rawRows.push(["I. CHỈ SỐ KPI TOÀN SÀN"]);
   const section1HeaderRow = rawRows.length;
@@ -130,7 +204,7 @@ export async function exportAdminSummaryToExcel(params: {
   const section1DataEnd = rawRows.length - 1;
   rawRows.push([]);
 
-  // 4. Mục II: Xu hướng GMV & Doanh thu hoa hồng
+  // Mục II: Xu hướng GMV & Doanh thu hoa hồng
   const section2TitleRow = rawRows.length;
   rawRows.push(["II. XU HƯỚNG GMV & DOANH THU HOA HỒNG"]);
   const section2HeaderRow = rawRows.length;
@@ -142,7 +216,7 @@ export async function exportAdminSummaryToExcel(params: {
   const section2DataEnd = rawRows.length - 1;
   rawRows.push([]);
 
-  // 5. Mục III: Phân bổ doanh thu theo khu vực trọng điểm
+  // Mục III: Phân bổ doanh thu theo khu vực trọng điểm
   const section3TitleRow = rawRows.length;
   rawRows.push(["III. PHÂN BỔ DOANH THU THEO KHU VỰC TRỌNG ĐIỂM"]);
   const section3HeaderRow = rawRows.length;
@@ -154,201 +228,131 @@ export async function exportAdminSummaryToExcel(params: {
   const section3DataEnd = rawRows.length - 1;
   rawRows.push([]);
 
-  // 6. Mục IV: Danh sách hồ sơ đối tác & khách sạn chờ thẩm định
+  // Mục IV: Danh sách hồ sơ đối tác & khách sạn chờ thẩm định
   const section4TitleRow = rawRows.length;
   rawRows.push(["IV. DANH SÁCH HỒ SƠ ĐỐI TÁC & KHÁCH SẠN CHỜ THẨM ĐỊNH"]);
   const section4HeaderRow = rawRows.length;
-  rawRows.push([
-    "Mã hồ sơ",
-    "Loại hình",
-    "Tên đối tác / Khách sạn",
-    "Phân khúc",
-    "Khu vực",
-    "Tiến độ",
-    "Trạng thái pháp lý",
-  ]);
+  rawRows.push(["Mã hồ sơ", "Phân loại", "Tên đối tác / Khách sạn", "Loại hình", "Địa bàn / Tỉnh thành", "Tiến độ", "Tình trạng pháp lý"]);
   const section4DataStart = rawRows.length;
-  pendingPartners.forEach((p) => {
-    rawRows.push([
-      p.code,
-      p.type === "PARTNER" ? "Hồ sơ Đối tác" : "Cơ sở Khách sạn",
-      p.name,
-      p.category,
-      p.region,
-      p.progress || "Đang kiểm tra",
-      p.legalStatus === "valid" ? "Hợp lệ" : "Cần bổ sung / Lỗi",
-    ]);
-  });
+  if (pendingPartners.length > 0) {
+    pendingPartners.forEach((p) => {
+      rawRows.push([
+        p.code,
+        p.type === "HOTEL" ? "Khách sạn" : "Đối tác",
+        p.name,
+        p.category,
+        p.region,
+        p.progress || "Chờ xét duyệt",
+        p.legalStatus || "Đầy đủ GPKD",
+      ]);
+    });
+  } else {
+    rawRows.push(["-", "-", "Không có hồ sơ nào đang chờ thẩm định", "-", "-", "-", "-"]);
+  }
   const section4DataEnd = rawRows.length - 1;
 
-  // Tập hợp các dòng tiêu đề được gộp ô (để loại trừ khi tính độ rộng cột A)
-  const mergedRows = [section1TitleRow, section2TitleRow, section3TitleRow, section4TitleRow];
-  const mergedRowSet = new Set([mainTitleRow, ...mergedRows]);
-
-  // Khởi tạo Worksheet
   const ws = XLSX.utils.aoa_to_sheet(rawRows);
 
-  // ── 1. THIẾT LẬP GỘP Ô (MERGE CELLS) TỪ CỘT A ĐẾN CỘT G ──
+  const mergedRows = [mainTitleRow, section1TitleRow, section2TitleRow, section3TitleRow, section4TitleRow];
+  const mergedRowSet = new Set(mergedRows);
+
   ws["!merges"] = [
-    // Tiêu đề chính: Hàng 1, cột A -> G (index 0 -> 6)
     { s: { r: mainTitleRow, c: 0 }, e: { r: mainTitleRow, c: totalCols - 1 } },
-    // Tiêu đề các mục I, II, III, IV: cột A -> G
-    ...mergedRows.map((r) => ({
-      s: { r, c: 0 },
-      e: { r, c: totalCols - 1 },
-    })),
+    { s: { r: section1TitleRow, c: 0 }, e: { r: section1TitleRow, c: totalCols - 1 } },
+    { s: { r: section2TitleRow, c: 0 }, e: { r: section2TitleRow, c: totalCols - 1 } },
+    { s: { r: section3TitleRow, c: 0 }, e: { r: section3TitleRow, c: totalCols - 1 } },
+    { s: { r: section4TitleRow, c: 0 }, e: { r: section4TitleRow, c: totalCols - 1 } },
   ];
 
-  // ── 2. TÍNH TOÁN ĐỘ RỘNG CỘT TỰ ĐỘNG (AUTOFIT + PADDING 4-5 KÝ TỰ) ──
+  // AutoFit độ rộng cột + 5 padding
   const colsWidths: { wch: number }[] = [];
   for (let c = 0; c < totalCols; c++) {
     let maxCharLen = 0;
     for (let r = 0; r < rawRows.length; r++) {
-      // BỎ QUA các dòng tiêu đề đã gộp ô (tránh làm cột A bị bè rộng bất hợp lý)
       if (mergedRowSet.has(r)) continue;
-
       const cellVal = rawRows[r][c];
       if (cellVal !== undefined && cellVal !== null && cellVal !== "") {
-        const str = String(cellVal).trim();
-        maxCharLen = Math.max(maxCharLen, str.length);
+        maxCharLen = Math.max(maxCharLen, String(cellVal).trim().length);
       }
     }
-    // Độ rộng = Độ dài chuỗi lớn nhất + 5 ký tự padding (tối thiểu 14 ký tự)
-    const finalWidth = Math.max(14, maxCharLen + 5);
-    colsWidths.push({ wch: finalWidth });
+    colsWidths.push({ wch: Math.max(14, maxCharLen + 5) });
   }
   ws["!cols"] = colsWidths;
 
-  // ── 3. ĐỊNH DẠNG STYLES (BOLD, MÀU SẮC, BORDER, CĂN LỀ) ──
-  const thinBorder = {
-    top: { style: "thin", color: { rgb: "CBD5E1" } },
-    bottom: { style: "thin", color: { rgb: "CBD5E1" } },
-    left: { style: "thin", color: { rgb: "CBD5E1" } },
-    right: { style: "thin", color: { rgb: "CBD5E1" } },
-  };
-
-  const styleMainTitle = {
-    font: { name: "Calibri", sz: 14, bold: true, color: { rgb: "FFFFFF" } },
-    fill: { fgColor: { rgb: "1E40AF" } }, // Deep Royal Blue
-    alignment: { horizontal: "center", vertical: "center" },
-  };
-
-  const styleSectionTitle = {
-    font: { name: "Calibri", sz: 11, bold: true, color: { rgb: "FFFFFF" } },
-    fill: { fgColor: { rgb: "2563EB" } }, // MeGo Blue
-    alignment: { horizontal: "left", vertical: "center", indent: 1 },
-  };
-
-  const styleTableHeader = {
-    font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } },
-    fill: { fgColor: { rgb: "F1F5F9" } }, // Slate 100
-    alignment: { horizontal: "center", vertical: "center" },
-    border: thinBorder,
-  };
-
-  const styleDataLeft = {
-    font: { name: "Calibri", sz: 10, color: { rgb: "334155" } },
-    alignment: { horizontal: "left", vertical: "center" },
-    border: thinBorder,
-  };
-
-  const styleDataCenter = {
-    font: { name: "Calibri", sz: 10, color: { rgb: "334155" } },
-    alignment: { horizontal: "center", vertical: "center" },
-    border: thinBorder,
-  };
-
-  const styleDataRightBold = {
-    font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } },
-    alignment: { horizontal: "right", vertical: "center" },
-    border: thinBorder,
-  };
-
-  const styleDataRight = {
-    font: { name: "Calibri", sz: 10, color: { rgb: "334155" } },
-    alignment: { horizontal: "right", vertical: "center" },
-    border: thinBorder,
-  };
-
-  // Helper gán style an toàn cho ô
-  const setCellStyle = (r: number, c: number, style: any) => {
-    const ref = XLSX.utils.encode_cell({ r, c });
-    if (!ws[ref]) {
-      ws[ref] = { v: rawRows[r]?.[c] ?? "", t: "s" };
-    }
-    ws[ref].s = style;
-  };
-
-  // Áp dụng Style cho Tiêu đề chính (toàn dải A1:G1)
+  // Áp dụng Styles
   for (let c = 0; c < totalCols; c++) {
-    setCellStyle(mainTitleRow, c, styleMainTitle);
+    setCellStyle(ws, mainTitleRow, c, styleMainTitle);
   }
 
-  // Áp dụng Style cho Metadata
-  setCellStyle(1, 0, { font: { name: "Calibri", sz: 10, italic: true, color: { rgb: "64748B" } } });
-  setCellStyle(1, 1, { font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } } });
-  setCellStyle(2, 0, { font: { name: "Calibri", sz: 10, italic: true, color: { rgb: "64748B" } } });
-  setCellStyle(2, 1, { font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } } });
+  setCellStyle(ws, 1, 0, { font: { name: "Calibri", sz: 10, italic: true, color: { rgb: "64748B" } } });
+  setCellStyle(ws, 1, 1, { font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } } });
+  setCellStyle(ws, 2, 0, { font: { name: "Calibri", sz: 10, italic: true, color: { rgb: "64748B" } } });
+  setCellStyle(ws, 2, 1, { font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } } });
 
-  // Áp dụng Style cho các Section Titles (trải dài từ A -> G)
   mergedRows.forEach((r) => {
     for (let c = 0; c < totalCols; c++) {
-      setCellStyle(r, c, styleSectionTitle);
+      setCellStyle(ws, r, c, styleSectionTitle);
     }
   });
 
-  // Áp dụng Style cho Table Headers
-  [section1HeaderRow, section2HeaderRow, section3HeaderRow, section4HeaderRow].forEach((r) => {
-    const colsInHeader = rawRows[r]?.length || 0;
-    for (let c = 0; c < colsInHeader; c++) {
-      setCellStyle(r, c, styleTableHeader);
+  const headerRows = [
+    { row: section1HeaderRow, cols: 5 },
+    { row: section2HeaderRow, cols: 3 },
+    { row: section3HeaderRow, cols: 3 },
+    { row: section4HeaderRow, cols: 7 },
+  ];
+  headerRows.forEach(({ row, cols }) => {
+    for (let c = 0; c < cols; c++) {
+      setCellStyle(ws, row, c, styleTableHeader);
     }
   });
 
-  // Áp dụng Style cho Dữ liệu Mục I (KPI toàn sàn)
+  // Section 1 data
   for (let r = section1DataStart; r <= section1DataEnd; r++) {
-    setCellStyle(r, 0, styleDataCenter); // Mã chỉ số
-    setCellStyle(r, 1, styleDataLeft); // Tên chỉ số
-    setCellStyle(r, 2, styleDataRightBold); // Giá trị (20.850.000 / ...) -> căn phải in đậm
-    setCellStyle(r, 3, styleDataCenter); // Đơn vị
-    setCellStyle(r, 4, styleDataCenter); // Biến động
+    setCellStyle(ws, r, 0, styleDataCenter);
+    setCellStyle(ws, r, 1, styleDataLeft);
+    setCellStyle(ws, r, 2, styleDataRightBold);
+    setCellStyle(ws, r, 3, styleDataCenter);
+    setCellStyle(ws, r, 4, styleDataLeft);
   }
 
-  // Áp dụng Style cho Dữ liệu Mục II (Xu hướng GMV)
+  // Section 2 data
   for (let r = section2DataStart; r <= section2DataEnd; r++) {
-    setCellStyle(r, 0, styleDataCenter); // Mốc thời gian
-    setCellStyle(r, 1, styleDataRightBold); // GMV -> căn phải in đậm
-    setCellStyle(r, 2, styleDataRightBold); // Doanh thu -> căn phải in đậm
+    setCellStyle(ws, r, 0, styleDataCenter);
+    setCellStyle(ws, r, 1, styleDataRight);
+    setCellStyle(ws, r, 2, styleDataRightBold);
   }
 
-  // Áp dụng Style cho Dữ liệu Mục III (Phân bổ khu vực)
+  // Section 3 data
   for (let r = section3DataStart; r <= section3DataEnd; r++) {
-    setCellStyle(r, 0, styleDataLeft); // Thành phố
-    setCellStyle(r, 1, styleDataRightBold); // Doanh thu -> căn phải in đậm
-    setCellStyle(r, 2, styleDataRight); // Tỷ trọng -> căn phải
+    setCellStyle(ws, r, 0, styleDataLeft);
+    setCellStyle(ws, r, 1, styleDataRightBold);
+    setCellStyle(ws, r, 2, styleDataCenter);
   }
 
-  // Áp dụng Style cho Dữ liệu Mục IV (Hồ sơ đối tác)
+  // Section 4 data
   for (let r = section4DataStart; r <= section4DataEnd; r++) {
-    setCellStyle(r, 0, { ...styleDataCenter, font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "2563EB" } } }); // Mã hồ sơ
-    setCellStyle(r, 1, styleDataCenter); // Loại hình
-    setCellStyle(r, 2, styleDataLeft); // Tên đối tác / Khách sạn
-    setCellStyle(r, 3, styleDataLeft); // Phân khúc
-    setCellStyle(r, 4, styleDataCenter); // Khu vực
-    setCellStyle(r, 5, styleDataLeft); // Tiến độ
-    setCellStyle(r, 6, styleDataCenter); // Trạng thái pháp lý
+    setCellStyle(ws, r, 0, styleDataCenter);
+    setCellStyle(ws, r, 1, styleDataCenter);
+    setCellStyle(ws, r, 2, styleDataLeft);
+    setCellStyle(ws, r, 3, styleDataLeft);
+    setCellStyle(ws, r, 4, styleDataLeft);
+    setCellStyle(ws, r, 5, styleDataCenter);
+    setCellStyle(ws, r, 6, styleDataCenter);
   }
 
-  // Khởi tạo Workbook và kết xuất file .xlsx
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Tổng Quan Hệ Thống");
+  XLSX.utils.book_append_sheet(wb, ws, "Bao_Cao_Tong_Quan");
 
-  const finalFileName = `Bao_Cao_Tong_Quan_MeGo_${periodLabel}.xlsx`;
-  return downloadExcelFile(wb, finalFileName);
+  const cleanPeriod = periodLabel.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_\u00C0-\u024F\u1EA0-\u1EF9]/g, "");
+  const fileDateStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const fileName = `Bao_Cao_Tong_Quan_MeGo_${cleanPeriod}_${fileDateStr}.xlsx`;
+
+  return downloadExcelFile(wb, fileName);
 }
 
 /**
- * Xuất BẢNG KÊ ĐỐI SOÁT TÀI CHÍNH & PAYOUT ĐỐI TÁC định dạng .xlsx
+ * 2. Xuất BẢNG KÊ ĐỐI SOÁT TÀI CHÍNH & PAYOUT ĐỐI TÁC định dạng .xlsx
  */
 export async function exportFinanceSettlementToExcel(params: {
   periodLabel: string;
@@ -431,7 +435,6 @@ export async function exportFinanceSettlementToExcel(params: {
     ]);
   });
 
-  // Hàng tổng cộng
   const summaryRowIdx = rawRows.length;
   rawRows.push([]);
   rawRows.push([
@@ -452,14 +455,194 @@ export async function exportFinanceSettlementToExcel(params: {
 
   const ws = XLSX.utils.aoa_to_sheet(rawRows);
 
-  // Gộp ô tiêu đề đầu bảng
   ws["!merges"] = [
     { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
     { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
-    { s: { r: summaryRowIdx + 1, c: 0 }, e: { r: summaryRowIdx + 1, c: 3 } }, // Gộp 4 ô đầu của hàng TỔNG CỘNG
+    { s: { r: summaryRowIdx + 1, c: 0 }, e: { r: summaryRowIdx + 1, c: 3 } },
   ];
 
-  // AutoFit độ rộng cột có padding 4-5 ký tự (bỏ qua hàng 0, 1)
+  const colsWidths: { wch: number }[] = [];
+  for (let c = 0; c < totalCols; c++) {
+    let maxCharLen = 0;
+    for (let r = 0; r < rawRows.length; r++) {
+      if (r === 0 || r === 1 || r === summaryRowIdx + 1) continue;
+      const cellVal = rawRows[r][c];
+      if (cellVal !== undefined && cellVal !== null && cellVal !== "") {
+        maxCharLen = Math.max(maxCharLen, String(cellVal).trim().length);
+      }
+    }
+    colsWidths.push({ wch: Math.max(12, maxCharLen + 5) });
+  }
+  ws["!cols"] = colsWidths;
+
+  for (let c = 0; c < totalCols; c++) {
+    setCellStyle(ws, 0, c, styleCompanyHeader);
+    setCellStyle(ws, 1, c, styleMainTitle);
+  }
+
+  // Header bảng (Hàng 7, index 7)
+  const headerRowIdx = 7;
+  for (let c = 0; c < totalCols; c++) {
+    setCellStyle(ws, headerRowIdx, c, styleTableHeader);
+  }
+
+  // Data rows
+  const dataStart = 8;
+  const dataEnd = 8 + partners.length - 1;
+  for (let r = dataStart; r <= dataEnd; r++) {
+    for (let c = 0; c < totalCols; c++) {
+      const isNumericCol = c === 4 || c === 5 || c === 7 || c === 8;
+      const isCentered = c === 0 || c === 1 || c === 6 || c === 9;
+      setCellStyle(
+        ws,
+        r,
+        c,
+        isNumericCol ? styleDataRightBold : isCentered ? styleDataCenter : styleDataLeft
+      );
+    }
+  }
+
+  // Hàng tổng cộng
+  const sumRow = summaryRowIdx + 1;
+  for (let c = 0; c < totalCols; c++) {
+    const isNumericCol = c === 4 || c === 5 || c === 7 || c === 8;
+    setCellStyle(ws, sumRow, c, {
+      ...styleSummaryRow,
+      alignment: { horizontal: isNumericCol ? "right" : "center", vertical: "center" },
+    });
+  }
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Doi_Soat_Tai_Chinh");
+  const fileName = `Bao_Cao_Doi_Soat_Tai_Chinh_MeGo_${fileNameSuffix}.xlsx`;
+  return downloadExcelFile(wb, fileName);
+}
+
+/**
+ * 3. Xuất BÁO CÁO DANH SÁCH ĐƠN ĐẶT PHÒNG TOÀN SÀN MEGO định dạng .xlsx
+ */
+export interface BookingExportOrder {
+  bookingCode: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  hotelName?: string;
+  roomType?: string;
+  checkIn: string;
+  checkOut: string;
+  numberOfNights?: number;
+  numberOfRooms?: number;
+  totalAmount?: number;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  bookingStatus?: string;
+  channel?: string;
+  createdAt?: string;
+}
+
+export async function exportBookingsToExcel(params: {
+  orders: BookingExportOrder[];
+  scopeLabel: string;
+  suggestedFileName?: string;
+  saveLocation?: "downloads" | "custom";
+}): Promise<boolean> {
+  const { orders, scopeLabel, suggestedFileName, saveLocation = "downloads" } = params;
+
+  const totalCols = 16;
+  const now = new Date();
+  const nowStr = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  const rawRows: (string | number | undefined)[][] = [
+    ["CÔNG TY CỔ PHẦN DU LỊCH VÀ CÔNG NGHỆ MEGO - HỆ THỐNG ĐẶT PHÒNG KHÁCH SẠN"],
+    ["BÁO CÁO DANH SÁCH ĐƠN ĐẶT PHÒNG TOÀN HỆ THỐNG MEGO"],
+    [`Phạm vi dữ liệu: ${scopeLabel}`],
+    [`Thời gian trích xuất: ${nowStr}`],
+    [`Tổng số lượng đơn: ${orders.length.toLocaleString("vi-VN")} đơn`],
+    [],
+    [
+      "STT",
+      "Mã Đặt Phòng",
+      "Khách Hàng",
+      "Số Điện Thoại",
+      "Email",
+      "Khách Sạn",
+      "Hạng Phòng",
+      "Ngày Check-in",
+      "Ngày Check-out",
+      "Số Đêm",
+      "Số Phòng",
+      "Tổng Tiền (VND)",
+      "Phương Thức TT",
+      "Trạng Thái TT",
+      "Trạng Thái Đơn",
+      "Ngày Tạo Đơn",
+    ],
+  ];
+
+  let totalNights = 0;
+  let totalRooms = 0;
+  let grandTotalAmount = 0;
+
+  orders.forEach((o, idx) => {
+    const nights = o.numberOfNights || 1;
+    const rooms = o.numberOfRooms || 1;
+    const amount = o.totalAmount || 0;
+
+    totalNights += nights;
+    totalRooms += rooms;
+    grandTotalAmount += amount;
+
+    rawRows.push([
+      idx + 1,
+      o.bookingCode,
+      o.customerName || "-",
+      o.customerPhone || "-",
+      o.customerEmail || "-",
+      o.hotelName || "-",
+      o.roomType || "-",
+      o.checkIn,
+      o.checkOut,
+      nights,
+      rooms,
+      amount.toLocaleString("vi-VN") + " ₫",
+      o.paymentMethod || "VNPAY",
+      o.paymentStatus || "-",
+      o.bookingStatus || "-",
+      o.createdAt || "-",
+    ]);
+  });
+
+  // Hàng tổng cộng
+  const summaryRowIdx = rawRows.length;
+  rawRows.push([]);
+  rawRows.push([
+    "TỔNG CỘNG",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    totalNights,
+    totalRooms,
+    grandTotalAmount.toLocaleString("vi-VN") + " ₫",
+    `${orders.length} giao dịch`,
+    "",
+    "",
+    "",
+  ]);
+
+  const ws = XLSX.utils.aoa_to_sheet(rawRows);
+
+  ws["!merges"] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+    { s: { r: summaryRowIdx + 1, c: 0 }, e: { r: summaryRowIdx + 1, c: 8 } },
+  ];
+
+  // AutoFit độ rộng cột + 5 ký tự padding (bỏ qua hàng 0, 1 và hàng tổng)
   const colsWidths: { wch: number }[] = [];
   for (let c = 0; c < totalCols; c++) {
     let maxCharLen = 0;
@@ -475,84 +658,621 @@ export async function exportFinanceSettlementToExcel(params: {
   ws["!cols"] = colsWidths;
 
   // Áp dụng Styles
-  const thinBorder = {
-    top: { style: "thin", color: { rgb: "CBD5E1" } },
-    bottom: { style: "thin", color: { rgb: "CBD5E1" } },
-    left: { style: "thin", color: { rgb: "CBD5E1" } },
-    right: { style: "thin", color: { rgb: "CBD5E1" } },
-  };
-
   for (let c = 0; c < totalCols; c++) {
-    const ref0 = XLSX.utils.encode_cell({ r: 0, c });
-    if (!ws[ref0]) ws[ref0] = { v: "", t: "s" };
-    ws[ref0].s = {
-      font: { name: "Calibri", sz: 12, bold: true, color: { rgb: "475569" } },
-      alignment: { horizontal: "center", vertical: "center" },
-    };
-
-    const ref1 = XLSX.utils.encode_cell({ r: 1, c });
-    if (!ws[ref1]) ws[ref1] = { v: "", t: "s" };
-    ws[ref1].s = {
-      font: { name: "Calibri", sz: 14, bold: true, color: { rgb: "1E40AF" } },
-      fill: { fgColor: { rgb: "EFF6FF" } },
-      alignment: { horizontal: "center", vertical: "center" },
-    };
+    setCellStyle(ws, 0, c, styleCompanyHeader);
+    setCellStyle(ws, 1, c, styleMainTitle);
   }
 
-  // Header bảng (Hàng 7, index 7)
-  const headerRowIdx = 7;
+  // Header bảng (Hàng 6)
+  const headerRowIdx = 6;
   for (let c = 0; c < totalCols; c++) {
-    const ref = XLSX.utils.encode_cell({ r: headerRowIdx, c });
-    if (ws[ref]) {
-      ws[ref].s = {
-        font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } },
-        fill: { fgColor: { rgb: "F1F5F9" } },
-        alignment: { horizontal: "center", vertical: "center" },
-        border: thinBorder,
-      };
-    }
+    setCellStyle(ws, headerRowIdx, c, styleTableHeader);
   }
 
   // Data rows
-  const dataStart = 8;
-  const dataEnd = 8 + partners.length - 1;
+  const dataStart = 7;
+  const dataEnd = 7 + orders.length - 1;
   for (let r = dataStart; r <= dataEnd; r++) {
     for (let c = 0; c < totalCols; c++) {
-      const ref = XLSX.utils.encode_cell({ r, c });
-      if (ws[ref]) {
-        const isNumericCol = c === 4 || c === 5 || c === 7 || c === 8;
-        ws[ref].s = {
-          font: { name: "Calibri", sz: 10, bold: isNumericCol, color: { rgb: "334155" } },
-          alignment: {
-            horizontal: isNumericCol ? "right" : c === 0 || c === 1 || c === 6 || c === 9 ? "center" : "left",
-            vertical: "center",
-          },
-          border: thinBorder,
-        };
-      }
+      const isNumeric = c === 9 || c === 10 || c === 11;
+      const isCentered = c === 0 || c === 1 || c === 3 || c === 7 || c === 8 || c === 12 || c === 13 || c === 14 || c === 15;
+      setCellStyle(
+        ws,
+        r,
+        c,
+        c === 11 ? styleDataRightBold : isNumeric ? styleDataRight : isCentered ? styleDataCenter : styleDataLeft
+      );
     }
   }
 
   // Hàng tổng cộng
   const sumRow = summaryRowIdx + 1;
   for (let c = 0; c < totalCols; c++) {
-    const ref = XLSX.utils.encode_cell({ r: sumRow, c });
-    if (ws[ref]) {
-      const isNumericCol = c === 4 || c === 5 || c === 7 || c === 8;
-      ws[ref].s = {
-        font: { name: "Calibri", sz: 10, bold: true, color: { rgb: "0F172A" } },
-        fill: { fgColor: { rgb: "FEF3C7" } }, // Vàng nhạt nổi bật
-        alignment: {
-          horizontal: isNumericCol ? "right" : "center",
-          vertical: "center",
-        },
-        border: thinBorder,
-      };
+    const isNumeric = c === 9 || c === 10 || c === 11;
+    setCellStyle(ws, sumRow, c, {
+      ...styleSummaryRow,
+      alignment: { horizontal: isNumeric ? "right" : "center", vertical: "center" },
+    });
+  }
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Don_Dat_Phong");
+
+  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const fileName = suggestedFileName ? (suggestedFileName.endsWith(".xlsx") ? suggestedFileName : `${suggestedFileName}.xlsx`) : `Danh_Sach_Don_Dat_Phong_MeGo_${todayStr}.xlsx`;
+
+  return downloadExcelFile(wb, fileName, saveLocation);
+}
+
+/**
+ * 4. Xuất BÁO CÁO DANH SÁCH HỒ SƠ ĐỐI TÁC & DOANH NGHIỆP MEGO định dạng .xlsx
+ */
+export interface PartnerExportItem {
+  code: string;
+  companyName: string;
+  repName: string;
+  taxCode: string;
+  phone: string;
+  email: string;
+  province: string;
+  businessType: string;
+  submittedAt: string;
+  statusLabel: string;
+}
+
+export async function exportPartnersToExcel(params: {
+  partners: PartnerExportItem[];
+  suggestedFileName?: string;
+  saveLocation?: "downloads" | "custom";
+}): Promise<boolean> {
+  const { partners, suggestedFileName, saveLocation = "downloads" } = params;
+
+  const totalCols = 11;
+  const now = new Date();
+  const nowStr = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  const rawRows: (string | number | undefined)[][] = [
+    ["CÔNG TY CỔ PHẦN DU LỊCH VÀ CÔNG NGHỆ MEGO - MEGO TRAVEL & HOSPITALITY"],
+    ["BÁO CÁO DANH SÁCH HỒ SƠ ĐĂNG KÝ ĐỐI TÁC & CƠ SỞ LƯU TRÚ"],
+    [`Thời gian trích xuất: ${nowStr}`],
+    [`Tổng số lượng hồ sơ: ${partners.length.toLocaleString("vi-VN")} hồ sơ đối tác`],
+    [],
+    [
+      "STT",
+      "Mã Hồ Sơ",
+      "Tên Doanh Nghiệp / Cơ Sở",
+      "Người Đại Diện",
+      "Mã Số Thuế",
+      "Số Điện Thoại",
+      "Email Liên Hệ",
+      "Tỉnh / Thành Phố",
+      "Loại Hình Hoạt Động",
+      "Ngày Đăng Ký",
+      "Trạng Thái Xét Duyệt",
+    ],
+  ];
+
+  partners.forEach((p, idx) => {
+    rawRows.push([
+      idx + 1,
+      p.code,
+      p.companyName,
+      p.repName,
+      p.taxCode,
+      p.phone,
+      p.email,
+      p.province,
+      p.businessType,
+      p.submittedAt,
+      p.statusLabel,
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rawRows);
+
+  ws["!merges"] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+  ];
+
+  const colsWidths: { wch: number }[] = [];
+  for (let c = 0; c < totalCols; c++) {
+    let maxCharLen = 0;
+    for (let r = 0; r < rawRows.length; r++) {
+      if (r === 0 || r === 1) continue;
+      const cellVal = rawRows[r][c];
+      if (cellVal !== undefined && cellVal !== null && cellVal !== "") {
+        maxCharLen = Math.max(maxCharLen, String(cellVal).trim().length);
+      }
+    }
+    colsWidths.push({ wch: Math.max(12, maxCharLen + 5) });
+  }
+  ws["!cols"] = colsWidths;
+
+  for (let c = 0; c < totalCols; c++) {
+    setCellStyle(ws, 0, c, styleCompanyHeader);
+    setCellStyle(ws, 1, c, styleMainTitle);
+  }
+
+  // Header hàng 5
+  const headerRowIdx = 5;
+  for (let c = 0; c < totalCols; c++) {
+    setCellStyle(ws, headerRowIdx, c, styleTableHeader);
+  }
+
+  // Data rows
+  const dataStart = 6;
+  const dataEnd = 6 + partners.length - 1;
+  for (let r = dataStart; r <= dataEnd; r++) {
+    for (let c = 0; c < totalCols; c++) {
+      const isCentered = c === 0 || c === 1 || c === 4 || c === 5 || c === 9 || c === 10;
+      setCellStyle(ws, r, c, isCentered ? styleDataCenter : styleDataLeft);
     }
   }
 
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Doi_Soat_Tai_Chinh");
-  const fileName = `Bao_Cao_Doi_Soat_Tai_Chinh_MeGo_${fileNameSuffix}.xlsx`;
-  return downloadExcelFile(wb, fileName);
+  XLSX.utils.book_append_sheet(wb, ws, "Ho_So_Doi_Tac");
+
+  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const fileName = suggestedFileName ? (suggestedFileName.endsWith(".xlsx") ? suggestedFileName : `${suggestedFileName}.xlsx`) : `Bao_Cao_Ho_So_Doi_Tac_MeGo_${todayStr}.xlsx`;
+
+  return downloadExcelFile(wb, fileName, saveLocation);
+}
+
+/**
+ * 5. Xuất BÁO CÁO DANH SÁCH ĐÁNH GIÁ & KHIẾU NẠI VI PHẠM TỪ ĐỐI TÁC MEGO định dạng .xlsx
+ */
+export interface ReviewExportItem {
+  code: string;
+  bookingCode: string;
+  hotelName: string;
+  hotelAddress: string;
+  customerName: string;
+  customerEmail: string;
+  rating: number;
+  reportCategoryLabel: string;
+  stayDates: string;
+  stayPrice: string;
+  comment: string;
+  violationsDetected: string[];
+  aiAnalysisConfidence: number;
+  statusLabel: string;
+}
+
+export async function exportReviewsToExcel(params: {
+  reviews: ReviewExportItem[];
+  suggestedFileName?: string;
+  saveLocation?: "downloads" | "custom";
+}): Promise<boolean> {
+  const { reviews, suggestedFileName, saveLocation = "downloads" } = params;
+
+  const totalCols = 15;
+  const now = new Date();
+  const nowStr = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  const rawRows: (string | number | undefined)[][] = [
+    ["CÔNG TY CỔ PHẦN DU LỊCH VÀ CÔNG NGHỆ MEGO - BAN QUẢN TRỊ NỘI DUNG VÀ KIỂM DUYỆT"],
+    ["BÁO CÁO DANH SÁCH ĐÁNH GIÁ & KHIẾU NẠI VI PHẠM TỪ ĐỐI TÁC"],
+    [`Thời gian trích xuất: ${nowStr}`],
+    [`Tổng số lượng đánh giá / khiếu nại: ${reviews.length.toLocaleString("vi-VN")} vụ việc`],
+    [],
+    [
+      "STT",
+      "Mã Đánh Giá",
+      "Mã Đặt Phòng",
+      "Tên Khách Sạn",
+      "Địa Chỉ Cơ Sở",
+      "Khách Hàng",
+      "Email Khách",
+      "Điểm Đánh Giá",
+      "Lý Do Đối Tác Báo Cáo",
+      "Thời Gian Lưu Trú",
+      "Giá Trị Đơn Phòng",
+      "Nội Dung Đánh Giá",
+      "Dấu Hiệu Vi Phạm",
+      "Độ Tin Cậy AI (%)",
+      "Trạng Thái Kiểm Duyệt",
+    ],
+  ];
+
+  reviews.forEach((r, idx) => {
+    rawRows.push([
+      idx + 1,
+      r.code,
+      r.bookingCode,
+      r.hotelName,
+      r.hotelAddress,
+      r.customerName,
+      r.customerEmail,
+      `${r.rating.toFixed(1)} ⭐`,
+      r.reportCategoryLabel,
+      r.stayDates,
+      r.stayPrice,
+      r.comment,
+      r.violationsDetected.join("; "),
+      `${r.aiAnalysisConfidence}%`,
+      r.statusLabel,
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rawRows);
+
+  ws["!merges"] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+  ];
+
+  const colsWidths: { wch: number }[] = [];
+  for (let c = 0; c < totalCols; c++) {
+    let maxCharLen = 0;
+    for (let r = 0; r < rawRows.length; r++) {
+      if (r === 0 || r === 1) continue;
+      const cellVal = rawRows[r][c];
+      if (cellVal !== undefined && cellVal !== null && cellVal !== "") {
+        maxCharLen = Math.max(maxCharLen, String(cellVal).trim().length);
+      }
+    }
+    colsWidths.push({ wch: Math.max(12, maxCharLen + 5) });
+  }
+  ws["!cols"] = colsWidths;
+
+  for (let c = 0; c < totalCols; c++) {
+    setCellStyle(ws, 0, c, styleCompanyHeader);
+    setCellStyle(ws, 1, c, styleMainTitle);
+  }
+
+  // Header hàng 5
+  const headerRowIdx = 5;
+  for (let c = 0; c < totalCols; c++) {
+    setCellStyle(ws, headerRowIdx, c, styleTableHeader);
+  }
+
+  // Data rows
+  const dataStart = 6;
+  const dataEnd = 6 + reviews.length - 1;
+  for (let r = dataStart; r <= dataEnd; r++) {
+    for (let c = 0; c < totalCols; c++) {
+      const isCentered = c === 0 || c === 1 || c === 2 || c === 7 || c === 9 || c === 13 || c === 14;
+      const isRight = c === 10;
+      setCellStyle(
+        ws,
+        r,
+        c,
+        isRight ? styleDataRightBold : isCentered ? styleDataCenter : styleDataLeft
+      );
+    }
+  }
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Kiem_Duyet_Danh_Gia");
+
+  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const fileName = suggestedFileName ? (suggestedFileName.endsWith(".xlsx") ? suggestedFileName : `${suggestedFileName}.xlsx`) : `Bao_Cao_Vi_Pham_Danh_Gia_MeGo_${todayStr}.xlsx`;
+
+  return downloadExcelFile(wb, fileName, saveLocation);
+}
+
+/**
+ * 6. Xuất BÁO CÁO DANH SÁCH YÊU CẦU HOÀN TIỀN CHO KHÁCH HÀNG MEGO định dạng .xlsx
+ */
+export interface RefundExportItem {
+  bookingId: number;
+  bookingCode: string;
+  customerName: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolder: string;
+  hotelName: string;
+  totalPaid: number;
+  refundAmount: number;
+  retainedAmount: number;
+  statusLabel: string;
+  reason?: string;
+  createdAt: string;
+  refundCode?: string;
+}
+
+export async function exportRefundsToExcel(params: {
+  items: RefundExportItem[];
+  filterLabel: string;
+  suggestedFileName?: string;
+  saveLocation?: "downloads" | "custom";
+}): Promise<boolean> {
+  const { items, filterLabel, suggestedFileName, saveLocation = "downloads" } = params;
+
+  const totalCols = 15;
+  const now = new Date();
+  const nowStr = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  const rawRows: (string | number | undefined)[][] = [
+    ["CÔNG TY CỔ PHẦN DU LỊCH VÀ CÔNG NGHỆ MEGO - PHÒNG TÀI CHÍNH & VẬN HÀNH"],
+    ["BÁO CÁO DANH SÁCH YÊU CẦU HOÀN TIỀN CHO KHÁCH HÀNG"],
+    [`Bộ lọc trạng thái: ${filterLabel}`],
+    [`Thời gian trích xuất: ${nowStr}`],
+    [`Tổng số lượng khoản hoàn: ${items.length.toLocaleString("vi-VN")} khoản`],
+    [],
+    [
+      "STT",
+      "Mã Đơn Đặt",
+      "Khách Hàng",
+      "Số Điện Thoại",
+      "Email",
+      "Ngân Hàng Thụ Hưởng",
+      "Số Tài Khoản",
+      "Chủ Tài Khoản",
+      "Khách Sạn",
+      "Đã Trả (VND)",
+      "Phải Hoàn Khách (VND)",
+      "KS Giữ Lại (VND)",
+      "Trạng Thái",
+      "Lý Do Hủy",
+      "Thời Gian Yêu Cầu",
+    ],
+  ];
+
+  let totalPaidSum = 0;
+  let totalRefundSum = 0;
+  let totalRetainedSum = 0;
+
+  items.forEach((item, idx) => {
+    totalPaidSum += item.totalPaid;
+    totalRefundSum += item.refundAmount;
+    totalRetainedSum += item.retainedAmount;
+
+    rawRows.push([
+      idx + 1,
+      item.bookingCode,
+      item.customerName,
+      item.customerPhone || "-",
+      item.customerEmail || "-",
+      item.bankName || "-",
+      item.accountNumber || "-",
+      item.accountHolder || "-",
+      item.hotelName || "-",
+      item.totalPaid.toLocaleString("vi-VN") + " ₫",
+      item.refundAmount.toLocaleString("vi-VN") + " ₫",
+      item.retainedAmount.toLocaleString("vi-VN") + " ₫",
+      item.statusLabel,
+      item.reason || "-",
+      item.createdAt,
+    ]);
+  });
+
+  // Hàng tổng cộng
+  const summaryRowIdx = rawRows.length;
+  rawRows.push([]);
+  rawRows.push([
+    "TỔNG CỘNG",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    totalPaidSum.toLocaleString("vi-VN") + " ₫",
+    totalRefundSum.toLocaleString("vi-VN") + " ₫",
+    totalRetainedSum.toLocaleString("vi-VN") + " ₫",
+    `${items.length} khoản hoàn`,
+    "",
+    "",
+  ]);
+
+  const ws = XLSX.utils.aoa_to_sheet(rawRows);
+
+  ws["!merges"] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+    { s: { r: summaryRowIdx + 1, c: 0 }, e: { r: summaryRowIdx + 1, c: 8 } },
+  ];
+
+  const colsWidths: { wch: number }[] = [];
+  for (let c = 0; c < totalCols; c++) {
+    let maxCharLen = 0;
+    for (let r = 0; r < rawRows.length; r++) {
+      if (r === 0 || r === 1 || r === summaryRowIdx + 1) continue;
+      const cellVal = rawRows[r][c];
+      if (cellVal !== undefined && cellVal !== null && cellVal !== "") {
+        maxCharLen = Math.max(maxCharLen, String(cellVal).trim().length);
+      }
+    }
+    colsWidths.push({ wch: Math.max(12, maxCharLen + 5) });
+  }
+  ws["!cols"] = colsWidths;
+
+  for (let c = 0; c < totalCols; c++) {
+    setCellStyle(ws, 0, c, styleCompanyHeader);
+    setCellStyle(ws, 1, c, styleMainTitle);
+  }
+
+  // Header hàng 6
+  const headerRowIdx = 6;
+  for (let c = 0; c < totalCols; c++) {
+    setCellStyle(ws, headerRowIdx, c, styleTableHeader);
+  }
+
+  // Data rows
+  const dataStart = 7;
+  const dataEnd = 7 + items.length - 1;
+  for (let r = dataStart; r <= dataEnd; r++) {
+    for (let c = 0; c < totalCols; c++) {
+      const isNumeric = c === 9 || c === 10 || c === 11;
+      const isCentered = c === 0 || c === 1 || c === 3 || c === 6 || c === 12 || c === 14;
+      setCellStyle(
+        ws,
+        r,
+        c,
+        c === 10 ? styleDataRightBold : isNumeric ? styleDataRight : isCentered ? styleDataCenter : styleDataLeft
+      );
+    }
+  }
+
+  // Hàng tổng cộng
+  const sumRow = summaryRowIdx + 1;
+  for (let c = 0; c < totalCols; c++) {
+    const isNumeric = c === 9 || c === 10 || c === 11;
+    setCellStyle(ws, sumRow, c, {
+      ...styleSummaryRow,
+      alignment: { horizontal: isNumeric ? "right" : "center", vertical: "center" },
+    });
+  }
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Hoan_Tien_Khach_Hang");
+
+  const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const fileName = suggestedFileName ? (suggestedFileName.endsWith(".xlsx") ? suggestedFileName : `${suggestedFileName}.xlsx`) : `Bao_Cao_Hoan_Tien_MeGo_${todayStr}.xlsx`;
+
+  return downloadExcelFile(wb, fileName, saveLocation);
+}
+
+/**
+ * 7. Xuất BẢNG KÊ CHI TIẾT ĐỐI SOÁT ĐƠN PHÒNG & QUYẾT TOÁN PAYOUT TỪNG ĐỐI TÁC định dạng .xlsx
+ */
+export async function exportPartnerStatementToExcel(params: {
+  partner: {
+    hotelCode: string;
+    name: string;
+    location: string;
+    orderCount: number;
+    totalGmv: number;
+    commissionRate: number;
+    commissionAmount: number;
+    netPayout: number;
+    statusLabel: string;
+    bankInfo?: {
+      bankName: string;
+      accountNumber: string;
+      accountHolder: string;
+    };
+  };
+  periodLabel: string;
+  saveLocation?: "downloads" | "custom";
+}): Promise<boolean> {
+  const { partner, periodLabel, saveLocation = "downloads" } = params;
+  const totalCols = 9;
+
+  const rawRows: (string | number | undefined)[][] = [
+    ["CÔNG TY CỔ PHẦN DU LỊCH VÀ CÔNG NGHỆ MEGO - MEGO TRAVEL & HOSPITALITY"],
+    ["BẢNG KÊ CHI TIẾT ĐỐI SOÁT ĐƠN PHÒNG & QUYẾT TOÁN PAYOUT ĐỐI TÁC"],
+    [`Tên cơ sở lưu trú: ${partner.name}`, `Mã khách sạn: ${partner.hotelCode}`],
+    [`Khu vực: ${partner.location}`, `Kỳ đối soát: ${periodLabel}`],
+    [
+      `Tài khoản thụ hưởng: ${partner.bankInfo?.bankName || "Vietcombank"} - STK: ${partner.bankInfo?.accountNumber || ""} - Chủ TK: ${partner.bankInfo?.accountHolder || ""}`,
+    ],
+    [],
+    [
+      "STT",
+      "Mã Booking",
+      "Khách Hàng",
+      "Số Đêm",
+      "Tổng Tiền Booking (VND)",
+      "Tỷ Lệ Hoa Hồng (%)",
+      "Hoa Hồng MeGo Thu (VND)",
+      "Thực Nhận Payout (VND)",
+      "Trạng Thái",
+    ],
+    [
+      1,
+      "#BK-2026-9042",
+      "Trần Hoàng Nam",
+      2,
+      Math.round(partner.totalGmv * 0.4).toLocaleString("vi-VN") + " ₫",
+      `${partner.commissionRate}%`,
+      Math.round(partner.commissionAmount * 0.4).toLocaleString("vi-VN") + " ₫",
+      Math.round(partner.netPayout * 0.4).toLocaleString("vi-VN") + " ₫",
+      "Đã thanh toán",
+    ],
+    [
+      2,
+      "#BK-2026-9038",
+      "Lê Phương Thảo",
+      3,
+      Math.round(partner.totalGmv * 0.6).toLocaleString("vi-VN") + " ₫",
+      `${partner.commissionRate}%`,
+      Math.round(partner.commissionAmount * 0.6).toLocaleString("vi-VN") + " ₫",
+      Math.round(partner.netPayout * 0.6).toLocaleString("vi-VN") + " ₫",
+      partner.statusLabel,
+    ],
+    [],
+    [
+      "TỔNG CỘNG",
+      "",
+      "",
+      partner.orderCount,
+      partner.totalGmv.toLocaleString("vi-VN") + " ₫",
+      `${partner.commissionRate}%`,
+      partner.commissionAmount.toLocaleString("vi-VN") + " ₫",
+      partner.netPayout.toLocaleString("vi-VN") + " ₫",
+      partner.statusLabel,
+    ],
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(rawRows);
+
+  ws["!merges"] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: totalCols - 1 } },
+    { s: { r: 4, c: 0 }, e: { r: 4, c: totalCols - 1 } },
+    { s: { r: 10, c: 0 }, e: { r: 10, c: 2 } }, // Gộp ô TỔNG CỘNG A11:C11
+  ];
+
+  const colsWidths: { wch: number }[] = [];
+  for (let c = 0; c < totalCols; c++) {
+    let maxCharLen = 0;
+    for (let r = 0; r < rawRows.length; r++) {
+      if (r === 0 || r === 1 || r === 4 || r === 10) continue;
+      const cellVal = rawRows[r][c];
+      if (cellVal !== undefined && cellVal !== null && cellVal !== "") {
+        maxCharLen = Math.max(maxCharLen, String(cellVal).trim().length);
+      }
+    }
+    colsWidths.push({ wch: Math.max(12, maxCharLen + 5) });
+  }
+  ws["!cols"] = colsWidths;
+
+  for (let c = 0; c < totalCols; c++) {
+    setCellStyle(ws, 0, c, styleCompanyHeader);
+    setCellStyle(ws, 1, c, styleMainTitle);
+  }
+
+  // Header hàng 6
+  for (let c = 0; c < totalCols; c++) {
+    setCellStyle(ws, 6, c, styleTableHeader);
+  }
+
+  // Data rows (hàng 7 và 8)
+  for (let r = 7; r <= 8; r++) {
+    for (let c = 0; c < totalCols; c++) {
+      const isNumeric = c === 3 || c === 4 || c === 6 || c === 7;
+      const isCentered = c === 0 || c === 1 || c === 5 || c === 8;
+      setCellStyle(
+        ws,
+        r,
+        c,
+        c === 7 ? styleDataRightBold : isNumeric ? styleDataRight : isCentered ? styleDataCenter : styleDataLeft
+      );
+    }
+  }
+
+  // Hàng tổng cộng (hàng 10)
+  for (let c = 0; c < totalCols; c++) {
+    const isNumeric = c === 3 || c === 4 || c === 6 || c === 7;
+    setCellStyle(ws, 10, c, {
+      ...styleSummaryRow,
+      alignment: { horizontal: isNumeric ? "right" : "center", vertical: "center" },
+    });
+  }
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Bang_Ke_Doi_Tac");
+
+  const nowStr = new Date().toISOString().slice(0, 10);
+  const safeCode = partner.hotelCode.replace(/[^a-zA-Z0-9_-]/g, "");
+  const fileName = `Bang_Ke_Doi_Soat_${safeCode}_${nowStr}.xlsx`;
+
+  return downloadExcelFile(wb, fileName, saveLocation);
 }

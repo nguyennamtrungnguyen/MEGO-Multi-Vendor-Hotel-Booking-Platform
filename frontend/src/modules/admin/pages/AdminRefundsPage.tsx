@@ -4,6 +4,7 @@ import { ContentCopyOutlined } from "@mui/icons-material";
 import { toast } from "react-toastify";
 import { completeAdminRefund, listAdminRefunds, type AdminRefund } from "../services/adminRefundApi";
 import { formatVnd } from "../../customer/utils/formatters";
+import { exportRefundsToExcel } from "../../../utils/excelExport";
 
 type Filter = "PENDING" | "DONE" | "ALL";
 
@@ -90,6 +91,44 @@ export default function AdminRefundsPage() {
 
   const pendingTotal = items.filter((item) => item.status === "PENDING").reduce((sum, item) => sum + item.refundAmount, 0);
 
+  const handleExportExcel = async () => {
+    try {
+      if (filteredItems.length === 0) {
+        toast.warning("Không có dữ liệu hoàn tiền nào để xuất!");
+        return;
+      }
+      const filterLabel = filter === "PENDING" ? "Chờ hoàn" : filter === "DONE" ? "Đã hoàn" : "Tất cả trạng thái";
+      const success = await exportRefundsToExcel({
+        items: filteredItems.map((it) => ({
+          bookingId: it.bookingId,
+          bookingCode: it.bookingCode,
+          customerName: it.customerName || "-",
+          customerPhone: it.customerPhone || undefined,
+          customerEmail: it.customerEmail || undefined,
+          bankName: it.bankName || "-",
+          accountNumber: it.accountNo || "-",
+          accountHolder: it.accountName || "-",
+          hotelName: it.hotelName || "-",
+          totalPaid: it.paidAmount || 0,
+          refundAmount: it.refundAmount || 0,
+          retainedAmount: it.retainedAmount || 0,
+          statusLabel: it.status === "PENDING" ? "Chờ hoàn tiền" : "Đã hoàn tất",
+          reason: it.cancellationReason || undefined,
+          createdAt: it.approvedAt ? formatDateTime(it.approvedAt) : "-",
+          refundCode: it.referenceCode || undefined,
+        })),
+        filterLabel: search.trim() ? `${filterLabel} (Tìm kiếm: "${search.trim()}")` : filterLabel,
+        saveLocation: "downloads",
+      });
+      if (success) {
+        toast.success(`Đã xuất báo cáo Excel (.xlsx) danh sách ${filteredItems.length} khoản hoàn tiền thành công!`);
+      }
+    } catch (err) {
+      console.error("Lỗi xuất file Excel hoàn tiền:", err);
+      toast.error("Không thể xuất file báo cáo Excel lúc này.");
+    }
+  };
+
   return (
     <div className="space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -99,7 +138,7 @@ export default function AdminRefundsPage() {
             Khách sạn duyệt hủy và nhập số tiền hoàn; MeGo chuyển trả khách từ khoản đang giữ rồi đóng khoản hoàn tại đây.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <TextField
             size="small"
             placeholder="Tìm theo mã đơn, tên khách, SĐT, STK..."
@@ -112,6 +151,15 @@ export default function AdminRefundsPage() {
             <MenuItem value="DONE">Đã hoàn</MenuItem>
             <MenuItem value="ALL">Tất cả</MenuItem>
           </Select>
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-2xs transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            title="Tải file báo cáo Microsoft Excel (.xlsx) chuẩn về máy"
+          >
+            <span>📥</span>
+            <span>Xuất Excel (.xlsx)</span>
+          </button>
         </div>
       </div>
 
