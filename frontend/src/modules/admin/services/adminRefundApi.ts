@@ -8,6 +8,7 @@ export interface AdminRefund {
   bookingCode: string;
   customerName?: string | null;
   customerEmail?: string | null;
+  customerPhone?: string | null;
   hotelName?: string | null;
   paymentMethod?: string | null;
   paidAmount: number;
@@ -16,6 +17,9 @@ export interface AdminRefund {
   status: AdminRefundStatus;
   cancellationReason?: string | null;
   hotelNote?: string | null;
+  bankName?: string | null;
+  accountNo?: string | null;
+  accountName?: string | null;
   approvedAt?: string | null;
   completedAt?: string | null;
   referenceCode?: string | null;

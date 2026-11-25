@@ -383,6 +383,11 @@ public class CustomerService {
      */
     @Transactional
     public CustomerBookingDto cancelBooking(String idOrCode, String reason) {
+        return cancelBooking(idOrCode, reason, null, null, null);
+    }
+
+    @Transactional
+    public CustomerBookingDto cancelBooking(String idOrCode, String reason, String bankName, String accountNo, String accountName) {
         User user = getCurrentUser();
         Booking booking = findBookingByIdOrCode(idOrCode, user.getId());
 
@@ -394,6 +399,10 @@ public class CustomerService {
         }
         String why = reason == null || reason.isBlank() ? "Khách yêu cầu hủy" : reason.trim();
         if (why.length() > 500) why = why.substring(0, 500);
+
+        if (bankName != null && !bankName.isBlank()) booking.setBankName(bankName.trim());
+        if (accountNo != null && !accountNo.isBlank()) booking.setAccountNo(accountNo.trim());
+        if (accountName != null && !accountName.isBlank()) booking.setAccountName(accountName.trim());
 
         if (needsHotelApprovalToCancel(booking)) {
             booking.setCancellationStatus("PENDING");
