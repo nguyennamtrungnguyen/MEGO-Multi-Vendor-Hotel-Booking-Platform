@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { toast } from "react-toastify";
 import type { BookingDetailItem } from "./BookingDetailDrawer";
+import { exportBookingsToExcel } from "../../../../utils/excelExport";
 
 interface ExportBookingsModalProps {
   isOpen: boolean;
@@ -22,8 +23,8 @@ export const ExportBookingsModal: React.FC<ExportBookingsModalProps> = ({
   const [saveLocation, setSaveLocation] = useState<"downloads" | "custom">("downloads");
   // Scope: "filtered" or "all"
   const [exportScope, setExportScope] = useState<"filtered" | "all">("filtered");
-  // Format: "excel_bom" or "standard_csv"
-  const [fileFormat, setFileFormat] = useState<"excel_bom" | "standard_csv">("excel_bom");
+  // Format: "xlsx" or "standard_csv"
+  const [fileFormat, setFileFormat] = useState<"xlsx" | "standard_csv">("xlsx");
   // Custom file name
   const [fileName, setFileName] = useState(defaultFileName);
   const [exporting, setExporting] = useState(false);
@@ -40,6 +41,21 @@ export const ExportBookingsModal: React.FC<ExportBookingsModalProps> = ({
         return;
       }
 
+      if (fileFormat === "xlsx") {
+        const success = await exportBookingsToExcel({
+          orders: dataToExport,
+          scopeLabel: exportScope === "filtered" ? `Bộ lọc hiện tại (${dataToExport.length} đơn)` : `Tất cả đơn hệ thống (${dataToExport.length} đơn)`,
+          suggestedFileName: fileName.trim() || defaultFileName,
+          saveLocation,
+        });
+        if (success) {
+          toast.success(`Đã xuất báo cáo Excel (.xlsx) danh sách ${dataToExport.length} đơn đặt phòng thành công!`);
+          onClose();
+        }
+        return;
+      }
+
+      // Xuất định dạng CSV tiêu chuẩn
       const headers = [
         "Mã đặt phòng",
         "Tên khách hàng",
@@ -78,19 +94,17 @@ export const ExportBookingsModal: React.FC<ExportBookingsModalProps> = ({
         `"${(o.createdAt || "").replace(/"/g, '""')}"`,
       ]);
 
-      const csvContent = [headers.join(","), ...rows.map((e) => e.join(","))].join("\r\n");
-      const content = fileFormat === "excel_bom" ? "\uFEFF" + csvContent : csvContent;
-      const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+      const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((e) => e.join(","))].join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
       const finalFileName = `${fileName.trim() || defaultFileName}.csv`;
 
-      // If user chose custom location and modern File System Access API is supported:
       if (saveLocation === "custom" && "showSaveFilePicker" in window) {
         try {
           const fileHandle = await (window as any).showSaveFilePicker({
             suggestedName: finalFileName,
             types: [
               {
-                description: "Tệp Excel CSV (*.csv)",
+                description: "Tệp CSV (*.csv)",
                 accept: { "text/csv": [".csv"] },
               },
             ],
@@ -106,7 +120,6 @@ export const ExportBookingsModal: React.FC<ExportBookingsModalProps> = ({
           return;
         } catch (pickerErr: any) {
           if (pickerErr.name === "AbortError") {
-            // User cancelled file picker, do not force fallback
             toast.info("Đã hủy chọn vị trí lưu tệp.");
             setExporting(false);
             return;
@@ -115,7 +128,6 @@ export const ExportBookingsModal: React.FC<ExportBookingsModalProps> = ({
         }
       }
 
-      // Default or fallback: Download to Downloads folder
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -291,7 +303,7 @@ export const ExportBookingsModal: React.FC<ExportBookingsModalProps> = ({
             <div className="grid grid-cols-2 gap-2.5">
               <label
                 className={`p-3 rounded-xl border flex items-center gap-2.5 cursor-pointer transition-colors ${
-                  fileFormat === "excel_bom"
+                  fileFormat === "xlsx"
                     ? "border-blue-600 bg-blue-50/50 font-bold text-blue-900"
                     : "border-slate-200 bg-white text-slate-700"
                 }`}
@@ -299,14 +311,14 @@ export const ExportBookingsModal: React.FC<ExportBookingsModalProps> = ({
                 <input
                   type="radio"
                   name="format"
-                  checked={fileFormat === "excel_bom"}
-                  onChange={() => setFileFormat("excel_bom")}
+                  checked={fileFormat === "xlsx"}
+                  onChange={() => setFileFormat("xlsx")}
                   className="accent-blue-600"
                 />
                 <div>
-                  <div className="text-xs">Excel CSV (UTF-8 BOM)</div>
+                  <div className="text-xs">Microsoft Excel (.xlsx)</div>
                   <div className="text-[10px] font-normal text-slate-500">
-                    Khuyên dùng (Không lỗi font)
+                    Khuyên dùng (Định dạng chuẩn, AutoFit)
                   </div>
                 </div>
               </label>
@@ -326,9 +338,9 @@ export const ExportBookingsModal: React.FC<ExportBookingsModalProps> = ({
                   className="accent-blue-600"
                 />
                 <div>
-                  <div className="text-xs">CSV Tiêu chuẩn</div>
+                  <div className="text-xs">Tệp CSV (.csv)</div>
                   <div className="text-[10px] font-normal text-slate-500">
-                    Dành cho tích hợp dữ liệu
+                    Dành cho tích hợp hệ thống
                   </div>
                 </div>
               </label>

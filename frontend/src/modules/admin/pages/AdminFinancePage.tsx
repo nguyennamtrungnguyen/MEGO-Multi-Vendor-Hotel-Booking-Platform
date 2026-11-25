@@ -3,6 +3,7 @@ import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 import { BookingInvoiceModal } from "../components/bookings/BookingInvoiceModal";
 import type { BookingDetailItem } from "../components/bookings/BookingDetailDrawer";
+import { exportFinanceSettlementToExcel } from "../../../utils/excelExport";
 
 export interface PartnerRevenueItem {
   id: string;
@@ -777,101 +778,24 @@ export const AdminFinancePage: React.FC = () => {
   };
 
   /**
-   * XUẤT EXCEL (.xlsx / .csv với BOM UTF-8)
+   * XUẤT EXCEL (.xlsx định dạng Microsoft Excel chuẩn có Styles & AutoFit)
    */
   const handleExportExcel = async () => {
     try {
-      const nowStr = new Date().toISOString().slice(0, 10);
-      const fileName = `Bao_Cao_Doi_Soat_Tai_Chinh_MeGo_${periodTab}_${nowStr}.csv`;
-
-      const BOM = "\uFEFF";
-      const rows: string[][] = [
-        ["CÔNG TY CỔ PHẦN DU LỊCH VÀ CÔNG NGHỆ MEGO - MEGO TRAVEL & HOSPITALITY"],
-        ["BẢNG KÊ ĐỐI SOÁT DOANH THU HOA HỒNG & CHI TRẢ PAYOUT ĐỐI TÁC"],
-        [`Kỳ đối soát: ${currentPeriod.label} (${currentPeriod.rangeText})`],
-        [`Thời gian xuất: ${new Date().toLocaleString("vi-VN")}`],
-        [`Người trích xuất: Vũ Hoàng Nam (Master Admin - Quản trị viên cấp cao)`],
-        [`Tổng GMV kỳ này: ${currentPeriod.gmvDisplay}`, `Hoa hồng sàn MeGo: ${currentPeriod.commDisplay}`, `Đã thanh toán: ${currentPeriod.paidDisplay}`],
-        [],
-        [
-          "STT",
-          "Mã Khách Sạn",
-          "Tên Cơ Sở Lưu Trú",
-          "Khu Vực",
-          "Số Đơn Hoàn Tất",
-          "Tổng GMV Đặt Phòng (VND)",
-          "Tỷ Lệ Hoa Hồng (%)",
-          "Tiền Hoa Hồng MeGo Thu (VND)",
-          "Số Tiền Thực Trả Net Payout (VND)",
-          "Trạng Thái Đối Soát",
-          "Ngân Hàng Thụ Hưởng",
-          "Số Tài Khoản",
-          "Tên Chủ Tài Khoản",
-        ],
-      ];
-
-      filteredPartners.forEach((p, idx) => {
-        rows.push([
-          String(idx + 1),
-          p.hotelCode,
-          p.name,
-          p.location,
-          String(p.orderCount),
-          String(p.totalGmv),
-          `${p.commissionRate}%`,
-          String(p.commissionAmount),
-          String(p.netPayout),
-          p.statusLabel,
-          p.bankInfo?.bankName || "Vietcombank",
-          p.bankInfo?.accountNumber || "",
-          p.bankInfo?.accountHolder || "",
-        ]);
+      const nowStr = new Date().toLocaleString("vi-VN");
+      const success = await exportFinanceSettlementToExcel({
+        periodLabel: currentPeriod.label,
+        rangeText: currentPeriod.rangeText,
+        nowStr,
+        gmvDisplay: currentPeriod.gmvDisplay,
+        commDisplay: currentPeriod.commDisplay,
+        paidDisplay: currentPeriod.paidDisplay,
+        partners: filteredPartners,
+        fileNameSuffix: `${periodTab}_${new Date().toISOString().slice(0, 10)}`,
       });
-
-      const totalOrders = filteredPartners.reduce((acc, curr) => acc + curr.orderCount, 0);
-      const totalGmvVal = filteredPartners.reduce((acc, curr) => acc + curr.totalGmv, 0);
-      const totalCommVal = filteredPartners.reduce((acc, curr) => acc + curr.commissionAmount, 0);
-      const totalPayoutVal = filteredPartners.reduce((acc, curr) => acc + curr.netPayout, 0);
-
-      rows.push([]);
-      rows.push([
-        "TỔNG CỘNG",
-        "",
-        "",
-        "",
-        String(totalOrders),
-        String(totalGmvVal),
-        "12.5%",
-        String(totalCommVal),
-        String(totalPayoutVal),
-        "Hoàn tất tổng hợp",
-        "",
-        "",
-        "",
-      ]);
-
-      const csvContent =
-        BOM +
-        rows
-          .map((row) =>
-            row
-              .map((cell) => {
-                const cellStr = cell === null || cell === undefined ? "" : String(cell);
-                if (cellStr.includes(",") || cellStr.includes('"') || cellStr.includes("\n")) {
-                  return `"${cellStr.replace(/"/g, '""')}"`;
-                }
-                return cellStr;
-              })
-              .join(",")
-          )
-          .join("\r\n");
-
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-
-      await saveOrDownloadFile(blob, fileName, {
-        description: "Bảng tính đối soát Excel (.csv)",
-        accept: { "text/csv": [".csv"], "application/vnd.ms-excel": [".xls"] },
-      });
+      if (success) {
+        toast.success("Đã xuất báo cáo đối soát tài chính Excel (.xlsx) thành công!");
+      }
     } catch (err) {
       console.error("Lỗi xuất Excel:", err);
       toast.error("Không thể xuất file Excel lúc này.");
