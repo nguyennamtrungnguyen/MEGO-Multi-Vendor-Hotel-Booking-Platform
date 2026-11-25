@@ -3,7 +3,6 @@ import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 import { VerificationChecklist } from "../components/verification";
 import { exportPartnersToExcel } from "../../../utils/excelExport";
-import { exportPartnersToExcel } from "../../../utils/excelExport";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
