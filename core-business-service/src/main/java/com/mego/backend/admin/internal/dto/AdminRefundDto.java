@@ -15,6 +15,7 @@ public class AdminRefundDto {
     private String bookingCode;
     private String customerName;
     private String customerEmail;
+    private String customerPhone;
     private String hotelName;
     private String paymentMethod;
     /** Khách đã thanh toán cho MeGo. */
@@ -27,6 +28,10 @@ public class AdminRefundDto {
     private String status;
     private String cancellationReason;
     private String hotelNote;
+    /** Thông tin nhận hoàn tiền (nếu khách/đơn cung cấp). */
+    private String bankName;
+    private String accountNo;
+    private String accountName;
     /** Ngày khách sạn duyệt hủy (bắt đầu cần hoàn). */
     private LocalDateTime approvedAt;
     private LocalDateTime completedAt;

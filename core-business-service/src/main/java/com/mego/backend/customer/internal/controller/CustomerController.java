@@ -65,14 +65,17 @@ public class CustomerController {
         return ResponseEntity.ok(customerService.quoteBooking(input));
     }
 
-    /** Body tùy chọn {@code {reason}}. Đơn đã thanh toán chỉ tạo yêu cầu hủy chờ khách sạn xác nhận số tiền hoàn. */
+    /** Body tùy chọn {@code {reason, bankName, accountNo, accountName}}. Đơn đã thanh toán chỉ tạo yêu cầu hủy chờ khách sạn xác nhận số tiền hoàn. */
     @PostMapping("/bookings/{idOrCode}/cancel")
     public ResponseEntity<CustomerBookingDto> cancelBooking(
             @PathVariable String idOrCode,
             @RequestBody(required = false) Map<String, String> body
     ) {
         String reason = body != null ? body.get("reason") : null;
-        return ResponseEntity.ok(customerService.cancelBooking(idOrCode, reason));
+        String bankName = body != null ? body.get("bankName") : null;
+        String accountNo = body != null ? body.get("accountNo") : null;
+        String accountName = body != null ? body.get("accountName") : null;
+        return ResponseEntity.ok(customerService.cancelBooking(idOrCode, reason, bankName, accountNo, accountName));
     }
 
     @PostMapping("/bookings/{idOrCode}/confirm-payment")
