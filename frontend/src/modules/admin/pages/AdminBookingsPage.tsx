@@ -7,8 +7,8 @@ import {
   type BookingDetailItem,
   BookingInvoiceModal,
   CancelBookingModal,
-  ExportBookingsModal,
 } from "../components/bookings";
+import { exportBookingsToExcel } from "../../../utils/excelExport";
 
 export const AdminBookingsPage: React.FC = () => {
   const [orders, setOrders] = useState<BookingDetailItem[]>([]);
@@ -34,7 +34,6 @@ export const AdminBookingsPage: React.FC = () => {
   const [isDetailDrawerOpen, setIsDetailDrawerOpen] = useState(false);
   const [isInvoiceModalOpen, setIsInvoiceModalOpen] = useState(false);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
-  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
 
   // Normalize and load bookings
@@ -442,6 +441,35 @@ export const AdminBookingsPage: React.FC = () => {
     );
   };
 
+  // Export trực tiếp file Excel (.xlsx) 1-click đồng bộ với toàn hệ thống
+  const handleExportBookings = async () => {
+    try {
+      if (filteredOrders.length === 0) {
+        toast.warning("Không có đơn đặt phòng nào phù hợp để xuất báo cáo!");
+        return;
+      }
+      const todayStr = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      const isFiltered = filteredOrders.length !== orders.length;
+      const scopeLabel = isFiltered
+        ? `Bộ lọc hiện tại (${filteredOrders.length} / ${orders.length} đơn)`
+        : `Tất cả đơn hệ thống (${orders.length} đơn)`;
+
+      const success = await exportBookingsToExcel({
+        orders: filteredOrders as any,
+        scopeLabel,
+        suggestedFileName: `Bao_Cao_Don_Dat_Phong_MeGo_${todayStr}`,
+        saveLocation: "downloads",
+      });
+
+      if (success) {
+        toast.success(`Đã xuất báo cáo Excel (.xlsx) danh sách ${filteredOrders.length} đơn đặt phòng thành công!`);
+      }
+    } catch (err) {
+      console.error("Lỗi xuất file Excel đơn đặt phòng:", err);
+      toast.error("Không thể xuất báo cáo Excel lúc này.");
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* ── HEADER ──────────────────────────────────────────────────────────── */}
@@ -460,24 +488,25 @@ export const AdminBookingsPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={handleExportBookings}
+            className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
+            title="Tải file báo cáo Microsoft Excel (.xlsx) chuẩn về máy"
+          >
+            <span>📥</span>
+            <span>Xuất báo cáo (.xlsx)</span>
+          </button>
           <button
             type="button"
             onClick={handleRefresh}
             disabled={refreshing}
-            className="px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             title="Làm mới dữ liệu từ server"
           >
             <span className={refreshing ? "animate-spin" : ""}>🔄</span>
-            <span className="hidden sm:inline">Làm mới</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsExportModalOpen(true)}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>📥</span>
-            <span>Xuất danh sách (.xlsx / .csv)</span>
+            <span>{refreshing ? "Đang tải..." : "Làm mới dữ liệu"}</span>
           </button>
         </div>
       </div>
@@ -1011,14 +1040,6 @@ export const AdminBookingsPage: React.FC = () => {
         booking={selectedBooking}
         onConfirm={handleConfirmCancel}
         submitting={cancelSubmitting}
-      />
-
-      {/* ── MODAL TÙY CHỌN XUẤT DANH SÁCH (CHỌN NƠI LƯU / DOWNLOADS) ───────── */}
-      <ExportBookingsModal
-        isOpen={isExportModalOpen}
-        onClose={() => setIsExportModalOpen(false)}
-        filteredOrders={filteredOrders as any}
-        allOrders={orders as any}
       />
     </div>
   );

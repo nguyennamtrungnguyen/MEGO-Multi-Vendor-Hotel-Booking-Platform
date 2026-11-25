@@ -3,7 +3,7 @@ import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 import { BookingInvoiceModal } from "../components/bookings/BookingInvoiceModal";
 import type { BookingDetailItem } from "../components/bookings/BookingDetailDrawer";
-import { exportFinanceSettlementToExcel } from "../../../utils/excelExport";
+import { exportFinanceSettlementToExcel, exportPartnerStatementToExcel } from "../../../utils/excelExport";
 
 export interface PartnerRevenueItem {
   id: string;
@@ -1008,50 +1008,17 @@ export const AdminFinancePage: React.FC = () => {
   };
 
   /**
-   * Xuất bảng kê đối soát riêng cho từng đối tác từ Drawer
+   * Xuất bảng kê đối soát riêng cho từng đối tác từ Drawer (.xlsx)
    */
   const handleExportPartnerExcel = async (partner: PartnerRevenueItem) => {
     try {
-      const nowStr = new Date().toISOString().slice(0, 10);
-      const safeCode = partner.hotelCode.replace(/[^a-zA-Z0-9_-]/g, "");
-      const fileName = `Bang_Ke_Doi_Soat_${safeCode}_${periodTab}_${nowStr}.csv`;
-
-      const BOM = "\uFEFF";
-      const rows = [
-        ["CÔNG TY CỔ PHẦN DU LỊCH VÀ CÔNG NGHỆ MEGO"],
-        [`BẢNG KÊ CHI TIẾT ĐỐI SOÁT ĐƠN PHÒNG & QUYẾT TOÁN PAYOUT`],
-        [`Tên cơ sở lưu trú: ${partner.name}`, `Mã khách sạn: ${partner.hotelCode}`],
-        [`Khu vực: ${partner.location}`, `Kỳ đối soát: ${currentPeriod.label}`],
-        [`Tài khoản thụ hưởng: ${partner.bankInfo?.bankName} - STK: ${partner.bankInfo?.accountNumber} - Chủ TK: ${partner.bankInfo?.accountHolder}`],
-        [],
-        ["STT", "Mã Booking", "Khách Hàng", "Số Đêm", "Tổng Tiền Booking (VND)", "Tỷ Lệ Hoa Hồng (%)", "Hoa Hồng Sàn MeGo (VND)", "Thực Nhận Payout (VND)", "Trạng Thái"],
-        ["1", "#BK-2026-9042", "Trần Hoàng Nam", "2", String(Math.round(partner.totalGmv * 0.4)), `${partner.commissionRate}%`, String(Math.round(partner.commissionAmount * 0.4)), String(Math.round(partner.netPayout * 0.4)), "Đã thanh toán"],
-        ["2", "#BK-2026-9038", "Lê Phương Thảo", "3", String(Math.round(partner.totalGmv * 0.6)), `${partner.commissionRate}%`, String(Math.round(partner.commissionAmount * 0.6)), String(Math.round(partner.netPayout * 0.6)), partner.statusLabel],
-        [],
-        ["TỔNG CỘNG", "", "", String(partner.orderCount), String(partner.totalGmv), `${partner.commissionRate}%`, String(partner.commissionAmount), String(partner.netPayout), partner.statusLabel],
-      ];
-
-      const csvContent =
-        BOM +
-        rows
-          .map((row) =>
-            row
-              .map((cell) => {
-                const cellStr = cell === null || cell === undefined ? "" : String(cell);
-                if (cellStr.includes(",") || cellStr.includes('"') || cellStr.includes("\n")) {
-                  return `"${cellStr.replace(/"/g, '""')}"`;
-                }
-                return cellStr;
-              })
-              .join(",")
-          )
-          .join("\r\n");
-
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      await saveOrDownloadFile(blob, fileName, {
-        description: "Bảng kê đối soát đối tác (.csv)",
-        accept: { "text/csv": [".csv"], "application/vnd.ms-excel": [".xls"] },
+      const success = await exportPartnerStatementToExcel({
+        partner,
+        periodLabel: currentPeriod.label,
       });
+      if (success) {
+        toast.success(`Đã xuất bảng kê đối soát (.xlsx) của "${partner.name}" thành công!`);
+      }
     } catch (err) {
       console.error("Lỗi xuất bảng kê đối tác:", err);
       toast.error("Không thể xuất bảng kê lúc này.");
