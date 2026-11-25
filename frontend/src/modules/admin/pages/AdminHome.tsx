@@ -12,6 +12,7 @@ import {
   REGIONAL_REVENUE_DISTRIBUTION,
 } from "../data/adminMockData";
 import adminApi from "../services/adminApi";
+import { exportAdminSummaryToExcel } from "../../../utils/excelExport";
 
 const nowDate = new Date();
 const currentMonthNum = nowDate.getMonth() + 1;
@@ -229,105 +230,24 @@ export const AdminHome: React.FC = () => {
         : RANGE_LABELS[selectedRange] || "Tháng này";
 
     const nowStr = new Date().toLocaleString("vi-VN");
-    const escapeCsv = (val: string | number | undefined) => {
-      const str = String(val ?? "").replace(/"/g, '""');
-      return `"${str}"`;
-    };
 
-    const rows: (string | number | undefined)[][] = [
-      ["BÁO CÁO TỔNG QUAN HỆ THỐNG & HOẠT ĐỘNG TOÀN SÀN MEGO"],
-      ["Kỳ báo cáo:", periodDisplay],
-      ["Thời gian kết xuất:", nowStr],
-      [],
-      ["I. CHỈ SỐ KPI TOÀN SÀN"],
-      ["Mã chỉ số", "Tên chỉ số", "Giá trị", "Đơn vị", "Biến động / Ghi chú"],
-      ...metrics.map((m) => [m.id.toUpperCase(), m.title, m.value, m.subValue, m.change]),
-      [],
-      ["II. XU HƯỚNG GMV & DOANH THU HOA HỒNG"],
-      ["Mốc thời gian", "Tổng GMV (Tỷ VND)", "Doanh thu Hoa hồng (Tỷ VND)"],
-      ...trendData.map((t) => [t.month, String(t.gmv), String(t.commission)]),
-      [],
-      ["III. PHÂN BỔ DOANH THU THEO KHU VỰC TRỌNG ĐIỂM"],
-      ["Khu vực / Thành phố", "Doanh thu (Tỷ VND)", "Tỷ trọng (%)"],
-      ...regionalData.map((r) => [r.city, String(r.revenue), `${r.percentage}%`]),
-      [],
-      ["IV. DANH SÁCH HỒ SƠ ĐỐI TÁC & KHÁCH SẠN CHỜ THẨM ĐỊNH"],
-      [
-        "Mã hồ sơ",
-        "Loại hình",
-        "Tên đối tác / Khách sạn",
-        "Phân khúc",
-        "Khu vực",
-        "Tiến độ",
-        "Trạng thái pháp lý",
-      ],
-      ...pendingPartners.map((p) => [
-        p.code,
-        p.type === "PARTNER" ? "Hồ sơ Đối tác" : "Cơ sở Khách sạn",
-        p.name,
-        p.category,
-        p.region,
-        p.progress || "Đang kiểm tra",
-        p.legalStatus === "valid" ? "Hợp lệ" : "Cần bổ sung / Lỗi",
-      ]),
-    ];
-
-    const csvContent =
-      "\uFEFF" + rows.map((row) => row.map((cell) => escapeCsv(cell)).join(",")).join("\r\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const fileName = `Bao_Cao_Tong_Quan_MeGo_${periodLabel}.csv`;
-
-    // Mở hộp thoại chọn thư mục lưu file (mặc định mở tại thư mục Downloads)
-    const win = window as Window & {
-      showSaveFilePicker?: (options?: Record<string, unknown>) => Promise<{
-        name?: string;
-        createWritable: () => Promise<{
-          write: (data: Blob) => Promise<void>;
-          close: () => Promise<void>;
-        }>;
-      }>;
-    };
-
-    if (typeof win.showSaveFilePicker === "function") {
-      try {
-        const fileHandle = await win.showSaveFilePicker({
-          suggestedName: fileName,
-          startIn: "downloads",
-          types: [
-            {
-              description: "Báo cáo CSV (Microsoft Excel)",
-              accept: { "text/csv": [".csv"] },
-            },
-          ],
-        });
-        const writable = await fileHandle.createWritable();
-        await writable.write(blob);
-        await writable.close();
-        toast.success(`Đã lưu báo cáo "${fileHandle.name || fileName}" thành công!`);
-        return;
-      } catch (err: unknown) {
-        if (err instanceof DOMException && err.name === "AbortError") {
-          toast.info("Đã hủy lưu file báo cáo.");
-          return;
-        }
-        console.warn("Không thể mở hộp thoại chọn thư mục, chuyển sang tải mặc định:", err);
+    try {
+      const success = await exportAdminSummaryToExcel({
+        periodDisplay,
+        nowStr,
+        metrics,
+        trendData,
+        regionalData,
+        pendingPartners,
+        periodLabel,
+      });
+      if (success) {
+        toast.success(`Đã xuất báo cáo Excel (.xlsx) "${periodLabel}" thành công!`);
       }
+    } catch (err: unknown) {
+      console.error("Lỗi xuất file Excel:", err);
+      toast.error("Không thể xuất file báo cáo Excel lúc này.");
     }
-
-    // Fallback: Tải trực tiếp vào thư mục Downloads nếu trình duyệt không hỗ trợ showSaveFilePicker
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.setAttribute("download", fileName);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-
-    toast.success(
-      `Đã tải xuống "${fileName}" vào thư mục Tải xuống (Downloads) trên máy của bạn!`
-    );
   };
 
   return (
@@ -392,12 +312,12 @@ export const AdminHome: React.FC = () => {
             type="button"
             onClick={handleExportSummary}
             className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
-            title="Tải file báo cáo Excel (.csv) về máy"
+            title="Tải file báo cáo Microsoft Excel (.xlsx) chuẩn về máy"
           >
-            <svg className="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            <span>Xuất báo cáo (.csv)</span>
+            <span>Xuất báo cáo (.xlsx)</span>
           </button>
 
           {/* Refresh Button */}
