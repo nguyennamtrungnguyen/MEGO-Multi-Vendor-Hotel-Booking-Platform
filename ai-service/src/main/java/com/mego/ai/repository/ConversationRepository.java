@@ -13,10 +13,14 @@ import java.util.Optional;
 
 public interface ConversationRepository extends JpaRepository<ConversationEntity, String> {
 
-    Optional<ConversationEntity> findFirstByUserIdOrderByUpdatedAtDesc(Long userId);
+    Optional<ConversationEntity> findByIdAndUserIdAndRole(String id, Long userId, String role);
 
-    Optional<ConversationEntity> findFirstBySessionIdOrderByUpdatedAtDesc(String sessionId);
+    Optional<ConversationEntity> findByIdAndRoleAndUserIdIsNull(String id, String role);
 
-    List<ConversationEntity> findByUserIdOrderByUpdatedAtDesc(Long userId);
+    Optional<ConversationEntity> findFirstByUserIdAndRoleOrderByUpdatedAtDesc(Long userId, String role);
+
+    Optional<ConversationEntity> findFirstBySessionIdAndRoleAndUserIdIsNullOrderByUpdatedAtDesc(String sessionId, String role);
+
+    List<ConversationEntity> findByUserIdAndRoleOrderByUpdatedAtDesc(Long userId, String role);
 }
 

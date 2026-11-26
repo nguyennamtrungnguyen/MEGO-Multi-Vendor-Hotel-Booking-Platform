@@ -24,8 +24,12 @@ public class ChatRequestDto {
     @Builder.Default
     private List<ChatHistoryItemDto> history = new ArrayList<>();
 
+    /**
+     * Trường này bị bỏ qua ở backend (backend chỉ nhận role từ header {@code X-User-Role} của API Gateway).
+     * Giữ lại field trên DTO để không lỗi Jackson khi Frontend cũ gửi payload có chứa {@code role}.
+     */
     @Builder.Default
-    private String role = "GUEST";
+    private String role = "CUSTOMER";
 
     @Builder.Default
     private String language = "vi";

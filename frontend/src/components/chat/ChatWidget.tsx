@@ -8,6 +8,8 @@ import { setChatOpen } from "../../stores/chatSlice";
 import { useAppDispatch, useAppSelector } from "../../stores/store";
 import { getChatRole } from "../../data/chatSuggestions";
 import { useChat } from "../../hooks/useChat";
+import { getChatEndpointForRole } from "../../services/chatService";
+import type { ChatUserRole } from "../../types/chat";
 import ChatPanel, { PENDING_CHAT_BOOK_KEY } from "./ChatPanel";
 
 const CHAT_HIDDEN_ROUTES = [
@@ -22,7 +24,12 @@ const CHAT_HIDDEN_ROUTES = [
   "/verify-email",
 ] as const;
 
-function ChatWidgetContent() {
+export interface ChatWidgetProps {
+  role?: ChatUserRole;
+  endpoint?: string;
+}
+
+function ChatWidgetContent({ role: fixedRole, endpoint: fixedEndpoint }: ChatWidgetProps) {
   const dispatch = useAppDispatch();
   const location = useLocation();
   const { t } = useTranslation();
@@ -30,10 +37,23 @@ function ChatWidgetContent() {
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const { isOpen, messages, isLoading, error } = useAppSelector((state) => state.chat);
   const auth = useAppSelector((state) => state.auth);
-  const role = getChatRole(auth.user?.role, auth.isAuthenticated);
-  const { sendMessage, addBookingSuccessMessage, retry, clearConversation } = useChat(role);
   const currentPath = location.pathname.replace(/\/+$/, "") || "/";
-  const hidden = CHAT_HIDDEN_ROUTES.some((route) => currentPath === route);
+  const isDedicatedPartnerOrAdminRoute =
+    currentPath.startsWith("/partner") || currentPath.startsWith("/admin");
+
+  // Nếu đây là widget mặc định ở App.tsx (không truyền fixedRole), ẩn trên các route /partner và /admin
+  // vì PartnerLayout và AdminLayout đã gắn riêng ChatWidget với endpoint /chat/partner và /chat/admin.
+  const hiddenByAuthRoute = CHAT_HIDDEN_ROUTES.some((route) => currentPath === route);
+  const hidden = hiddenByAuthRoute || (!fixedRole && isDedicatedPartnerOrAdminRoute);
+
+  const resolvedRole: ChatUserRole =
+    fixedRole ??
+    (getChatRole(auth.user?.role, auth.isAuthenticated) === "CUSTOMER" ? "CUSTOMER" : "GUEST");
+  const resolvedEndpoint = fixedEndpoint ?? getChatEndpointForRole(resolvedRole);
+  const { sendMessage, addBookingSuccessMessage, retry, clearConversation } = useChat(
+    resolvedRole,
+    resolvedEndpoint,
+  );
 
   useEffect(() => {
     if (hidden) dispatch(setChatOpen(false));
@@ -157,7 +177,7 @@ function ChatWidgetContent() {
           }}
         >
           <ChatPanel
-            role={role}
+            role={resolvedRole}
             messages={messages}
             isLoading={isLoading}
             error={error}
@@ -173,10 +193,10 @@ function ChatWidgetContent() {
   );
 }
 
-export default function ChatWidget() {
+export default function ChatWidget(props: ChatWidgetProps = {}) {
   return (
     <ThemeProvider theme={CustomTheme}>
-      <ChatWidgetContent />
+      <ChatWidgetContent {...props} />
     </ThemeProvider>
   );
 }

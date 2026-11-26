@@ -41,6 +41,9 @@ const chatSlice = createSlice({
     addMessage(state, action: PayloadAction<ChatMessage>) {
       state.messages.push(action.payload);
     },
+    setMessages(state, action: PayloadAction<ChatMessage[]>) {
+      state.messages = action.payload;
+    },
     setChatLoading(state, action: PayloadAction<boolean>) {
       state.isLoading = action.payload;
     },
@@ -63,7 +66,7 @@ const chatSlice = createSlice({
   },
 });
 
-export const { setChatOpen, addMessage, setChatLoading, setChatError, clearChat } =
+export const { setChatOpen, addMessage, setMessages, setChatLoading, setChatError, clearChat } =
   chatSlice.actions;
 
 export const persistChatMessages = (messages: ChatMessage[]): void => {

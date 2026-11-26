@@ -43,6 +43,19 @@ public class InternalCoreApiController {
         return ResponseEntity.ok(internalCoreService.buildRealtimeContext(request));
     }
 
+    @PostMapping("/partners/{partnerId}/chat-context")
+    public ResponseEntity<InternalPartnerChatContextResponse> getPartnerChatContext(
+            @PathVariable Long partnerId,
+            @RequestBody(required = false) InternalChatContextFilterRequest request) {
+        return ResponseEntity.ok(internalCoreService.buildPartnerChatContext(partnerId, request));
+    }
+
+    @PostMapping("/admin/chat-context")
+    public ResponseEntity<InternalAdminChatContextResponse> getAdminChatContext(
+            @RequestBody(required = false) InternalChatContextFilterRequest request) {
+        return ResponseEntity.ok(internalCoreService.buildAdminChatContext(request));
+    }
+
     @PostMapping("/bookings/chat-book")
     public ResponseEntity<ChatBookingResponseDto> createBookingFromAiService(
             @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,

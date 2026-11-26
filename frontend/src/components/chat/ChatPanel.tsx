@@ -48,10 +48,17 @@ export default function ChatPanel({
   const location = useLocation();
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
   const [activeWizardCard, setActiveWizardCard] = useState<ChatRoomCard | null>(null);
+  const isCustomerOrGuest = role === "CUSTOMER" || role === "GUEST";
+  const roleSubtitle =
+    role === "PARTNER"
+      ? "Trợ lý Quản lý Khách sạn • Dành cho Đối tác"
+      : role === "ADMIN"
+        ? "Trợ lý Điều hành Hệ thống • Dành cho Admin"
+        : "Trợ lý thông minh • Sẵn sàng hỗ trợ";
 
-  // Tự động khôi phục phòng đang chọn để đặt sau khi người dùng đăng nhập xong và quay lại
+  // Tự động khôi phục phòng đang chọn để đặt sau khi người dùng đăng nhập xong và quay lại (chỉ dành cho Customer)
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || !isCustomerOrGuest) return;
     try {
       const saved = sessionStorage.getItem(PENDING_CHAT_BOOK_KEY);
       if (saved) {
@@ -64,9 +71,10 @@ export default function ChatPanel({
     } catch {
       // Ignore storage error
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isCustomerOrGuest]);
 
   const handleStartQuickBook = (card: ChatRoomCard) => {
+    if (!isCustomerOrGuest) return;
     if (!isAuthenticated) {
       try {
         sessionStorage.setItem(PENDING_CHAT_BOOK_KEY, JSON.stringify(card));
@@ -165,7 +173,7 @@ export default function ChatPanel({
           </Box>
           <Typography variant="caption" sx={{ color: "rgba(255, 255, 255, 0.9)", fontSize: "0.72rem", display: "flex", alignItems: "center", gap: 0.5 }}>
             <Box component="span" sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: "#4ADE80", display: "inline-block" }} />
-            Trợ lý thông minh • Sẵn sàng hỗ trợ
+            {roleSubtitle}
           </Typography>
         </Box>
         <Tooltip title={t("chat.clear")}>
@@ -253,12 +261,13 @@ export default function ChatPanel({
         <ChatMessageList
           messages={messages}
           isLoading={isLoading}
+          showCards={isCustomerOrGuest}
           onStartQuickBook={handleStartQuickBook}
         />
       )}
 
-      {/* Khung Đặt phòng từng bước (3 bước) ngay trong Chatbox — chỉ mở khi đã đăng nhập */}
-      {isAuthenticated && activeWizardCard && (
+      {/* Khung Đặt phòng từng bước (3 bước) ngay trong Chatbox — chỉ mở cho CUSTOMER đã đăng nhập */}
+      {isCustomerOrGuest && isAuthenticated && activeWizardCard && (
         <ChatBookingWizard
           card={activeWizardCard}
           onCancel={() => setActiveWizardCard(null)}

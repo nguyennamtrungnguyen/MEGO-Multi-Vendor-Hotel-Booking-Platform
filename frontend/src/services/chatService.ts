@@ -4,11 +4,28 @@ import type {
   ChatBookingResponse,
   ChatRequest,
   ChatResponse,
+  ChatUserRole,
 } from "../types/chat";
 
-export const CHAT_API_ENDPOINT = "/chat";
+export const CHAT_CUSTOMER_ENDPOINT = "/chat/customer";
+export const CHAT_PARTNER_ENDPOINT = "/chat/partner";
+export const CHAT_ADMIN_ENDPOINT = "/chat/admin";
+export const CHAT_API_ENDPOINT = CHAT_CUSTOMER_ENDPOINT;
 export const CHAT_BOOK_ENDPOINT = "/chat/book";
 export const CHAT_MOCK_FAILURE_CODE = "CHAT_MOCK_FAILURE";
+
+export const getChatEndpointForRole = (role: ChatUserRole): string => {
+  switch (role) {
+    case "PARTNER":
+      return CHAT_PARTNER_ENDPOINT;
+    case "ADMIN":
+      return CHAT_ADMIN_ENDPOINT;
+    case "CUSTOMER":
+    case "GUEST":
+    default:
+      return CHAT_CUSTOMER_ENDPOINT;
+  }
+};
 
 const useMock = import.meta.env.VITE_CHAT_USE_MOCK === "true";
 const failMockOnce = import.meta.env.VITE_CHAT_MOCK_FAIL_ONCE === "true";
@@ -56,7 +73,7 @@ const getMockReply = (request: ChatRequest): string => {
 export const chatService = {
   async sendMessage(
     request: ChatRequest,
-    options: { signal?: AbortSignal } = {},
+    options: { signal?: AbortSignal; endpoint?: string } = {},
   ): Promise<ChatResponse> {
     if (useMock) {
       await waitForMockResponse(options.signal);
@@ -67,8 +84,9 @@ export const chatService = {
       return { reply: getMockReply(request) };
     }
 
+    const targetEndpoint = options.endpoint ?? getChatEndpointForRole(request.role);
     const response = await apiClient.post<ChatResponse>(
-      CHAT_API_ENDPOINT,
+      targetEndpoint,
       request,
       { signal: options.signal },
     );

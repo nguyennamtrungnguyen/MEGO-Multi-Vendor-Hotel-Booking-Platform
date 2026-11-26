@@ -22,15 +22,15 @@ const apiClient = axios.create({
   timeout: 20000,
 });
 
-const isAuthEndpoint = (url?: string) =>
-  !!url &&
-  (url.includes("/auth/") ||
-    url.includes("/tracking/") ||
-    (url.includes("/chat") && !url.includes("/chat/book")));
+const isNoTokenEndpoint = (url?: string) =>
+  !!url && (url.includes("/auth/") || url.includes("/tracking/events"));
+
+const isChatEndpoint = (url?: string) =>
+  !!url && url.includes("/chat");
 
 // ── Request: gắn JWT ─────────────────────────────────────────────────────────
 apiClient.interceptors.request.use((config) => {
-  if (!isAuthEndpoint(config.url)) {
+  if (!isNoTokenEndpoint(config.url)) {
     try {
       const token = localStorage.getItem(AUTH_TOKEN_KEY);
       if (token) {
@@ -56,7 +56,8 @@ apiClient.interceptors.response.use(
   (error: AxiosError) => {
     if (
       error.response?.status === 401 &&
-      !isAuthEndpoint(error.config?.url)
+      !isNoTokenEndpoint(error.config?.url) &&
+      !isChatEndpoint(error.config?.url)
     ) {
       unauthorizedHandler?.();
     }

@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -18,19 +19,24 @@ import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Global Filter xác thực JWT tập trung tại API Gateway:
+ * Global Filter xác thực JWT và phân quyền RBAC tập trung tại API Gateway:
  * <ul>
  *   <li>Chặn tuyệt đối mọi truy cập từ bên ngoài vào {@code /internal/**}.</li>
- *   <li>Loại bỏ (strip) các header nội bộ do client cố tình giả mạo ({@code X-User-Id}, {@code X-User-Role}, {@code X-User-Email}, {@code X-Internal-Token}).</li>
+ *   <li>Loại bỏ (strip) mọi header định danh nội bộ do client gửi lên ({@code X-User-Id}, {@code X-User-Role}, {@code X-Partner-Id}, {@code X-User-Email}, {@code X-Internal-Token}).</li>
  *   <li>Verify JWT bằng {@code JWT_SECRET} dùng chung, trích xuất {@code userId}, {@code role}, {@code email} và gắn vào header gửi xuống service nội bộ.</li>
- *   <li>Kiểm tra phân quyền cho {@code /api/tracking/stats/**} (chỉ ADMIN) và {@code /api/tracking/users/{userId}/**} (chính chủ hoặc ADMIN).</li>
+ *   <li>Với {@code PARTNER}, gắn thêm {@code X-Partner-Id} (lấy từ claim JWT hoặc truy vấn {@code core-business-service} nếu JWT chưa có).</li>
+ *   <li>Thực thi phân quyền RBAC cho các route AI Chat, Vector Search Sync và Tracking (401 nếu chưa đăng nhập, 403 nếu sai role).</li>
  * </ul>
  */
 @Component
@@ -38,12 +44,19 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
 
     public static final String HEADER_USER_ID = "X-User-Id";
     public static final String HEADER_USER_ROLE = "X-User-Role";
+    public static final String HEADER_PARTNER_ID = "X-Partner-Id";
     public static final String HEADER_USER_EMAIL = "X-User-Email";
     public static final String HEADER_INTERNAL_TOKEN = "X-Internal-Token";
     public static final String HEADER_REQUEST_ID = "X-Request-Id";
 
     @Value("${jwt.secret}")
     private String secretKey;
+
+    @Value("${services.core.uri:http://localhost:8081}")
+    private String coreServiceUri = "http://localhost:8081";
+
+    private final WebClient webClient = WebClient.builder().build();
+    private final Map<Long, String> partnerIdCache = new ConcurrentHashMap<>();
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -69,11 +82,12 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
                     "Forbidden", "API nội bộ (/internal/**) không được phép truy cập qua Gateway");
         }
 
-        // 3. Luôn loại bỏ các header định danh nội bộ từ phía client để chống spoofing, giữ/gắn X-Request-Id
+        // 3. Luôn xóa mọi header định danh nội bộ từ phía client để chống spoofing
         ServerHttpRequest sanitizedRequest = request.mutate()
                 .headers(headers -> {
                     headers.remove(HEADER_USER_ID);
                     headers.remove(HEADER_USER_ROLE);
+                    headers.remove(HEADER_PARTNER_ID);
                     headers.remove(HEADER_USER_EMAIL);
                     headers.remove(HEADER_INTERNAL_TOKEN);
                     headers.set(HEADER_REQUEST_ID, requestId);
@@ -102,18 +116,26 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
                 String email = claims.get("email") != null ? String.valueOf(claims.get("email")) : "";
                 String role = extractRole(claims);
 
-                // Kiểm tra RBAC cho các API thống kê và lịch sử xem của tracking-service
-                if (path != null && path.startsWith("/api/tracking/stats")) {
-                    if (!"ADMIN".equalsIgnoreCase(role)) {
-                        return writeJsonError(exchange.getResponse(), HttpStatus.FORBIDDEN,
-                                "Forbidden", "Chỉ ADMIN mới có quyền truy cập thống kê hành vi người dùng");
-                    }
-                } else if (path != null && path.startsWith("/api/tracking/users/")) {
-                    Long targetUserId = extractTargetUserIdFromTrackingPath(path);
-                    if (targetUserId != null && !"ADMIN".equalsIgnoreCase(role) && !targetUserId.equals(userId)) {
-                        return writeJsonError(exchange.getResponse(), HttpStatus.FORBIDDEN,
-                                "Forbidden", "Chỉ chính chủ hoặc ADMIN mới được xem lịch sử hoạt động này");
-                    }
+                // 4.1 Kiểm tra phân quyền RBAC theo đường dẫn (sai role -> 403 Forbidden)
+                Mono<Void> rbacRejection = checkRoleAuthorization(exchange.getResponse(), path, role, userId);
+                if (rbacRejection != null) {
+                    return rbacRejection;
+                }
+
+                // 4.2 Nếu là PARTNER -> gắn thêm X-Partner-Id (từ JWT hoặc từ core-business-service)
+                if (isPartnerRole(role)) {
+                    Long claimPartnerId = extractPartnerIdFromClaims(claims);
+                    return resolvePartnerId(userId, email, role, claimPartnerId, requestId)
+                            .flatMap(partnerId -> {
+                                ServerHttpRequest.Builder reqBuilder = sanitizedRequest.mutate()
+                                        .header(HEADER_USER_ID, String.valueOf(userId))
+                                        .header(HEADER_USER_ROLE, "PARTNER")
+                                        .header(HEADER_USER_EMAIL, email);
+                                if (partnerId != null && !partnerId.isBlank()) {
+                                    reqBuilder.header(HEADER_PARTNER_ID, partnerId);
+                                }
+                                return chain.filter(exchange.mutate().request(reqBuilder.build()).build());
+                            });
                 }
 
                 ServerHttpRequest authenticatedRequest = sanitizedRequest.mutate()
@@ -136,7 +158,7 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
             }
         }
 
-        // 5. Không có Bearer Token -> kiểm tra xem endpoint có bắt buộc đăng nhập hay không
+        // 5. Không có Bearer Token -> kiểm tra xem endpoint có cho phép khách chưa đăng nhập hay không
         if (isPublicOrOptionalAuthEndpoint(path, method)) {
             return chain.filter(exchange.mutate().request(sanitizedRequest).build());
         }
@@ -145,23 +167,103 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
                 "Unauthorized", "Vui lòng đăng nhập để thực hiện thao tác này");
     }
 
+    /**
+     * Kiểm tra phân quyền RBAC khi người dùng ĐÃ đăng nhập hợp lệ.
+     * Trả về {@code null} nếu hợp lệ, hoặc {@link Mono} lỗi 403 Forbidden nếu sai role.
+     */
+    private Mono<Void> checkRoleAuthorization(ServerHttpResponse response, String path, String role, Long userId) {
+        if (path == null) {
+            return null;
+        }
+
+        // 1. /api/chat/book -> chỉ ROLE_CUSTOMER
+        if (isPathMatch(path, "/api/chat/book")) {
+            if (!isCustomerRole(role)) {
+                return writeJsonError(response, HttpStatus.FORBIDDEN,
+                        "Forbidden", "Chỉ khách hàng (ROLE_CUSTOMER) mới được phép đặt phòng qua chatbot");
+            }
+            return null;
+        }
+
+        // 2. /api/hotels/vector-search/sync -> chỉ ROLE_ADMIN
+        if (isPathMatch(path, "/api/hotels/vector-search/sync")) {
+            if (!isAdminRole(role)) {
+                return writeJsonError(response, HttpStatus.FORBIDDEN,
+                        "Forbidden", "Chỉ quản trị viên (ROLE_ADMIN) mới có quyền đồng bộ Vector Database");
+            }
+            return null;
+        }
+
+        // 3. /api/chat/customer/** -> chỉ ROLE_CUSTOMER (hoặc khách chưa đăng nhập ở nhánh không token)
+        if (isPathMatch(path, "/api/chat/customer")) {
+            if (!isCustomerRole(role)) {
+                return writeJsonError(response, HttpStatus.FORBIDDEN,
+                        "Forbidden", "Endpoint /api/chat/customer/** chỉ dành cho khách hàng (ROLE_CUSTOMER)");
+            }
+            return null;
+        }
+
+        // 4. /api/chat/partner/** -> chỉ ROLE_PARTNER
+        if (isPathMatch(path, "/api/chat/partner")) {
+            if (!isPartnerRole(role)) {
+                return writeJsonError(response, HttpStatus.FORBIDDEN,
+                        "Forbidden", "Chỉ đối tác (ROLE_PARTNER) mới có quyền truy cập trợ lý AI Partner");
+            }
+            return null;
+        }
+
+        // 5. /api/chat/admin/** -> chỉ ROLE_ADMIN
+        if (isPathMatch(path, "/api/chat/admin")) {
+            if (!isAdminRole(role)) {
+                return writeJsonError(response, HttpStatus.FORBIDDEN,
+                        "Forbidden", "Chỉ quản trị viên (ROLE_ADMIN) mới có quyền truy cập trợ lý AI Admin");
+            }
+            return null;
+        }
+
+        // 6. Các luật phân quyền hiện có của tracking-service
+        if (path.startsWith("/api/tracking/stats")) {
+            if (!isAdminRole(role)) {
+                return writeJsonError(response, HttpStatus.FORBIDDEN,
+                        "Forbidden", "Chỉ ADMIN mới có quyền truy cập thống kê hành vi người dùng");
+            }
+        } else if (path.startsWith("/api/tracking/users/")) {
+            Long targetUserId = extractTargetUserIdFromTrackingPath(path);
+            if (targetUserId != null && !isAdminRole(role) && !targetUserId.equals(userId)) {
+                return writeJsonError(response, HttpStatus.FORBIDDEN,
+                        "Forbidden", "Chỉ chính chủ hoặc ADMIN mới được xem lịch sử hoạt động này");
+            }
+        }
+
+        return null;
+    }
+
     private boolean isPublicOrOptionalAuthEndpoint(String path, HttpMethod method) {
         if (path == null) {
             return false;
         }
-        // Đặt phòng qua chatbox, xem thống kê tracking và lịch sử xem của user bắt buộc phải có JWT
-        if (path.equals("/api/chat/book")
-                || path.startsWith("/api/chat/book/")
+        // Các endpoint bắt buộc đăng nhập (trả 401 nếu không có Bearer token):
+        // - /api/chat/book
+        // - /api/chat/partner/**
+        // - /api/chat/admin/**
+        // - /api/hotels/vector-search/sync
+        // - /api/tracking/stats/** và /api/tracking/users/**
+        if (isPathMatch(path, "/api/chat/book")
+                || isPathMatch(path, "/api/chat/partner")
+                || isPathMatch(path, "/api/chat/admin")
+                || isPathMatch(path, "/api/hotels/vector-search/sync")
                 || path.startsWith("/api/tracking/stats")
                 || path.startsWith("/api/tracking/users/")) {
             return false;
         }
+        // /api/chat, /api/chat/health, /api/chat/customer/** cho phép cả khách chưa đăng nhập (vãng lai)
         if (path.startsWith("/actuator/")
                 || path.startsWith("/uploads/")
                 || path.startsWith("/api/auth/")
                 || path.startsWith("/api/upload/")
                 || path.equals("/api/chat")
-                || path.startsWith("/api/chat/")
+                || path.equals("/api/chat/health")
+                || isPathMatch(path, "/api/chat/customer")
                 || path.startsWith("/api/hotels/vector-search")
                 || path.equals("/api/tracking/events")
                 || path.startsWith("/api/tracking/events/")
@@ -182,6 +284,76 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
                     || path.startsWith("/api/room-types/");
         }
         return false;
+    }
+
+    private boolean isPathMatch(String path, String prefix) {
+        return path.equals(prefix) || path.startsWith(prefix + "/");
+    }
+
+    private boolean isCustomerRole(String role) {
+        return "CUSTOMER".equalsIgnoreCase(role) || "ROLE_CUSTOMER".equalsIgnoreCase(role);
+    }
+
+    private boolean isPartnerRole(String role) {
+        return "PARTNER".equalsIgnoreCase(role)
+                || "ROLE_PARTNER".equalsIgnoreCase(role)
+                || "PARTNER_STAFF".equalsIgnoreCase(role)
+                || "ROLE_PARTNER_STAFF".equalsIgnoreCase(role);
+    }
+
+    private boolean isAdminRole(String role) {
+        return "ADMIN".equalsIgnoreCase(role) || "ROLE_ADMIN".equalsIgnoreCase(role);
+    }
+
+    private Long extractPartnerIdFromClaims(Claims claims) {
+        Long partnerId = extractUserId(claims.get("partnerId"));
+        if (partnerId != null) {
+            return partnerId;
+        }
+        return extractUserId(claims.get("partnerProfileId"));
+    }
+
+    /**
+     * Lấy {@code partnerId} từ claim JWT nếu có; nếu chưa có thì gọi {@code GET /api/partner/me}
+     * trên {@code core-business-service} (kèm cache theo {@code userId}) và fallback về {@code userId}
+     * khi chạy độc lập trong môi trường test.
+     */
+    private Mono<String> resolvePartnerId(Long userId, String email, String role, Long claimPartnerId, String requestId) {
+        if (claimPartnerId != null) {
+            String val = String.valueOf(claimPartnerId);
+            partnerIdCache.put(userId, val);
+            return Mono.just(val);
+        }
+        String cached = partnerIdCache.get(userId);
+        if (cached != null && !cached.isBlank()) {
+            return Mono.just(cached);
+        }
+        String url = coreServiceUri + "/api/partner/me";
+        return webClient.get()
+                .uri(url)
+                .header(HEADER_USER_ID, String.valueOf(userId))
+                .header(HEADER_USER_ROLE, role)
+                .header(HEADER_USER_EMAIL, email != null ? email : "")
+                .header(HEADER_REQUEST_ID, requestId)
+                .accept(MediaType.APPLICATION_JSON)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .timeout(Duration.ofMillis(1500))
+                .mapNotNull(body -> {
+                    Object profileId = body.get("partnerProfileId");
+                    if (profileId == null) {
+                        profileId = body.get("partnerId");
+                    }
+                    Long parsed = extractUserId(profileId);
+                    if (parsed != null) {
+                        String resolved = String.valueOf(parsed);
+                        partnerIdCache.put(userId, resolved);
+                        return resolved;
+                    }
+                    return null;
+                })
+                .defaultIfEmpty(String.valueOf(userId))
+                .onErrorReturn(String.valueOf(userId));
     }
 
     private Long extractTargetUserIdFromTrackingPath(String path) {
