@@ -2,6 +2,8 @@ package com.mego.ai.client;
 
 
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mego.ai.service.*;
 import com.mego.ai.config.*;
 import com.mego.ai.dto.*;
@@ -21,6 +23,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.util.List;
@@ -95,14 +98,20 @@ public class CoreBusinessClient {
                 .minimumNumberOfCalls(3)
                 .waitDurationInOpenState(Duration.ofSeconds(Math.max(1, waitOpenSeconds)))
                 .permittedNumberOfCallsInHalfOpenState(2)
-                .ignoreExceptions(HttpClientErrorException.NotFound.class, IllegalArgumentException.class)
+                .ignoreException(throwable ->
+                        hasCause(throwable, HttpClientErrorException.class)
+                                || hasCause(throwable, IllegalArgumentException.class)
+                                || hasCause(throwable, ResponseStatusException.class))
                 .build();
         this.circuitBreaker = CircuitBreaker.of("coreBusinessService", cbConfig);
 
         RetryConfig retryConfig = RetryConfig.custom()
                 .maxAttempts(Math.max(1, retryMaxAttempts))
                 .waitDuration(Duration.ofMillis(Math.max(10, retryWaitMs)))
-                .ignoreExceptions(HttpClientErrorException.NotFound.class, IllegalArgumentException.class)
+                .retryOnException(throwable ->
+                        !hasCause(throwable, HttpClientErrorException.class)
+                                && !hasCause(throwable, IllegalArgumentException.class)
+                                && !hasCause(throwable, ResponseStatusException.class))
                 .build();
         this.retry = Retry.of("coreBusinessService", retryConfig);
 
@@ -348,16 +357,48 @@ public class CoreBusinessClient {
                 return response.getBody();
             });
         } catch (Exception ex) {
-            throw new IllegalStateException("Không thể đặt phòng qua Core Business Service lúc này: " + ex.getMessage(), ex);
+            HttpClientErrorException clientErr = findCause(ex, HttpClientErrorException.class);
+            if (clientErr != null) {
+                String friendlyMessage = extractMessageFromClientError(clientErr);
+                throw new ResponseStatusException(clientErr.getStatusCode(), friendlyMessage, clientErr);
+            }
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Hệ thống đặt phòng hiện đang bận, vui lòng thử lại sau giây lát.",
+                    ex
+            );
         }
     }
 
-    private boolean hasCause(Throwable t, Class<? extends Throwable> target) {
+    private String extractMessageFromClientError(HttpClientErrorException clientErr) {
+        String body = clientErr.getResponseBodyAsString();
+        if (body != null && !body.isBlank()) {
+            try {
+                JsonNode root = new ObjectMapper().readTree(body);
+                if (root.hasNonNull("message") && !root.get("message").asText().isBlank()) {
+                    return root.get("message").asText();
+                }
+                if (root.hasNonNull("error") && !root.get("error").asText().isBlank()) {
+                    return root.get("error").asText();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return "Không thể hoàn tất đặt phòng. Vui lòng kiểm tra lại thông tin.";
+    }
+
+    private <E extends Throwable> E findCause(Throwable t, Class<E> target) {
         Throwable curr = t;
         while (curr != null) {
-            if (target.isInstance(curr)) return true;
+            if (target.isInstance(curr)) {
+                return target.cast(curr);
+            }
             curr = curr.getCause();
         }
-        return false;
+        return null;
+    }
+
+    private boolean hasCause(Throwable t, Class<? extends Throwable> target) {
+        return findCause(t, target) != null;
     }
 }

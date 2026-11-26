@@ -13,7 +13,10 @@ export default function SuggestedPrompts({ role, onSelect }: SuggestedPromptsPro
 
   return (
     <Box sx={{ px: 2, pb: 2 }}>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+      <Typography
+        variant="caption"
+        sx={{ display: "block", mb: 1, color: "var(--text-secondary, #4A5568)", fontWeight: 600 }}
+      >
         {t("chat.suggestions.heading")}
       </Typography>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
@@ -30,7 +33,15 @@ export default function SuggestedPrompts({ role, onSelect }: SuggestedPromptsPro
               fontSize: "0.72rem",
               lineHeight: 1.35,
               textAlign: "left",
-              "&:focus-visible": { outline: "2px solid", outlineOffset: 2 },
+              bgcolor: "var(--card-bg, #FFFFFF)",
+              color: "var(--text-primary, #141C2B)",
+              borderColor: "var(--card-border, #E2E8F0)",
+              "&:hover": {
+                bgcolor: "rgba(22, 119, 255, 0.08)",
+                borderColor: "#1677FF",
+                color: "#1677FF",
+              },
+              "&:focus-visible": { outline: "2px solid #1677FF", outlineOffset: 2 },
             }}
           >
             {t(key)}

@@ -28,7 +28,20 @@ export const HotelDetailPage = () => {
   const location = useLocation();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
-  // 1. Get Hotel Data
+  // 1. State for Dates & Guests
+  const today = new Date();
+  const formatIsoDate = (d: Date) => d.toISOString().split("T")[0];
+
+  const defaultCheckInDate = new Date();
+  defaultCheckInDate.setDate(today.getDate() + 2);
+  const defaultCheckOutDate = new Date();
+  defaultCheckOutDate.setDate(defaultCheckInDate.getDate() + 1);
+
+  const checkIn = searchParams.get("checkIn") || formatIsoDate(defaultCheckInDate);
+  const checkOut = searchParams.get("checkOut") || formatIsoDate(defaultCheckOutDate);
+  const guests = parseInt(searchParams.get("guests") || "2", 10) || 2;
+
+  // 2. Get Hotel Data
   const [hotel, setHotel] = useState<HotelItem | null>(null);
   const [isHotelLoading, setIsHotelLoading] = useState(true);
   const [hotelLoadError, setHotelLoadError] = useState("");
@@ -41,7 +54,7 @@ export const HotelDetailPage = () => {
     let isMounted = true;
     setIsHotelLoading(true);
     setHotelLoadError("");
-    HotelsService.fetchHotelById(id)
+    HotelsService.fetchHotelById(id, { checkIn, checkOut })
       .then((data) => {
         if (isMounted && data) {
           setHotel(data);
@@ -61,20 +74,7 @@ export const HotelDetailPage = () => {
     return () => {
       isMounted = false;
     };
-  }, [id]);
-
-  // 2. State for Dates & Guests
-  const today = new Date();
-  const formatIsoDate = (d: Date) => d.toISOString().split("T")[0];
-
-  const defaultCheckInDate = new Date();
-  defaultCheckInDate.setDate(today.getDate() + 2);
-  const defaultCheckOutDate = new Date();
-  defaultCheckOutDate.setDate(defaultCheckInDate.getDate() + 1);
-
-  const checkIn = searchParams.get("checkIn") || formatIsoDate(defaultCheckInDate);
-  const checkOut = searchParams.get("checkOut") || formatIsoDate(defaultCheckOutDate);
-  const guests = parseInt(searchParams.get("guests") || "2", 10) || 2;
+  }, [id, checkIn, checkOut]);
 
   // Calculate nights
   const nightsCount = useMemo(() => {

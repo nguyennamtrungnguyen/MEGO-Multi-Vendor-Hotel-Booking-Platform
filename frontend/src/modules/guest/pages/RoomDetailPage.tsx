@@ -23,6 +23,19 @@ export const RoomDetailPage: React.FC = () => {
   const location = useLocation();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
 
+  // Search parameters for dates and occupancy
+  const today = new Date();
+  const formatIsoDate = (d: Date) => d.toISOString().split("T")[0];
+
+  const defaultCheckInDate = new Date();
+  defaultCheckInDate.setDate(today.getDate() + 2);
+  const defaultCheckOutDate = new Date();
+  defaultCheckOutDate.setDate(defaultCheckInDate.getDate() + 1);
+
+  const checkIn = searchParams.get("checkIn") || formatIsoDate(defaultCheckInDate);
+  const checkOut = searchParams.get("checkOut") || formatIsoDate(defaultCheckOutDate);
+  const guests = parseInt(searchParams.get("guests") || "2", 10) || 2;
+
   // Load hotel and room data
   const [data, setData] = useState<Awaited<ReturnType<typeof HotelsService.fetchRoomById>>>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -36,7 +49,7 @@ export const RoomDetailPage: React.FC = () => {
     let isMounted = true;
     setIsLoading(true);
     setLoadError("");
-    HotelsService.fetchRoomById(hotelId, roomId)
+    HotelsService.fetchRoomById(hotelId, roomId, { checkIn, checkOut })
       .then((res) => {
         if (isMounted && res) {
           setData(res);
@@ -56,20 +69,7 @@ export const RoomDetailPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [hotelId, roomId]);
-
-  // Search parameters for dates and occupancy
-  const today = new Date();
-  const formatIsoDate = (d: Date) => d.toISOString().split("T")[0];
-
-  const defaultCheckInDate = new Date();
-  defaultCheckInDate.setDate(today.getDate() + 2);
-  const defaultCheckOutDate = new Date();
-  defaultCheckOutDate.setDate(defaultCheckInDate.getDate() + 1);
-
-  const checkIn = searchParams.get("checkIn") || formatIsoDate(defaultCheckInDate);
-  const checkOut = searchParams.get("checkOut") || formatIsoDate(defaultCheckOutDate);
-  const guests = parseInt(searchParams.get("guests") || "2", 10) || 2;
+  }, [hotelId, roomId, checkIn, checkOut]);
 
   // Booking quantity
   const [quantity, setQuantity] = useState<number>(1);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Box, Button, IconButton, Paper, Tooltip, Typography, useTheme } from "@mui/material";
+import { Alert, Box, Button, IconButton, Paper, Tooltip, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -43,7 +43,6 @@ export default function ChatPanel({
   onBookingComplete,
 }: ChatPanelProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
@@ -114,9 +113,11 @@ export default function ChatPanel({
         width: "100%",
         height: "100%",
         overflow: "hidden",
-        border: `1px solid ${theme.palette.divider}`,
-        borderRadius: "14px",
-        bgcolor: "background.paper",
+        border: "1px solid var(--card-border, #E2E8F0)",
+        borderRadius: "16px",
+        bgcolor: "var(--bg-page, #FAF8F5)",
+        color: "var(--text-primary, #141C2B)",
+        boxShadow: "var(--shadow-floating, 0 20px 48px -8px rgba(20, 28, 43, 0.16))",
       }}
     >
       <Box
@@ -127,8 +128,9 @@ export default function ChatPanel({
           gap: 1.25,
           px: 1.75,
           py: 1.25,
-          bgcolor: "primary.main",
-          color: "primary.contrastText",
+          background: "linear-gradient(135deg, #1677FF 0%, #2563EB 100%)",
+          color: "#FFFFFF",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.14)",
         }}
       >
         <Box
@@ -204,7 +206,16 @@ export default function ChatPanel({
       </Box>
 
       {messages.length === 0 ? (
-        <Box sx={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", overflowY: "auto" }}>
+        <Box
+          sx={{
+            display: "flex",
+            flex: 1,
+            flexDirection: "column",
+            justifyContent: "center",
+            overflowY: "auto",
+            bgcolor: "var(--bg-page, #FAF8F5)",
+          }}
+        >
           <Box sx={{ px: 2.5, pt: 3, pb: 2, textAlign: "center" }}>
             <Box
               sx={{
@@ -221,10 +232,10 @@ export default function ChatPanel({
                   width: 72,
                   height: 72,
                   borderRadius: "50%",
-                  border: "3px solid #FFFFFF",
-                  boxShadow: "0 8px 24px rgba(37, 99, 235, 0.22)",
+                  border: "3px solid var(--card-bg, #FFFFFF)",
+                  boxShadow: "0 8px 24px rgba(22, 119, 255, 0.22)",
                   objectFit: "cover",
-                  bgcolor: "#FFFFFF",
+                  bgcolor: "var(--card-bg, #FFFFFF)",
                   animation: "mego-float 3s ease-in-out infinite",
                   "@keyframes mego-float": {
                     "0%, 100%": { transform: "translateY(0px)" },
@@ -244,14 +255,31 @@ export default function ChatPanel({
                   height: 16,
                   borderRadius: "50%",
                   bgcolor: "#10B981",
-                  border: "2.5px solid #FFFFFF",
+                  border: "2.5px solid var(--card-bg, #FFFFFF)",
                 }}
               />
             </Box>
-            <Typography variant="h6" sx={{ fontWeight: 800, fontSize: "1.05rem", color: "text.primary", mb: 0.5 }}>
+            <Typography
+              variant="h6"
+              sx={{
+                fontWeight: 800,
+                fontSize: "1.05rem",
+                color: "var(--text-primary, #141C2B)",
+                mb: 0.5,
+              }}
+            >
               {t("chat.greeting")}
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ fontSize: "0.82rem", lineHeight: 1.5, maxWidth: 320, mx: "auto" }}>
+            <Typography
+              variant="body2"
+              sx={{
+                fontSize: "0.82rem",
+                lineHeight: 1.5,
+                maxWidth: 320,
+                mx: "auto",
+                color: "var(--text-secondary, #4A5568)",
+              }}
+            >
               {t("chat.intro")}
             </Typography>
           </Box>

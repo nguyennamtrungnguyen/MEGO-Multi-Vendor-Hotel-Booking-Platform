@@ -41,7 +41,10 @@ export interface ChatBookingRequest {
 
 export interface ChatBookingResponse {
   success: boolean;
+  bookingId?: number;
   bookingCode: string;
+  status?: string;
+  paymentStatus?: string;
   message: string;
   hotelId: string;
   hotelName: string;

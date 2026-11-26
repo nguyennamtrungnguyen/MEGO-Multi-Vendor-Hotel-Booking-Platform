@@ -1,9 +1,8 @@
-import { Box, Typography, useTheme } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
 export default function TypingIndicator() {
   const { t } = useTranslation();
-  const theme = useTheme();
 
   return (
     <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, px: 0.5, py: 0.5 }}>
@@ -31,7 +30,7 @@ export default function TypingIndicator() {
               width: 6,
               height: 6,
               borderRadius: "50%",
-              bgcolor: theme.palette.primary.main,
+              bgcolor: "#1677FF",
               animation: "mego-chat-pulse 1s infinite ease-in-out",
               animationDelay: `${index * 120}ms`,
               "@keyframes mego-chat-pulse": {

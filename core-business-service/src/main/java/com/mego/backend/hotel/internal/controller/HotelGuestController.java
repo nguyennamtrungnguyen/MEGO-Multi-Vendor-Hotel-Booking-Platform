@@ -113,24 +113,32 @@ public class HotelGuestController {
     }
 
     @GetMapping("/{idOrSlug}")
-    public ResponseEntity<HotelSummaryDto> getHotelDetail(@PathVariable String idOrSlug) {
-        return ResponseEntity.ok(hotelGuestService.getHotelDetail(idOrSlug));
+    public ResponseEntity<HotelSummaryDto> getHotelDetail(
+            @PathVariable String idOrSlug,
+            @RequestParam(required = false) String checkIn,
+            @RequestParam(required = false) String checkOut
+    ) {
+        return ResponseEntity.ok(hotelGuestService.getHotelDetail(idOrSlug, checkIn, checkOut));
     }
 
     @GetMapping("/{hotelId}/rooms/{roomId}")
     public ResponseEntity<Map<String, Object>> getRoomDetail(
             @PathVariable String hotelId,
-            @PathVariable String roomId
+            @PathVariable String roomId,
+            @RequestParam(required = false) String checkIn,
+            @RequestParam(required = false) String checkOut
     ) {
-        return ResponseEntity.ok(hotelGuestService.getRoomDetail(hotelId, roomId));
+        return ResponseEntity.ok(hotelGuestService.getRoomDetail(hotelId, roomId, checkIn, checkOut));
     }
 
     @GetMapping("/{hotelId}/room/{roomId}")
     public ResponseEntity<Map<String, Object>> getRoomDetailAlt(
             @PathVariable String hotelId,
-            @PathVariable String roomId
+            @PathVariable String roomId,
+            @RequestParam(required = false) String checkIn,
+            @RequestParam(required = false) String checkOut
     ) {
-        return ResponseEntity.ok(hotelGuestService.getRoomDetail(hotelId, roomId));
+        return ResponseEntity.ok(hotelGuestService.getRoomDetail(hotelId, roomId, checkIn, checkOut));
     }
 
     @GetMapping("/{hotelId}/reviews")

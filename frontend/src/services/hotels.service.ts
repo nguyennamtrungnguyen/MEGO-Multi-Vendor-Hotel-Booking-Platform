@@ -56,8 +56,13 @@ export const HotelsService = {
     return res.data;
   },
 
-  async fetchHotelById(id: string): Promise<HotelItem> {
-    const res = await apiClient.get<HotelItem>(`/hotels/${encodeURIComponent(id)}`);
+  async fetchHotelById(
+    id: string,
+    params?: { checkIn?: string; checkOut?: string }
+  ): Promise<HotelItem> {
+    const res = await apiClient.get<HotelItem>(`/hotels/${encodeURIComponent(id)}`, {
+      params,
+    });
     if (!res.data?.id) {
       throw new Error("Không tìm thấy khách sạn.");
     }
@@ -67,9 +72,11 @@ export const HotelsService = {
   async fetchRoomById(
     hotelId: string,
     roomId: string,
+    params?: { checkIn?: string; checkOut?: string }
   ): Promise<{ hotel: HotelItem; room: HotelRoom } | null> {
     const res = await apiClient.get<{ hotel: HotelItem; room: HotelRoom }>(
       `/hotels/${encodeURIComponent(hotelId)}/rooms/${encodeURIComponent(roomId)}`,
+      { params }
     );
     if (!res.data?.hotel || !res.data.room) {
       return null;

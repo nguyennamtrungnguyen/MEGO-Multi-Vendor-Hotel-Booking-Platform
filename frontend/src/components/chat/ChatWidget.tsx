@@ -108,14 +108,17 @@ function ChatWidgetContent({ role: fixedRole, endpoint: fixedEndpoint }: ChatWid
               p: 0,
               width: 60,
               height: 60,
-              boxShadow: "0 8px 24px rgba(37, 99, 235, 0.35)",
+              bgcolor: "#1677FF",
+              color: "#FFFFFF",
+              boxShadow: "0 8px 24px rgba(22, 119, 255, 0.35)",
               border: "2.5px solid #FFFFFF",
-              transition: "transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out",
+              transition: "transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out, background-color 0.2s ease-in-out",
               "&:hover": {
+                bgcolor: "#0F62D4",
                 transform: "scale(1.06)",
-                boxShadow: "0 12px 28px rgba(37, 99, 235, 0.45)",
+                boxShadow: "0 12px 28px rgba(22, 119, 255, 0.45)",
               },
-              "&:focus-visible": { outline: `3px solid ${theme.palette.primary.dark}`, outlineOffset: 3 },
+              "&:focus-visible": { outline: "3px solid #1677FF", outlineOffset: 3 },
             }}
           >
             {isOpen ? (

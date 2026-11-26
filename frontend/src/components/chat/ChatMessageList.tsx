@@ -39,6 +39,7 @@ export default function ChatMessageList({
         gap: 1.5,
         flex: 1,
         overflowY: "auto",
+        bgcolor: "var(--bg-page, #FAF8F5)",
       }}
     >
       {messages.map((message) => (

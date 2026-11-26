@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.text.NumberFormat;
 import java.time.Duration;
@@ -20,6 +23,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 
 /**
  * Dịch vụ cung cấp dữ liệu nội bộ (`/internal/api/**`) trên `core-business-service`
@@ -777,12 +782,34 @@ public class InternalCoreService {
             checkInDate = LocalDate.parse(request.getCheckIn());
             checkOutDate = LocalDate.parse(request.getCheckOut());
         } catch (Exception ex) {
-            throw new IllegalArgumentException("Ngày nhận và trả phòng không hợp lệ.");
+            throw new IllegalArgumentException("Ngày nhận và trả phòng không hợp lệ (định dạng yyyy-MM-dd).");
+        }
+
+        if (checkInDate.isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("Ngày nhận phòng không được ở trong quá khứ.");
         }
 
         long nights = ChronoUnit.DAYS.between(checkInDate, checkOutDate);
         if (nights < 1) {
             throw new IllegalArgumentException("Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.");
+        }
+        if (nights > 30) {
+            throw new IllegalArgumentException("Mỗi đơn đặt phòng tối đa 30 đêm.");
+        }
+        int roomsQty = request.getRooms();
+        if (roomsQty < 1 || roomsQty > 10) {
+            throw new IllegalArgumentException("Số lượng phòng phải từ 1 đến 10 phòng.");
+        }
+
+        Long resolvedUserId = headerUserId;
+        if (resolvedUserId == null) {
+            var auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null && auth.getDetails() instanceof Long uid) {
+                resolvedUserId = uid;
+            }
+        }
+        if (resolvedUserId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập để đặt phòng.");
         }
 
         List<HotelRow> hotels = queryHotelsFromDb(List.of());
@@ -794,59 +821,294 @@ public class InternalCoreService {
                 .orElse(hotels.isEmpty() ? null : hotels.getFirst());
 
         if (matchedHotel == null) {
-            throw new IllegalArgumentException("Không tìm thấy khách sạn trong hệ thống.");
+            throw new IllegalArgumentException("Không tìm thấy khách sạn đang hoạt động trong hệ thống.");
         }
 
         List<RoomRow> hotelRooms = roomsByHotel.getOrDefault(matchedHotel.id(), List.of());
         RoomRow matchedRoom = hotelRooms.stream()
                 .filter(r -> (request.getRoomDbId() != null && r.id().equals(request.getRoomDbId()))
+                        || String.valueOf(r.id()).equalsIgnoreCase(request.getRoomId())
+                        || ("room-" + r.id()).equalsIgnoreCase(request.getRoomId())
                         || r.frontendRoomId().equalsIgnoreCase(request.getRoomId()))
                 .findFirst()
                 .orElse(hotelRooms.isEmpty() ? null : hotelRooms.getFirst());
 
         if (matchedRoom == null) {
-            throw new IllegalArgumentException("Không tìm thấy hạng phòng trong hệ thống.");
+            throw new IllegalArgumentException("Không tìm thấy hạng phòng khả dụng tại khách sạn đã chọn.");
         }
 
-        if (request.getRooms() > matchedRoom.availableRooms()) {
-            throw new IllegalArgumentException(
-                    "Hiện chỉ còn " + matchedRoom.availableRooms() + " phòng trống cho hạng phòng này.");
+        if (request.getAdults() > matchedRoom.maxAdults() * roomsQty) {
+            throw new IllegalArgumentException("Hạng phòng " + matchedRoom.name() + " tối đa "
+                    + matchedRoom.maxAdults() + " người lớn/phòng.");
+        }
+        if (request.getChildren() > matchedRoom.maxChildren() * roomsQty) {
+            throw new IllegalArgumentException("Số trẻ em vượt quá sức chứa của " + roomsQty + " phòng.");
         }
 
-        int updated = jdbcTemplate.update("""
-                UPDATE inventory_room_inventories
-                SET available_rooms = GREATEST(available_rooms - ?, 0),
-                    held_rooms = held_rooms + ?,
-                    version = version + 1,
-                    updated_at = NOW()
-                WHERE room_type_id = ? AND date = CURDATE() AND available_rooms >= ?
+        // 1. Kiểm tra chống đặt trùng đơn ĐÃ XÁC NHẬN (CONFIRMED / CHECKED_IN / AWAITING_PARTNER_CONFIRM / PAYMENT_DISPUTED).
+        //    Nếu khách có đơn nháp PENDING_PAYMENT (chưa chuyển khoản) trùng khách sạn + hạng phòng + ngày thì tự động hủy đơn nháp cũ và giải phóng tồn kho HELD để khách đặt lại thuận tiện.
+        List<Long> staleDraftIds = jdbcTemplate.query("""
+                SELECT id, number_of_rooms
+                FROM booking_bookings
+                WHERE user_id = ?
+                  AND hotel_id IN (?, ?)
+                  AND room_type_id IN (?, ?)
+                  AND status = 'PENDING_PAYMENT'
+                  AND check_in_date < ?
+                  AND check_out_date > ?
                 """,
-                request.getRooms(), request.getRooms(), matchedRoom.id(), request.getRooms());
-
-        int remainingRooms = Math.max(0, matchedRoom.availableRooms() - request.getRooms());
-        if (updated == 0 && matchedRoom.availableRooms() < request.getRooms()) {
-            throw new IllegalArgumentException("Hạng phòng này vừa hết chỗ trống. Quý khách vui lòng chọn hạng phòng khác.");
+                (rs, rowNum) -> {
+                    long draftId = rs.getLong("id");
+                    int draftRooms = rs.getInt("number_of_rooms");
+                    jdbcTemplate.update("""
+                            UPDATE inventory_room_inventories
+                            SET available_rooms = LEAST(total_rooms, available_rooms + ?),
+                                held_rooms = GREATEST(0, held_rooms - ?),
+                                updated_at = NOW()
+                            WHERE room_type_id = ? AND date >= ? AND date < ?
+                            """,
+                            draftRooms, draftRooms, matchedRoom.id(),
+                            java.sql.Date.valueOf(checkInDate), java.sql.Date.valueOf(checkOutDate)
+                    );
+                    return draftId;
+                },
+                resolvedUserId,
+                String.valueOf(matchedHotel.id()), matchedHotel.slug(),
+                String.valueOf(matchedRoom.id()), "room-" + matchedRoom.id(),
+                java.sql.Date.valueOf(checkOutDate),
+                java.sql.Date.valueOf(checkInDate)
+        );
+        if (!staleDraftIds.isEmpty()) {
+            String draftPlaceholders = String.join(",", Collections.nCopies(staleDraftIds.size(), "?"));
+            jdbcTemplate.update(
+                    "UPDATE booking_bookings SET status = 'CANCELLED', inventory_state = 'RELEASED', cancellation_reason = 'Thay thế bởi đơn đặt phòng mới trên MeGo AI Chat', updated_at = NOW() WHERE id IN (" + draftPlaceholders + ")",
+                    staleDraftIds.toArray()
+            );
         }
 
-        BigDecimal subtotal = matchedRoom.basePrice()
-                .multiply(BigDecimal.valueOf(nights))
-                .multiply(BigDecimal.valueOf(request.getRooms()));
-        BigDecimal tax = subtotal.multiply(new BigDecimal("0.10"));
+        Long overlappingConfirmedCount = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM booking_bookings
+                WHERE user_id = ?
+                  AND hotel_id IN (?, ?)
+                  AND room_type_id IN (?, ?)
+                  AND status IN ('AWAITING_PARTNER_CONFIRM', 'CONFIRMED', 'CHECKED_IN', 'PAYMENT_DISPUTED')
+                  AND check_in_date < ?
+                  AND check_out_date > ?
+                """,
+                Long.class,
+                resolvedUserId,
+                String.valueOf(matchedHotel.id()), matchedHotel.slug(),
+                String.valueOf(matchedRoom.id()), "room-" + matchedRoom.id(),
+                java.sql.Date.valueOf(checkOutDate),
+                java.sql.Date.valueOf(checkInDate)
+        );
+        if (overlappingConfirmedCount != null && overlappingConfirmedCount > 0) {
+            throw new IllegalArgumentException("Bạn đã có đơn đặt phòng " + matchedRoom.name() + " tại "
+                    + matchedHotel.name() + " trong khoảng ngày " + checkInDate + " đến " + checkOutDate
+                    + " đã được xác nhận. Vui lòng kiểm tra Đơn đặt phòng của tôi hoặc chọn ngày khác.");
+        }
+
+        // 2. Xác định hình thức thanh toán:
+        //    - Chuyển khoản ngân hàng / Quét mã QR (BANK_TRANSFER) -> giữ phòng 10 phút (PENDING_PAYMENT + UNPAID + HELD)
+        //      để hiển thị mã VietQR và vòng xoay giả lập tự động kiểm tra giao dịch chuyển khoản (AutoConfirmTransferJob tự xác nhận sau 15s hoặc khách xác nhận ngay).
+        //    - Ví MoMo -> thanh toán qua nền tảng MeGo xác nhận ngay (CONFIRMED + PAID + SOLD)
+        String rawMethod = request.getPaymentMethod() != null ? request.getPaymentMethod().trim() : "Ví điện tử MoMo";
+        String lowerMethod = rawMethod.toLowerCase(Locale.ROOT);
+        boolean isBankTransfer = lowerMethod.contains("chuyển khoản")
+                || lowerMethod.contains("chuyen khoan")
+                || lowerMethod.contains("bank_transfer")
+                || lowerMethod.contains("transfer")
+                || lowerMethod.contains("qr");
+
+        // 3. Khóa và kiểm tra tồn kho trên TẤT CẢ các đêm trong khoảng [checkInDate, checkOutDate)
+        BigDecimal stayPricePerRoom = BigDecimal.ZERO;
+        int minRemainingAfterBook = Integer.MAX_VALUE;
+
+        for (LocalDate d = checkInDate; d.isBefore(checkOutDate); d = d.plusDays(1)) {
+            java.sql.Date sqlDate = java.sql.Date.valueOf(d);
+            // Tự động khởi tạo dòng inventory cho ngày tương lai nếu chưa có (giống InventoryReservationService.lockNights)
+            Long rowExists = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM inventory_room_inventories WHERE room_type_id = ? AND date = ?",
+                    Long.class, matchedRoom.id(), sqlDate
+            );
+            if (rowExists == null || rowExists == 0) {
+                jdbcTemplate.update("""
+                        INSERT INTO inventory_room_inventories
+                            (room_type_id, date, total_rooms, available_rooms, held_rooms, price, closed, version, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, 0, NULL, false, 0, NOW(), NOW())
+                        """,
+                        matchedRoom.id(), sqlDate, matchedRoom.totalRooms(), matchedRoom.totalRooms()
+                );
+            }
+
+            record NightInvRow(int available, boolean closed, BigDecimal nightPrice) {}
+            List<NightInvRow> nightRows = jdbcTemplate.query("""
+                    SELECT available_rooms, closed, COALESCE(price, ?) AS eff_price
+                    FROM inventory_room_inventories
+                    WHERE room_type_id = ? AND date = ?
+                    FOR UPDATE
+                    """,
+                    (rs, rowNum) -> new NightInvRow(
+                            rs.getInt("available_rooms"),
+                            rs.getBoolean("closed"),
+                            rs.getBigDecimal("eff_price")
+                    ),
+                    matchedRoom.basePrice(), matchedRoom.id(), sqlDate
+            );
+
+            if (nightRows.isEmpty()) {
+                throw new IllegalArgumentException("Không thể kiểm tra tồn kho ngày " + d);
+            }
+            NightInvRow night = nightRows.getFirst();
+            if (night.closed()) {
+                throw new IllegalArgumentException("Hạng phòng đã ngừng bán đêm " + d + ". Vui lòng chọn ngày khác.");
+            }
+            if (night.available() < roomsQty) {
+                throw new IllegalArgumentException("Đêm " + d + " chỉ còn " + night.available()
+                        + " phòng trống. Vui lòng đổi ngày hoặc số lượng phòng.");
+            }
+
+            int updated;
+            if (isBankTransfer) {
+                updated = jdbcTemplate.update("""
+                        UPDATE inventory_room_inventories
+                        SET available_rooms = available_rooms - ?,
+                            held_rooms = held_rooms + ?,
+                            version = version + 1,
+                            updated_at = NOW()
+                        WHERE room_type_id = ? AND date = ? AND available_rooms >= ? AND closed = false
+                        """,
+                        roomsQty, roomsQty, matchedRoom.id(), sqlDate, roomsQty
+                );
+            } else {
+                updated = jdbcTemplate.update("""
+                        UPDATE inventory_room_inventories
+                        SET available_rooms = available_rooms - ?,
+                            version = version + 1,
+                            updated_at = NOW()
+                        WHERE room_type_id = ? AND date = ? AND available_rooms >= ? AND closed = false
+                        """,
+                        roomsQty, matchedRoom.id(), sqlDate, roomsQty
+                );
+            }
+            if (updated == 0) {
+                throw new IllegalArgumentException("Hạng phòng vừa hết chỗ trống cho đêm " + d + ". Vui lòng chọn hạng phòng khác.");
+            }
+            stayPricePerRoom = stayPricePerRoom.add(night.nightPrice());
+            minRemainingAfterBook = Math.min(minRemainingAfterBook, Math.max(0, night.available() - roomsQty));
+        }
+
+        if (minRemainingAfterBook == Integer.MAX_VALUE) {
+            minRemainingAfterBook = Math.max(0, matchedRoom.availableRooms() - roomsQty);
+        }
+
+        // 4. Tính tiền phòng + thuế 10% theo đúng giá từng đêm
+        BigDecimal subtotal = stayPricePerRoom.multiply(BigDecimal.valueOf(roomsQty)).setScale(0, RoundingMode.HALF_UP);
+        BigDecimal tax = subtotal.multiply(new BigDecimal("0.10")).setScale(0, RoundingMode.HALF_UP);
         BigDecimal totalAmount = subtotal.add(tax);
+        BigDecimal avgPricePerNight = stayPricePerRoom.divide(BigDecimal.valueOf(nights), 0, RoundingMode.HALF_UP);
 
         String bookingCode = "MEGO-" + LocalDate.now().getYear() + "-"
-                + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+                + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase(Locale.ROOT);
 
-        Long resolvedUserId = headerUserId;
-        if (resolvedUserId == null) {
-            var auth = SecurityContextHolder.getContext().getAuthentication();
-            if (auth != null && auth.getDetails() instanceof Long uid) {
-                resolvedUserId = uid;
-            }
-        }
+        String bookingStatus = isBankTransfer ? "PENDING_PAYMENT" : "CONFIRMED";
+        String paymentStatus = isBankTransfer ? "UNPAID" : "PAID";
+        String normalizedPaymentMethod = isBankTransfer ? "BANK_TRANSFER" : rawMethod;
+        String inventoryState = isBankTransfer ? "HELD" : "SOLD";
+        BigDecimal paidAmount = isBankTransfer ? null : totalAmount;
+        LocalDateTime now = LocalDateTime.now();
+        Timestamp holdExpiresTs = isBankTransfer ? Timestamp.valueOf(now.plusMinutes(10)) : null;
+        Timestamp confirmedTs = isBankTransfer ? null : Timestamp.valueOf(now);
+        String policyText = Boolean.TRUE.equals(matchedHotel.refundable())
+                ? "Miễn phí hủy trước " + (matchedHotel.freeCancelHours() != null ? matchedHotel.freeCancelHours() : 24) + " giờ; hoàn theo chính sách khách sạn."
+                : "Miễn phí hủy trước 3 ngày nhận phòng; sau đó áp dụng phí hủy theo quy định.";
+
+        // 5. Lưu bản ghi đơn đặt phòng thật vào bảng booking_bookings
+        final Long finalUserId = resolvedUserId;
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement("""
+                    INSERT INTO booking_bookings (
+                        booking_code, user_id, hotel_id, hotel_name, hotel_address, hotel_image_url,
+                        room_type_id, room_name, status, payment_status, payment_method,
+                        check_in_date, check_out_date, number_of_nights, number_of_rooms, number_of_guests,
+                        adults, children, price_per_night, subtotal, taxes, discount, total, paid_amount,
+                        hold_until, hold_expires_at, confirmed_at, inventory_state,
+                        reviewed, pay_at_hotel, partner_overdue_notified,
+                        contact_name, contact_email, contact_phone, guest_name, special_request,
+                        cancellation_policy, channel,
+                        bank_code, bank_name, account_no, account_name,
+                        version, created_at, updated_at
+                    ) VALUES (
+                        ?, ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?, 0, ?, ?,
+                        ?, ?, ?, ?,
+                        false, false, false,
+                        ?, ?, ?, ?, ?,
+                        ?, 'MEGO_AI_CHAT',
+                        'VCB', 'Vietcombank (MeGo)', '1903000000001', 'CONG TY MEGO',
+                        0, NOW(), NOW()
+                    )
+                    """, Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, bookingCode);
+            ps.setLong(2, finalUserId);
+            ps.setString(3, String.valueOf(matchedHotel.id()));
+            ps.setString(4, matchedHotel.name());
+            ps.setString(5, matchedHotel.address());
+            ps.setString(6, matchedRoom.imageUrl());
+            ps.setString(7, String.valueOf(matchedRoom.id()));
+            ps.setString(8, matchedRoom.name());
+            ps.setString(9, bookingStatus);
+            ps.setString(10, paymentStatus);
+            ps.setString(11, normalizedPaymentMethod);
+            ps.setDate(12, java.sql.Date.valueOf(checkInDate));
+            ps.setDate(13, java.sql.Date.valueOf(checkOutDate));
+            ps.setInt(14, (int) nights);
+            ps.setInt(15, roomsQty);
+            ps.setInt(16, request.getAdults() + request.getChildren());
+            ps.setInt(17, request.getAdults());
+            ps.setInt(18, request.getChildren());
+            ps.setBigDecimal(19, avgPricePerNight);
+            ps.setBigDecimal(20, subtotal);
+            ps.setBigDecimal(21, tax);
+            ps.setBigDecimal(22, totalAmount);
+            ps.setBigDecimal(23, paidAmount);
+            ps.setTimestamp(24, holdExpiresTs);
+            ps.setTimestamp(25, holdExpiresTs);
+            ps.setTimestamp(26, confirmedTs);
+            ps.setString(27, inventoryState);
+            ps.setString(28, request.getFullName().trim());
+            ps.setString(29, request.getEmail().trim());
+            ps.setString(30, request.getPhone().trim());
+            ps.setString(31, request.getFullName().trim());
+            ps.setString(32, request.getSpecialRequest());
+            ps.setString(33, policyText);
+            return ps;
+        }, keyHolder);
+
+        Long bookingId = keyHolder.getKey() != null ? keyHolder.getKey().longValue() : null;
+
+        // 6. Tạo thông báo chuông đồng bộ cho Customer & Partner + tích điểm MeGo Club (nếu đã thanh toán PAID)
+        recordBookingNotificationsAndLoyalty(
+                bookingId,
+                bookingCode,
+                resolvedUserId,
+                matchedHotel,
+                matchedRoom,
+                request.getFullName().trim(),
+                checkInDate,
+                checkOutDate,
+                totalAmount,
+                isBankTransfer
+        );
+
+        // 7. Ghi sự kiện Outbox
         if (outboxEventService != null) {
             outboxEventService.recordBookingConfirmed(
-                    null,
+                    bookingId,
                     bookingCode,
                     resolvedUserId,
                     matchedHotel.id(),
@@ -857,8 +1119,13 @@ public class InternalCoreService {
 
         return ChatBookingResponseDto.builder()
                 .success(true)
+                .bookingId(bookingId)
                 .bookingCode(bookingCode)
-                .message("Đặt phòng thành công.")
+                .status(bookingStatus)
+                .paymentStatus(paymentStatus)
+                .message(isBankTransfer
+                        ? "Đã giữ phòng 10 phút. Vui lòng hoàn tất chuyển khoản VietQR."
+                        : "Đặt phòng và thanh toán thành công.")
                 .hotelId(matchedHotel.slug())
                 .hotelName(matchedHotel.name())
                 .roomId(matchedRoom.frontendRoomId())
@@ -866,11 +1133,102 @@ public class InternalCoreService {
                 .checkIn(request.getCheckIn())
                 .checkOut(request.getCheckOut())
                 .nights((int) nights)
-                .rooms(request.getRooms())
-                .pricePerNight(matchedRoom.basePrice())
+                .rooms(roomsQty)
+                .pricePerNight(avgPricePerNight)
                 .totalAmount(totalAmount)
-                .remainingAvailableRooms(remainingRooms)
+                .remainingAvailableRooms(minRemainingAfterBook)
                 .build();
+    }
+
+    private void recordBookingNotificationsAndLoyalty(
+            Long bookingId,
+            String bookingCode,
+            Long userId,
+            HotelRow hotel,
+            RoomRow room,
+            String guestName,
+            LocalDate checkIn,
+            LocalDate checkOut,
+            BigDecimal totalAmount,
+            boolean isBankTransfer
+    ) {
+        try {
+            String custTitle = isBankTransfer
+                    ? "Đã tạo đơn giữ phòng #" + bookingCode
+                    : "Đặt phòng đã được xác nhận";
+            String custBody = isBankTransfer
+                    ? "Đơn đặt phòng " + hotel.name() + " (Mã: " + bookingCode + ") đang được giữ chỗ 10 phút chờ bạn xác nhận chuyển khoản."
+                    : "Đơn #" + bookingCode + " tại " + hotel.name() + " đã được xác nhận. MeGo đã nhận thanh toán của bạn.";
+
+            jdbcTemplate.update("""
+                    INSERT INTO customer_notifications (user_id, title, content, time_label, type, is_read, to_url, created_at, updated_at)
+                    VALUES (?, ?, ?, 'Vừa xong', 'booking', false, '/customer/mybookings', NOW(), NOW())
+                    """,
+                    userId, custTitle, custBody
+            );
+            jdbcTemplate.update("""
+                    INSERT INTO payment_notifications (role, target_id, type, title, body, booking_id, is_read, created_at, updated_at)
+                    VALUES ('CUSTOMER', ?, 'BOOKING_CONFIRMED', ?, ?, ?, false, NOW(), NOW())
+                    """,
+                    userId, custTitle, custBody, bookingId
+            );
+
+            // Cộng điểm MeGo Club khi thanh toán hoàn tất (1 điểm / 10.000đ giống PlatformPaymentService.awardLoyaltyPoints)
+            if (!isBankTransfer && totalAmount != null) {
+                int earnedPoints = (int) (totalAmount.longValue() / 10_000L);
+                if (earnedPoints > 0) {
+                    jdbcTemplate.update(
+                            "UPDATE auth_users SET loyalty_points = COALESCE(loyalty_points, 0) + ? WHERE id = ?",
+                            earnedPoints, userId
+                    );
+                    jdbcTemplate.update("""
+                            INSERT INTO customer_point_histories (user_id, points, reason, booking_code, created_at, updated_at)
+                            VALUES (?, ?, ?, ?, NOW(), NOW())
+                            """,
+                            userId, earnedPoints, "Tích điểm đặt phòng " + hotel.name(), bookingCode
+                    );
+                }
+            }
+
+            // Thông báo cho Partner sở hữu khách sạn
+            List<Long> partnerProfileIds = jdbcTemplate.query(
+                    "SELECT partner_profile_id FROM hotel_hotels WHERE id = ? AND partner_profile_id IS NOT NULL",
+                    (rs, rowNum) -> rs.getLong("partner_profile_id"),
+                    hotel.id()
+            );
+            if (!partnerProfileIds.isEmpty()) {
+                Long partnerProfileId = partnerProfileIds.getFirst();
+                String partnerTitle = isBankTransfer
+                        ? "Đơn đặt phòng mới #" + bookingCode
+                        : "Đơn mới #" + bookingCode + " đã thanh toán qua MeGo";
+                String partnerDesc = isBankTransfer
+                        ? "Khách hàng " + guestName + " vừa đặt giữ phòng " + room.name() + " (" + checkIn + " - " + checkOut + ") qua MeGo AI."
+                        : "Khách hàng " + guestName + " đã thanh toán đơn " + bookingCode + " qua MeGo. MeGo đang giữ tiền và sẽ đối soát sau khi khách trả phòng.";
+
+                jdbcTemplate.update("""
+                        INSERT INTO partner_notifications (partner_profile_id, hotel_id, title, description, time_label, is_read, to_url, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, 'Vừa xong', false, '/partner/bookings', NOW(), NOW())
+                        """,
+                        partnerProfileId, hotel.id(), partnerTitle, partnerDesc
+                );
+
+                List<Long> partnerUserIds = jdbcTemplate.query(
+                        "SELECT user_id FROM partner_profiles WHERE id = ? AND user_id IS NOT NULL",
+                        (rs, rowNum) -> rs.getLong("user_id"),
+                        partnerProfileId
+                );
+                if (!partnerUserIds.isEmpty()) {
+                    jdbcTemplate.update("""
+                            INSERT INTO payment_notifications (role, target_id, type, title, body, booking_id, is_read, created_at, updated_at)
+                            VALUES ('PARTNER', ?, 'BOOKING_PAID', ?, ?, ?, false, NOW(), NOW())
+                            """,
+                            partnerUserIds.getFirst(), partnerTitle, partnerDesc, bookingId
+                    );
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("[InternalCoreService] Không thể ghi thông báo/điểm thưởng phụ trợ cho đơn {}: {}", bookingCode, ex.getMessage());
+        }
     }
 
     private InternalHotelDetailDto toInternalHotelDto(

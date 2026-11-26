@@ -137,14 +137,18 @@ public class InventoryReservationService {
                 .forEach(n -> existing.add(n.getDate()));
         for (LocalDate d = checkIn; d.isBefore(checkOut); d = d.plusDays(1)) {
             if (!existing.contains(d)) {
-                inventoryRepository.saveAndFlush(RoomInventory.builder()
-                        .roomType(roomType)
-                        .date(d)
-                        .totalRooms(roomType.getTotalRooms())
-                        .availableRooms(roomType.getTotalRooms())
-                        .heldRooms(0)
-                        .closed(false)
-                        .build());
+                try {
+                    inventoryRepository.saveAndFlush(RoomInventory.builder()
+                            .roomType(roomType)
+                            .date(d)
+                            .totalRooms(roomType.getTotalRooms())
+                            .availableRooms(roomType.getTotalRooms())
+                            .heldRooms(0)
+                            .closed(false)
+                            .build());
+                } catch (Exception ex) {
+                    log.debug("[Inventory] Bản ghi ngày {} cho roomType {} đã được khởi tạo bởi giao dịch đồng thời", d, roomTypeId);
+                }
             }
         }
         return inventoryRepository.findAndLockByRoomTypeIdAndDateRange(roomTypeId, checkIn, checkOut);
