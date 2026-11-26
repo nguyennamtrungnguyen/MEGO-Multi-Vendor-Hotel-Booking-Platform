@@ -232,6 +232,8 @@ public class CustomerService {
         // Giữ phòng (khóa tồn kho) và lấy giá thật theo từng đêm
         BigDecimal stayPricePerRoom = inventoryReservationService.hold(
                 context.roomType().getId(), context.checkIn(), context.checkOut(), context.rooms());
+        redisBookingHoldService.releaseTemporaryHold(
+                user.getId(), context.roomType().getId(), context.checkIn(), context.checkOut());
         BookingAmounts amounts = calculateBookingAmounts(user, input, context, stayPricePerRoom);
 
         String bookingCode = "MEGO-" + LocalDate.now().getYear() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();

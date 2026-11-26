@@ -10,6 +10,7 @@ import com.mego.backend.customer.internal.entity.CustomerVoucher;
 import com.mego.backend.customer.internal.entity.PointHistory;
 import com.mego.backend.customer.internal.repository.CustomerVoucherRepository;
 import com.mego.backend.customer.internal.repository.PointHistoryRepository;
+import com.mego.backend.customer.internal.service.RedisBookingHoldService;
 import com.mego.backend.hotel.internal.domain.ApprovalStatus;
 import com.mego.backend.hotel.internal.entity.Hotel;
 import com.mego.backend.hotel.internal.entity.HotelPolicy;
@@ -190,6 +191,7 @@ public class BookingPaymentFlowService {
         }
 
         inventoryReservationService.hold(roomType.getId(), req.getCheckIn(), req.getCheckOut(), req.getRooms());
+        redisBookingHoldService.releaseTemporaryHold(user.getId(), roomType.getId(), req.getCheckIn(), req.getCheckOut());
 
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime holdExpiresAt = now.plusMinutes(holdMinutes);
