@@ -80,8 +80,39 @@ public class BookingHoldExpiryJob {
         for (Booking b : overdue) {
             try {
                 Booking locked = bookingRepository.findByIdForUpdate(b.getId()).orElse(null);
-                if (locked == null || locked.getStatus() != BookingStatus.AWAITING_PARTNER_CONFIRM
-                        || Boolean.TRUE.equals(locked.getPartnerOverdueNotified())) {
+                if (locked == null || locked.getStatus() != BookingStatus.AWAITING_PARTNER_CONFIRM) {
+                    continue;
+                }
+
+                // Nếu đã quá thời hạn phản hồi quá 15 phút mà đối tác vẫn chưa xác nhận: tự động hủy đơn và hoàn lại tồn phòng
+                LocalDateTime partnerRespondBy = locked.getPartnerRespondBy();
+                if (partnerRespondBy != null && now.isAfter(partnerRespondBy.plusMinutes(15))) {
+                    locked.setStatus(BookingStatus.CANCELLED);
+                    locked.setCancelReason("Quá hạn xác nhận của đối tác");
+                    locked.setCancellationReason("Đối tác khách sạn quá hạn xác nhận đặt phòng");
+                    bookingInventoryService.release(locked);
+                    bookingRepository.save(locked);
+
+                    List<PaymentRequest> pendingReqs = paymentRequestRepository.findByBookingIdAndStatusIn(
+                            locked.getId(), List.of(PaymentRequestStatus.PENDING));
+                    for (PaymentRequest pr : pendingReqs) {
+                        pr.setStatus(PaymentRequestStatus.EXPIRED);
+                        pr.setRespondedAt(now);
+                        paymentRequestRepository.save(pr);
+                    }
+
+                    notificationService.notify(
+                            NotificationRole.CUSTOMER,
+                            locked.getUserId(),
+                            "BOOKING_PARTNER_OVERDUE_CANCELLED",
+                            "Đơn đặt phòng tự động hủy do đối tác quá hạn xác nhận",
+                            "Đơn " + locked.getBookingCode() + " đã tự động hủy do đối tác không xác nhận kịp thời. Tồn phòng đã được hoàn lại.",
+                            locked.getId()
+                    );
+                    continue;
+                }
+
+                if (Boolean.TRUE.equals(locked.getPartnerOverdueNotified())) {
                     continue;
                 }
                 locked.setPartnerOverdueNotified(true);

@@ -76,6 +76,7 @@ public class BookingPaymentFlowService {
     private final UnifiedNotificationService notificationService;
     private final FileStorageService fileStorageService;
     private final PlatformPaymentService platformPaymentService;
+    private final com.mego.backend.customer.internal.service.RedisBookingHoldService redisBookingHoldService;
 
     @Value("${mego.payment.hold-minutes:10}")
     private int holdMinutes;
@@ -245,6 +246,8 @@ public class BookingPaymentFlowService {
                 .build();
 
         Booking saved = bookingRepository.save(booking);
+        redisBookingHoldService.releaseTemporaryHold(
+                user.getId(), roomType.getId(), req.getCheckIn(), req.getCheckOut());
         if (pointsUsed > 0) {
             pointHistoryRepository.save(PointHistory.builder()
                     .userId(user.getId())
@@ -444,7 +447,7 @@ public class BookingPaymentFlowService {
         String cleanReason = (reason != null && !reason.isBlank()) ? reason.trim() : "Khách hàng yêu cầu hủy";
         Long hotelIdLong = parseHotelId(booking.getHotelId());
 
-        if (booking.getStatus() == BookingStatus.PENDING_PAYMENT) {
+        if (booking.getStatus() == BookingStatus.PENDING_PAYMENT || booking.getStatus() == BookingStatus.AWAITING_PARTNER_CONFIRM) {
             booking.setStatus(BookingStatus.CANCELLED);
             booking.setCancelReason(cleanReason);
             booking.setCancellationReason(cleanReason);

@@ -282,6 +282,8 @@ public class PartnerBookingService {
             });
         }
 
+        bookingInventoryService.releaseOnCheckout(b, LocalDate.now());
+
         bookingRepository.save(b);
         recordEvent(b.getId(), "Khách sạn", "Khách đã trả phòng hoàn tất");
         eventPublisher.publishEvent(new BookingDecisionEvent(
@@ -433,6 +435,8 @@ public class PartnerBookingService {
         b.setStatus(BookingStatus.NO_SHOW);
         b.setNoShowAt(LocalDateTime.now());
         b.setCancellationNote(note);
+
+        bookingInventoryService.release(b);
 
         bookingRepository.save(b);
         recordEvent(b.getId(), "Khách sạn", "Ghi nhận khách không đến (No-show)");
