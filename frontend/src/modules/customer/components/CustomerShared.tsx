@@ -149,6 +149,7 @@ export function AccountLayout({ children }: { children: ReactNode }) {
           <div className="px-4 pb-4 text-center">
             <img
               src={
+                user?.avatar ||
                 profile?.avatarUrl ||
                 "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=160&q=80"
               }
@@ -156,7 +157,7 @@ export function AccountLayout({ children }: { children: ReactNode }) {
               className="mx-auto -mt-8 h-16 w-16 rounded-full border-4 border-white object-cover"
             />
             <p className="mt-1 font-bold">
-              {profile?.fullName || "Tài khoản MeGo"}
+              {user?.name || profile?.fullName || "Tài khoản MeGo"}
             </p>
             <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
               ⭐ MEGO CLUB MEMBER

@@ -57,6 +57,7 @@ export interface AuthResponse {
   role: BackendRole;
   email: string;
   fullName: string;
+  avatarUrl?: string;
   /** Trạng thái tài khoản / hồ sơ đối tác (PENDING | APPROVED | REJECTED) */
   status?: PartnerApprovalStatus | string;
   approvalStatus?: PartnerApprovalStatus;
@@ -221,6 +222,7 @@ export const AuthService = {
       id: res.email,
       name: res.fullName,
       email: res.email,
+      avatar: res.avatarUrl,
       role: res.role,
       ...(res.role === "PARTNER" ? { approvalStatus: normalizeApprovalStatus(res) } : {}),
     };
