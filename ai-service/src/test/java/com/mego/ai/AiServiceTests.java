@@ -69,6 +69,12 @@ class AiServiceTests {
     private ConversationRepository conversationRepository;
 
     @Autowired
+    private ConversationService conversationService;
+
+    @Autowired
+    private RedisConversationMemoryService memoryService;
+
+    @Autowired
     private ChatMessageRepository chatMessageRepository;
 
     @Autowired
@@ -277,6 +283,75 @@ class AiServiceTests {
         assertThat(resp.isSuccess()).isTrue();
         assertThat(resp.getBookingCode()).isEqualTo("MEGO-2026-AI8888");
         assertThat(capturedUserId.get()).isEqualTo(88L);
+    }
+
+    @Test
+    void shouldIsolateConversationsAndRedisKeysByRoleAndIgnoreBodyRole() {
+        when(coreBusinessClient.fetchRealtimeContext(any())).thenReturn(
+                CoreRealtimeContextResponse.builder()
+                        .verifiedContext("Furama Resort Đà Nẵng còn trống 4 phòng.")
+                        .hotels(List.of(sampleFuramaHotel()))
+                        .fallback(false)
+                        .build()
+        );
+
+        // 1. Kiểm tra định dạng Redis key: chat:{role}:{userId}:{conversationId}
+        assertThat(memoryService.buildRedisKey("CUSTOMER", 42L, "conv-abc"))
+                .isEqualTo("chat:CUSTOMER:42:conv-abc");
+        assertThat(memoryService.buildRedisKey("PARTNER", 42L, "conv-abc"))
+                .isEqualTo("chat:PARTNER:42:conv-abc");
+        assertThat(memoryService.buildRedisKey("ADMIN", 1L, "conv-xyz"))
+                .isEqualTo("chat:ADMIN:1:conv-xyz");
+
+        // 2. Tạo hội thoại bằng CUSTOMER (cố tình gửi role="ADMIN" trong body -> phải bị bỏ qua, lấy CUSTOMER từ X-User-Role)
+        ChatRequestDto customerReq = ChatRequestDto.builder()
+                .message("Tôi muốn tìm khách sạn Đà Nẵng")
+                .role("ADMIN")
+                .language("vi")
+                .build();
+        ChatResponseDto customerResp = chatController
+                .chat(42L, "CUSTOMER", null, "sess-42", customerReq)
+                .getBody();
+        assertThat(customerResp).isNotNull();
+        String customerConvId = customerResp.getConversationId();
+        ConversationEntity savedCustomerConv = conversationRepository.findById(customerConvId).orElseThrow();
+        assertThat(savedCustomerConv.getRole()).isEqualTo("CUSTOMER");
+        assertThat(savedCustomerConv.getOwnerPartnerId()).isNull();
+
+        // 3. Cùng userId=42 nhưng gửi với X-User-Role=PARTNER, X-Partner-Id=505 và cố truyền conversationId của CUSTOMER
+        ChatRequestDto partnerReq = ChatRequestDto.builder()
+                .conversationId(customerConvId)
+                .message("Thống kê khách sạn của tôi")
+                .role("CUSTOMER")
+                .language("vi")
+                .build();
+        ChatResponseDto partnerResp = chatController
+                .chat(42L, "PARTNER", 505L, "sess-42", partnerReq)
+                .getBody();
+        assertThat(partnerResp).isNotNull();
+        String partnerConvId = partnerResp.getConversationId();
+
+        // Không được phép ghi đè hoặc dùng chung conversationId của CUSTOMER
+        assertThat(partnerConvId).isNotEqualTo(customerConvId);
+        ConversationEntity savedPartnerConv = conversationRepository.findById(partnerConvId).orElseThrow();
+        assertThat(savedPartnerConv.getRole()).isEqualTo("PARTNER");
+        assertThat(savedPartnerConv.getOwnerPartnerId()).isEqualTo(505L);
+
+        // 4. Kiểm tra không đọc chéo được giữa CUSTOMER và PARTNER
+        assertThat(conversationService.findConversationByIdForUserAndRole(customerConvId, 42L, "PARTNER")).isEmpty();
+        assertThat(conversationService.findConversationByIdForUserAndRole(partnerConvId, 42L, "CUSTOMER")).isEmpty();
+        assertThat(memoryService.getRecentMessages("PARTNER", 42L, customerConvId)).isEmpty();
+        assertThat(memoryService.getRecentMessages("CUSTOMER", 42L, partnerConvId)).isEmpty();
+
+        assertThat(chatController.listConversations(42L, "CUSTOMER").getBody())
+                .extracting(ConversationEntity::getId)
+                .containsExactly(customerConvId);
+        assertThat(chatController.listConversations(42L, "PARTNER").getBody())
+                .extracting(ConversationEntity::getId)
+                .containsExactly(partnerConvId);
+
+        assertThatThrownBy(() -> chatController.getConversationMessages(customerConvId, 42L, "PARTNER"))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
 
     @Test

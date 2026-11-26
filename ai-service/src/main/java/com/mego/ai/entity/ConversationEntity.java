@@ -32,9 +32,12 @@ public class ConversationEntity {
     @Column(name = "title", length = 255)
     private String title;
 
-    @Column(name = "role", length = 32)
+    @Column(name = "role", length = 32, nullable = false)
     @Builder.Default
-    private String role = "GUEST";
+    private String role = "CUSTOMER";
+
+    @Column(name = "owner_partner_id")
+    private Long ownerPartnerId;
 
     @Column(name = "language", length = 16)
     @Builder.Default

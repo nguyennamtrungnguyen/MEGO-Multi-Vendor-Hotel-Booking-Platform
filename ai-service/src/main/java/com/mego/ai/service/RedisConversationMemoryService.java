@@ -24,18 +24,17 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Quản lý lịch sử hội thoại 2 tầng:
+ * Quản lý lịch sử hội thoại 2 tầng tách biệt theo role:
  * - PostgreSQL (`chat_messages`): Lưu trữ lâu dài toàn bộ lịch sử hội thoại.
- * - Redis (`ai:conv:recent:{conversationId}`): Lưu N tin nhắn gần nhất để truy xuất nhanh làm context RAG.
+ * - Redis (`chat:{role}:{userId}:{conversationId}`): Lưu N tin nhắn gần nhất để truy xuất nhanh làm context RAG.
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class RedisConversationMemoryService {
 
-    private static final String REDIS_KEY_PREFIX = "ai:conv:recent:";
-
     private final ChatMessageRepository chatMessageRepository;
+    private final ConversationService conversationService;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -45,22 +44,31 @@ public class RedisConversationMemoryService {
     @Value("${ai.memory.recent-messages-ttl-hours:24}")
     private long recentMessagesTtlHours;
 
+    /**
+     * Sinh Redis key theo chuẩn {@code chat:{role}:{userId}:{conversationId}}.
+     */
+    public String buildRedisKey(String conversationRole, Long userId, String conversationId) {
+        String normalizedRole = ConversationService.normalizeRole(conversationRole);
+        String userSegment = (userId != null) ? String.valueOf(userId) : "guest";
+        return String.format("chat:%s:%s:%s", normalizedRole, userSegment, conversationId.trim());
+    }
+
     @Transactional
-    public void appendMessage(String conversationId, String role, String content) {
+    public void appendMessage(String conversationRole, Long userId, String conversationId, String senderRole, String content) {
         if (conversationId == null || conversationId.isBlank() || content == null || content.isBlank()) {
             return;
         }
 
         // 1. Lưu lâu dài vào PostgreSQL
         ChatMessageEntity saved = chatMessageRepository.save(ChatMessageEntity.builder()
-                .conversationId(conversationId)
-                .role(role)
+                .conversationId(conversationId.trim())
+                .role(senderRole)
                 .content(content)
                 .createdAt(Instant.now())
                 .build());
 
-        // 2. Cập nhật danh sách N tin nhắn gần nhất trong Redis
-        String redisKey = REDIS_KEY_PREFIX + conversationId;
+        // 2. Cập nhật danh sách N tin nhắn gần nhất trong Redis với key chat:{role}:{userId}:{conversationId}
+        String redisKey = buildRedisKey(conversationRole, userId, conversationId);
         try {
             ChatHistoryItemDto item = ChatHistoryItemDto.builder()
                     .role(saved.getRole())
@@ -72,19 +80,24 @@ public class RedisConversationMemoryService {
             redisTemplate.opsForList().trim(redisKey, -limit, -1);
             redisTemplate.expire(redisKey, Duration.ofHours(Math.max(1, recentMessagesTtlHours)));
         } catch (Exception ex) {
-            log.debug("[RedisConversationMemory] Không thể ghi cache Redis cho conversationId={} ({}), đã lưu an toàn vào PostgreSQL.",
-                    conversationId, ex.getMessage());
+            log.debug("[RedisConversationMemory] Không thể ghi cache Redis cho key={} ({}), đã lưu an toàn vào PostgreSQL.",
+                    redisKey, ex.getMessage());
         }
     }
 
     @Transactional(readOnly = true)
-    public List<ChatHistoryItemDto> getRecentMessages(String conversationId) {
+    public List<ChatHistoryItemDto> getRecentMessages(String conversationRole, Long userId, String conversationId) {
         if (conversationId == null || conversationId.isBlank()) {
             return List.of();
         }
 
+        // Kiểm tra quyền sở hữu hội thoại theo cả userId và role trước khi đọc
+        if (conversationService.findConversationByIdForUserAndRole(conversationId, userId, conversationRole).isEmpty()) {
+            return List.of();
+        }
+
         int limit = Math.max(2, maxRecentMessages);
-        String redisKey = REDIS_KEY_PREFIX + conversationId;
+        String redisKey = buildRedisKey(conversationRole, userId, conversationId);
 
         // 1. Đọc từ Redis trước
         try {
@@ -97,14 +110,14 @@ public class RedisConversationMemoryService {
                 return cached;
             }
         } catch (Exception ex) {
-            log.debug("[RedisConversationMemory] Fallback sang PostgreSQL cho conversationId={}: {}",
-                    conversationId, ex.getMessage());
+            log.debug("[RedisConversationMemory] Fallback sang PostgreSQL cho key={}: {}",
+                    redisKey, ex.getMessage());
         }
 
         // 2. Fallback: đọc N tin nhắn mới nhất từ PostgreSQL và nạp lại vào Redis
         List<ChatMessageEntity> dbMessages = new ArrayList<>(
                 chatMessageRepository.findByConversationIdOrderByCreatedAtDesc(
-                        conversationId, PageRequest.of(0, limit))
+                        conversationId.trim(), PageRequest.of(0, limit))
         );
         Collections.reverse(dbMessages);
 

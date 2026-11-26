@@ -59,27 +59,41 @@ public class AiChatService {
             String headerUserRole,
             String headerSessionId
     ) {
+        return processChat(request, headerUserId, headerUserRole, null, headerSessionId);
+    }
+
+    public ChatResponseDto processChat(
+            ChatRequestDto request,
+            Long headerUserId,
+            String headerUserRole,
+            Long headerPartnerId,
+            String headerSessionId
+    ) {
         String userMessage = request.getMessage() != null ? request.getMessage().trim() : "";
-        String effectiveRole = (headerUserRole != null && !headerUserRole.isBlank())
-                ? headerUserRole.trim().toUpperCase(Locale.ROOT)
-                : (request.getRole() != null ? request.getRole().trim().toUpperCase(Locale.ROOT) : "GUEST");
+        // BẮT BUỘC lấy role từ header X-User-Role do API Gateway gắn (tuyệt đối không đọc từ request body)
+        String effectiveRole = ConversationService.normalizeRole(headerUserRole);
         String language = "en".equalsIgnoreCase(request.getLanguage()) ? "en" : "vi";
         String sessionId = (request.getSessionId() != null && !request.getSessionId().isBlank())
                 ? request.getSessionId()
                 : headerSessionId;
 
-        // 1. Khởi tạo hoặc lấy Conversation trong PostgreSQL
+        // 1. Khởi tạo hoặc lấy Conversation trong PostgreSQL (lọc chặt theo userId và role)
         ConversationEntity conversation = conversationService.resolveOrCreateConversation(
                 request.getConversationId(),
                 headerUserId,
+                headerPartnerId,
                 sessionId,
                 effectiveRole,
                 language,
                 userMessage
         );
 
-        // 2. Lấy N tin nhắn gần nhất từ Redis (hoặc fallback từ PostgreSQL)
-        List<ChatHistoryItemDto> recentHistory = memoryService.getRecentMessages(conversation.getId());
+        // 2. Lấy N tin nhắn gần nhất từ Redis key chat:{role}:{userId}:{conversationId} (hoặc fallback từ PostgreSQL)
+        List<ChatHistoryItemDto> recentHistory = memoryService.getRecentMessages(
+                effectiveRole,
+                headerUserId,
+                conversation.getId()
+        );
         if (recentHistory.isEmpty() && request.getHistory() != null && !request.getHistory().isEmpty()) {
             recentHistory = request.getHistory();
         }
@@ -127,9 +141,9 @@ public class AiChatService {
 
         String cleanedReply = cleanAiText(replyText);
 
-        // 6. Lưu tin nhắn user & assistant vào PostgreSQL + Redis (N tin nhắn gần nhất)
-        memoryService.appendMessage(conversation.getId(), "user", userMessage);
-        memoryService.appendMessage(conversation.getId(), "assistant", cleanedReply);
+        // 6. Lưu tin nhắn user & assistant vào PostgreSQL + Redis (chat:{role}:{userId}:{conversationId})
+        memoryService.appendMessage(effectiveRole, headerUserId, conversation.getId(), "user", userMessage);
+        memoryService.appendMessage(effectiveRole, headerUserId, conversation.getId(), "assistant", cleanedReply);
 
         return ChatResponseDto.builder()
                 .reply(cleanedReply)
