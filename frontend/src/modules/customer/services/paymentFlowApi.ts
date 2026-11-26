@@ -61,6 +61,10 @@ export interface CreateBankTransferBookingRequest {
   children: number;
   guestName: string;
   guestPhone: string;
+  guestCitizenId?: string;
+  bookerName?: string;
+  bookerPhone?: string;
+  bookerCitizenId?: string;
   guestEmail?: string;
   specialRequest?: string;
   expectedArrival?: string;

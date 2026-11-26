@@ -301,25 +301,37 @@ export default function BookingForm() {
   };
   const submit = async () => {
     if (!room || !profile) return;
-    if (
-      !name.trim() ||
-      !email.includes("@") ||
-      !/^\+?\d[\d\s.-]{7,14}$/.test(phone) ||
-      !/^\d{9}(\d{3})?$/.test(citizenId.replace(/\s/g, ""))
-    ) {
-      setFormError(
-        "Vui lòng kiểm tra họ tên, email, số điện thoại và CCCD/hộ chiếu.",
-      );
+    const vnPhoneRegex = /^(0|\+84)(3|5|7|8|9)\d{8}$/;
+    const cccdRegex = /^\d{12}$/;
+    const cleanBookerPhone = phone.replace(/[\s.-]/g, "");
+    const cleanBookerCccd = citizenId.replace(/\s/g, "");
+    if (!name.trim() || !email.includes("@")) {
+      setFormError("Vui lòng nhập đầy đủ họ tên và email hợp lệ của người đặt.");
       return;
     }
-    if (
-      guestType === "other" &&
-      (!accompanyingGuest.trim() ||
-        !/^\+?\d[\d\s.-]{7,14}$/.test(accompanyingPhone) ||
-        !/^\d{9}(\d{3})?$/.test(accompanyingCitizenId.replace(/\s/g, "")))
-    ) {
-      setFormError("Vui lòng điền đúng thông tin khách lưu trú.");
+    if (!vnPhoneRegex.test(cleanBookerPhone)) {
+      setFormError("Số điện thoại người đặt không đúng định dạng Việt Nam (10 số, bắt đầu bằng 03/05/07/08/09 hoặc +84).");
       return;
+    }
+    if (!cccdRegex.test(cleanBookerCccd)) {
+      setFormError("Số CCCD người đặt phải gồm đúng 12 chữ số.");
+      return;
+    }
+    if (guestType === "other") {
+      const cleanGuestPhone = accompanyingPhone.replace(/[\s.-]/g, "");
+      const cleanGuestCccd = accompanyingCitizenId.replace(/\s/g, "");
+      if (!accompanyingGuest.trim()) {
+        setFormError("Vui lòng nhập họ tên người lưu trú.");
+        return;
+      }
+      if (!vnPhoneRegex.test(cleanGuestPhone)) {
+        setFormError("Số điện thoại người lưu trú không đúng định dạng Việt Nam (10 số, bắt đầu bằng 03/05/07/08/09 hoặc +84).");
+        return;
+      }
+      if (!cccdRegex.test(cleanGuestCccd)) {
+        setFormError("Số CCCD người lưu trú phải gồm đúng 12 chữ số.");
+        return;
+      }
     }
     if (!agreed) {
       setFormError("Vui lòng đồng ý với chính sách đặt và hủy phòng.");
@@ -328,6 +340,14 @@ export default function BookingForm() {
     setSaving(true);
     setFormError("");
     try {
+      const guestFullName =
+        guestType === "other" ? accompanyingGuest.trim() : name.trim();
+      const guestPhoneValue =
+        guestType === "other" ? accompanyingPhone.trim() : phone.trim();
+      const guestCccdValue =
+        guestType === "other"
+          ? accompanyingCitizenId.replace(/\s/g, "")
+          : cleanBookerCccd;
       const booking = await createBankTransferBooking({
         hotelId: room.hotelId,
         roomTypeId: room.roomTypeId,
@@ -336,9 +356,12 @@ export default function BookingForm() {
         rooms: selection.rooms,
         adults: selection.adults,
         children: selection.children,
-        guestName:
-          guestType === "other" ? accompanyingGuest.trim() : name.trim(),
-        guestPhone: guestType === "other" ? accompanyingPhone.trim() : phone.trim(),
+        bookerName: name.trim(),
+        bookerPhone: phone.trim(),
+        bookerCitizenId: cleanBookerCccd,
+        guestName: guestFullName,
+        guestPhone: guestPhoneValue,
+        guestCitizenId: guestCccdValue,
         guestEmail: email.trim(),
         specialRequest: [...selectedRequests, specialRequest]
           .filter(Boolean)
@@ -351,10 +374,6 @@ export default function BookingForm() {
         total,
       });
       if (state.extraRooms?.length) {
-        const guestFullName =
-          guestType === "other" ? accompanyingGuest.trim() : name.trim();
-        const guestPhoneValue =
-          guestType === "other" ? accompanyingPhone.trim() : phone.trim();
         const guestEmailValue = email.trim();
         const specialRequestValue = [...selectedRequests, specialRequest]
           .filter(Boolean)
@@ -370,8 +389,12 @@ export default function BookingForm() {
             rooms: extra.rooms,
             adults: extra.adults,
             children: 0,
+            bookerName: name.trim(),
+            bookerPhone: phone.trim(),
+            bookerCitizenId: cleanBookerCccd,
             guestName: guestFullName,
             guestPhone: guestPhoneValue,
+            guestCitizenId: guestCccdValue,
             guestEmail: guestEmailValue,
             specialRequest: specialRequestValue,
             promoCode: extra.promotionCode || undefined,
@@ -557,7 +580,14 @@ export default function BookingForm() {
                 />
                 <ChoiceCard
                   active={guestType === "other"}
-                  onClick={() => setGuestType("other")}
+                  onClick={() => {
+                    if (guestType !== "other") {
+                      setAccompanyingGuest("");
+                      setAccompanyingPhone("");
+                      setAccompanyingCitizenId("");
+                    }
+                    setGuestType("other");
+                  }}
                   title="Đặt phòng hộ người khác"
                   description="Cần điền thêm thông tin khách"
                 />
