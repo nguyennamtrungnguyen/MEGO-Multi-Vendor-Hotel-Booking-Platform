@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { SEARCH_SUGGESTION_TAGS } from "../../data/homeData";
 import { useAppSelector } from "../../../../stores/store";
 
@@ -10,6 +11,7 @@ interface HotelSearchFormProps {
 export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
   className = "",
 }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
 
@@ -111,10 +113,10 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
               <path d="M8 10V7a4 4 0 018 0v3" strokeWidth="2" strokeLinecap="round" />
               <path d="M12 14v3" strokeWidth="2" strokeLinecap="round" />
             </svg>
-            <span className="truncate">Vui lòng đăng nhập để đặt phòng và nhận ưu đãi độc quyền</span>
+            <span className="truncate">{t("home.search.loginNotice")}</span>
           </div>
           <button type="button" onClick={() => navigate("/login")} className="shrink-0 font-semibold text-[#1677FF] dark:text-[var(--brand-primary)] hover:underline">
-            Đăng nhập ngay
+            {t("home.search.loginNow")}
           </button>
         </div>
         )}
@@ -130,8 +132,8 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
               </svg>
             </span>
             <div className="min-w-0 flex-1">
-              <label htmlFor="search-destination" className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-wide leading-tight text-slate-600">Điểm đến hoặc khách sạn</label>
-              <input id="search-destination" type="text" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Bạn muốn đi đâu?" className="mt-0.5 w-full min-w-0 bg-transparent text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none" />
+              <label htmlFor="search-destination" className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-wide leading-tight text-slate-600">{t("home.search.destinationLabel")}</label>
+              <input id="search-destination" type="text" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={t("home.search.destinationPlaceholder")} className="mt-0.5 w-full min-w-0 bg-transparent text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none" />
             </div>
           </div>
 
@@ -145,11 +147,11 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
             </span>
             <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
               <div className="min-w-0">
-                <label htmlFor="checkin-date" className="block text-[9px] sm:text-[10px] font-bold uppercase leading-tight text-slate-600">Nhận phòng</label>
+                <label htmlFor="checkin-date" className="block text-[9px] sm:text-[10px] font-bold uppercase leading-tight text-slate-600">{t("home.search.checkIn")}</label>
                 <input id="checkin-date" type="date" min={defaultCheckIn} value={checkIn} onChange={(e) => handleCheckInChange(e.target.value)} className="mt-0.5 w-full min-w-0 bg-transparent text-[11px] sm:text-xs font-semibold text-slate-900 focus:outline-none cursor-pointer" />
               </div>
               <div className="min-w-0 border-l border-indigo-200 pl-2">
-                <label htmlFor="checkout-date" className="block text-[9px] sm:text-[10px] font-bold uppercase leading-tight text-slate-600">Trả phòng</label>
+                <label htmlFor="checkout-date" className="block text-[9px] sm:text-[10px] font-bold uppercase leading-tight text-slate-600">{t("home.search.checkOut")}</label>
                 <input id="checkout-date" type="date" min={checkIn} value={checkOut} onChange={(e) => setCheckOut(e.target.value)} className="mt-0.5 w-full min-w-0 bg-transparent text-[11px] sm:text-xs font-semibold text-slate-900 focus:outline-none cursor-pointer" />
               </div>
             </div>
@@ -164,8 +166,8 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
                 </svg>
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[9px] sm:text-[10px] font-bold uppercase leading-tight text-slate-600">Số khách & phòng</span>
-                <span className="mt-0.5 block truncate text-xs sm:text-sm font-semibold text-slate-900">{guests} người lớn, {rooms} phòng</span>
+                <span className="block text-[9px] sm:text-[10px] font-bold uppercase leading-tight text-slate-600">{t("home.search.guestsRooms")}</span>
+                <span className="mt-0.5 block truncate text-xs sm:text-sm font-semibold text-slate-900">{t("home.search.guestsRoomsSummary", { guests, rooms })}</span>
               </span>
             </button>
 
@@ -180,8 +182,8 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-xs font-bold" style={{ color: "var(--text-primary)" }}>Số khách</p>
-                      <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>Từ 1 tuổi trở lên</p>
+                      <p className="text-xs font-bold" style={{ color: "var(--text-primary)" }}>{t("home.search.guestsTitle")}</p>
+                      <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>{t("home.search.guestsHint")}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -220,8 +222,8 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
                     style={{ borderColor: "var(--border-light)" }}
                   >
                     <div>
-                      <p className="text-xs font-bold" style={{ color: "var(--text-primary)" }}>Số phòng</p>
-                      <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>Tối đa 10 phòng</p>
+                      <p className="text-xs font-bold" style={{ color: "var(--text-primary)" }}>{t("home.search.roomsTitle")}</p>
+                      <p className="text-[10px]" style={{ color: "var(--text-muted)" }}>{t("home.search.roomsHint")}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -255,7 +257,7 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
                       </button>
                     </div>
                   </div>
-                  <button type="button" onClick={() => setIsGuestPopoverOpen(false)} className="w-full rounded-lg bg-blue-50 py-1.5 text-xs font-bold text-[#1677FF] hover:bg-blue-100">Xong</button>
+                  <button type="button" onClick={() => setIsGuestPopoverOpen(false)} className="w-full rounded-lg bg-blue-50 py-1.5 text-xs font-bold text-[#1677FF] hover:bg-blue-100">{t("home.search.done")}</button>
                 </div>
               </div>
             )}
@@ -266,7 +268,7 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
             <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
-            <span>Tìm kiếm</span>
+            <span>{t("home.search.searchBtn")}</span>
           </button>
         </div>
 
@@ -274,16 +276,16 @@ export const HotelSearchForm: React.FC<HotelSearchFormProps> = ({
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]">
           <span className="mr-0.5 flex items-center gap-1 font-medium text-slate-600">
             <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h10M4 18h6" /></svg>
-            Gợi ý nhanh:
+            {t("home.search.quickSuggestions")}
           </span>
           {/* MeGo AI Smart Search Pill */}
           <button
             type="button"
-            onClick={() => navigate('/hotels?aiQuery=' + encodeURIComponent('Resort view biển lãng mạn'))}
+            onClick={() => navigate('/hotels?aiQuery=' + encodeURIComponent(t("home.search.aiDefaultQuery")))}
             className="rounded-full border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 px-3 py-1 font-semibold text-[#1677FF] hover:from-blue-100 hover:to-indigo-100 flex items-center gap-1.5 shadow-xs transition-all cursor-pointer mr-1"
           >
             <span className="text-amber-500">✨</span>
-            <span>Tìm kiếm thông minh với MeGo AI</span>
+            <span>{t("home.search.aiSearch")}</span>
           </button>
           {SEARCH_SUGGESTION_TAGS.map((tag) => {
             const isSelected = activeTag === tag.query;

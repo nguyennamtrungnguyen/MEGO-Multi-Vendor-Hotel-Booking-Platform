@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import CurrencyDropdown from "./LanguageDropdown";
 import SupportPopover from "./SupportPopover";
 import NotificationPopover from "./NotificationPopover";
@@ -12,6 +13,7 @@ interface HeaderActionsProps {
 }
 
 export const HeaderActions: React.FC<HeaderActionsProps> = ({ className = "" }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
@@ -67,7 +69,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ className = "" }) 
             className="inline-flex items-center justify-center px-3.5 py-1.5 text-[13.5px] font-semibold text-[#1677FF] bg-white border border-[#1677FF]/40 hover:bg-blue-50/70 hover:border-[#1677FF] rounded-[10px] transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 whitespace-nowrap active:scale-[0.98]
               dark:bg-[var(--bg-surface)] dark:text-[var(--brand-primary)] dark:border-[var(--brand-primary)]/40 dark:hover:bg-[var(--brand-primary-bg)]"
           >
-            Đăng nhập
+            {t("header.actions.login")}
           </Link>
 
           {/* Nút Đối tác */}
@@ -76,7 +78,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ className = "" }) 
             className="inline-flex items-center justify-center px-4 py-1.5 text-[13.5px] font-semibold text-white bg-[#1677FF] hover:bg-[#0f62d4] active:bg-[#0950b7] rounded-[10px] shadow-xs hover:shadow transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 whitespace-nowrap active:scale-[0.98]
               dark:bg-[var(--brand-primary)] dark:hover:bg-[var(--brand-primary-hover)]"
           >
-            Đối tác
+            {t("header.actions.partner")}
           </Link>
         </div>
       ) : (
@@ -90,7 +92,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ className = "" }) 
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M9 10h.01M15 10h.01" />
             </svg>
-            <span className="hidden sm:inline">Quản lý khách sạn</span>
+            <span className="hidden sm:inline">{t("header.actions.manageHotel")}</span>
           </Link>
         )}
         {/* Khu vực tài khoản khi ĐÃ ĐĂNG NHẬP */}
@@ -115,7 +117,7 @@ export const HeaderActions: React.FC<HeaderActionsProps> = ({ className = "" }) 
               </div>
             )}
             <span className="text-[13px] font-semibold text-gray-800 max-w-[100px] truncate hidden md:inline-block dark:text-[var(--text-primary)]">
-              {user?.name || "Tài khoản"}
+              {user?.name || t("header.actions.account")}
             </span>
             <svg
               className={`w-3.5 h-3.5 text-gray-400 transition-transform ${

@@ -1,7 +1,15 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { NAV_ITEMS } from "./headerData";
 import type { NavItem } from "./types";
+
+const NAV_LABEL_KEYS: Record<string, string> = {
+  explore: "header.nav.explore",
+  hotels: "header.nav.hotels",
+  offers: "header.nav.offers",
+  "my-bookings": "header.nav.myBookings",
+};
 
 interface HeaderNavProps {
   className?: string;
@@ -12,6 +20,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   className = "",
   items = NAV_ITEMS,
 }) => {
+  const { t } = useTranslation();
   return (
     <nav
       aria-label="Điều hướng chính"
@@ -32,7 +41,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
         >
           {({ isActive }) => (
             <>
-              <span>{item.label}</span>
+              <span>{NAV_LABEL_KEYS[item.id] ? t(NAV_LABEL_KEYS[item.id]) : item.label}</span>
               {isActive && (
                 <span
                   className="absolute bottom-0 left-2.5 right-2.5 lg:left-3 lg:right-3 h-[2.5px] bg-[#1677FF] rounded-full transition-all duration-200 dark:bg-[var(--brand-primary)]"
