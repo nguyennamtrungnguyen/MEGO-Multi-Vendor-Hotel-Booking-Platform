@@ -360,17 +360,17 @@ public class CustomerService {
 
     private BookingAmounts calculateBookingAmounts(User user, CheckoutInputDto input,
                                                     CheckoutContext context, BigDecimal stayPricePerRoom) {
-        BigDecimal subtotal = stayPricePerRoom.multiply(BigDecimal.valueOf(context.rooms()));
+        BigDecimal subtotal = stayPricePerRoom.multiply(BigDecimal.valueOf(context.rooms())).setScale(0, RoundingMode.HALF_UP);
         BigDecimal taxes = subtotal.multiply(TAX_RATE).setScale(0, RoundingMode.HALF_UP);
-        AppliedPromotion promotion = resolvePromotion(input.getPromoCode(), context, subtotal);
+        AppliedPromotion promotion = resolvePromotion(user.getId(), input.getPromoCode(), context, subtotal);
 
         boolean usePoints = Boolean.TRUE.equals(input.getUseMeGoPoints());
         if (usePoints && user.getLoyaltyPoints() < POINTS_PER_USE) {
             throw new BadRequestException("Bạn không đủ " + POINTS_PER_USE + " điểm MeGo Club.");
         }
         BigDecimal pointsDiscount = usePoints ? POINTS_DISCOUNT : BigDecimal.ZERO;
-        BigDecimal discount = promotion.discount().add(pointsDiscount);
-        BigDecimal total = subtotal.add(taxes).subtract(discount).max(BigDecimal.ZERO);
+        BigDecimal discount = promotion.discount().add(pointsDiscount).setScale(0, RoundingMode.HALF_UP);
+        BigDecimal total = subtotal.add(taxes).subtract(discount).max(BigDecimal.ZERO).setScale(0, RoundingMode.HALF_UP);
         BigDecimal pricePerNight = stayPricePerRoom.divide(
                 BigDecimal.valueOf(context.nights()), 0, RoundingMode.HALF_UP);
         return new BookingAmounts(
@@ -762,11 +762,29 @@ public class CustomerService {
         return v;
     }
 
-    private AppliedPromotion resolvePromotion(String rawCode, CheckoutContext context, BigDecimal subtotal) {
+    private AppliedPromotion resolvePromotion(Long userId, String rawCode, CheckoutContext context, BigDecimal subtotal) {
         if (rawCode == null || rawCode.isBlank()) {
             return new AppliedPromotion(null, BigDecimal.ZERO);
         }
         String code = rawCode.trim().toUpperCase(Locale.ROOT);
+        if (userId != null) {
+            Optional<CustomerVoucher> personalOpt = voucherRepository.findByUserIdAndCode(userId, code);
+            if (personalOpt.isPresent()) {
+                CustomerVoucher personal = personalOpt.get();
+                if (!"ACTIVE".equalsIgnoreCase(personal.getStatus())) {
+                    throw new BadRequestException("Mã ưu đãi này đã được sử dụng hoặc không còn hiệu lực.");
+                }
+                if (personal.getExpiresAt() != null && personal.getExpiresAt().isBefore(LocalDateTime.now())) {
+                    throw new BadRequestException("Mã ưu đãi này đã hết hạn.");
+                }
+                BigDecimal disc = personal.getDiscount() != null ? personal.getDiscount() : BigDecimal.ZERO;
+                long minOrder = disc.longValue() >= 300_000 ? 3_500_000L : disc.longValue() >= 150_000 ? 2_000_000L : disc.longValue() >= 50_000 ? 1_000_000L : 0L;
+                if (subtotal.longValue() < minOrder) {
+                    throw new BadRequestException("Mã ưu đãi này áp dụng cho đơn từ " + String.format("%,d", minOrder).replace(',', '.') + "₫.");
+                }
+                return new AppliedPromotion(personal.getCode(), disc.min(subtotal).setScale(0, RoundingMode.HALF_UP));
+            }
+        }
         PromotionVoucher voucher = resolveVoucher(
                 code, context.hotel(), context.roomType(), context.checkIn(), (int) context.nights(), subtotal);
         if (voucher != null) {

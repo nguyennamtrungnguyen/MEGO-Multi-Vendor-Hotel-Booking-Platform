@@ -190,18 +190,20 @@ export default function BookingForm() {
           await saveBookingSelection({ ...selection, holdUntil: nextHoldUntil ?? undefined });
         }
         const roomPromotionCode = defaultPromo;
-        if (roomPromotionCode) {
-          try {
-            const initialQuote = await customerApiMethods.quoteBooking({
-              ...selection,
-              promoCode: roomPromotionCode,
-              useMeGoPoints: false,
-            });
-            if (!active) return;
-            setQuote(initialQuote);
+        try {
+          const initialQuote = await customerApiMethods.quoteBooking({
+            ...selection,
+            promoCode: roomPromotionCode || "",
+            useMeGoPoints: false,
+          });
+          if (!active) return;
+          setQuote(initialQuote);
+          if (roomPromotionCode) {
             setAppliedPromoCode(roomPromotionCode);
-          } catch (reason) {
-            if (!active) return;
+          }
+        } catch (reason) {
+          if (!active) return;
+          if (roomPromotionCode) {
             setFormError(
               reason instanceof Error
                 ? reason.message
@@ -247,11 +249,12 @@ export default function BookingForm() {
       promoCode,
       useMeGoPoints,
     });
-  const applyPromo = async () => {
-    if (!room || !promo.trim()) return;
+  const applyPromo = async (codeOverride?: string) => {
+    const targetCode = (codeOverride ?? promo).trim();
+    if (!room || !targetCode) return;
     try {
       const res = await validatePromo({
-        code: promo.trim(),
+        code: targetCode,
         hotelId: room.hotelId,
         roomTypeId: room.roomTypeId,
         checkIn: selection.checkIn,
@@ -261,25 +264,40 @@ export default function BookingForm() {
       if (!res.valid) {
         throw new Error(res.message || "Mã khuyến mãi không hợp lệ.");
       }
-      const code = promo.trim().toUpperCase();
+      const code = targetCode.toUpperCase();
       if (!code) throw new Error("Vui lòng nhập mã khuyến mãi.");
       const result = await requestQuote(code, clubMember);
       setQuote(result);
       setAppliedPromoCode(code);
+      setPromo(code);
       setFormError("");
     } catch (reason) {
-      setQuote(null);
       setAppliedPromoCode("");
+      try {
+        const baseQuote = await requestQuote("", clubMember);
+        setQuote(baseQuote);
+      } catch {
+        setQuote(null);
+      }
       setFormError(
         reason instanceof Error ? reason.message : "Không áp dụng được mã.",
       );
     }
   };
-  const selectPromo = (code: string) => {
-    setPromo(code);
-    setQuote(null);
+  const removePromo = async () => {
+    setPromo("");
     setAppliedPromoCode("");
     setFormError("");
+    try {
+      const baseQuote = await requestQuote("", clubMember);
+      setQuote(baseQuote);
+    } catch {
+      setQuote(null);
+    }
+  };
+  const selectPromo = (code: string) => {
+    setPromo(code);
+    void applyPromo(code);
   };
   const submit = async () => {
     if (!room || !profile) return;
@@ -674,12 +692,7 @@ export default function BookingForm() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setPromo("");
-                      setQuote(null);
-                      setAppliedPromoCode("");
-                      setFormError("");
-                    }}
+                    onClick={() => void removePromo()}
                     aria-label="Hủy áp dụng mã khuyến mãi"
                     className="shrink-0 text-lg font-bold leading-none text-[#ed4d65] hover:text-[#c93650]"
                   >
@@ -750,23 +763,19 @@ export default function BookingForm() {
                   onChange={(event) => {
                     const checked = event.target.checked;
                     setClubMember(checked);
-                    if (appliedPromoCode) {
-                      void requestQuote(appliedPromoCode, checked)
-                        .then((result) => {
-                          setQuote(result);
-                          setFormError("");
-                        })
-                        .catch((reason: unknown) => {
-                          setClubMember(!checked);
-                          setFormError(
-                            reason instanceof Error
-                              ? reason.message
-                              : "Không thể tính lại giá đặt phòng.",
-                          );
-                        });
-                    } else {
-                      setQuote(null);
-                    }
+                    void requestQuote(appliedPromoCode, checked)
+                      .then((result) => {
+                        setQuote(result);
+                        setFormError("");
+                      })
+                      .catch((reason: unknown) => {
+                        setClubMember(!checked);
+                        setFormError(
+                          reason instanceof Error
+                            ? reason.message
+                            : "Không thể tính lại giá đặt phòng.",
+                        );
+                      });
                   }}
                   disabled={availablePoints < 500}
                   slotProps={{
