@@ -1,4 +1,4 @@
-import { Box, Button, Chip, Typography, useTheme } from "@mui/material";
+import { Box, Button, Chip, Typography } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import BoltIcon from "@mui/icons-material/Bolt";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
@@ -24,7 +24,6 @@ export default function ChatRoomCardItem({
   onStartQuickBook,
 }: ChatRoomCardItemProps) {
   const navigate = useNavigate();
-  const theme = useTheme();
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
 
   const detailUrl = `/hotels/${card.hotelId}/rooms/${card.roomId}`;

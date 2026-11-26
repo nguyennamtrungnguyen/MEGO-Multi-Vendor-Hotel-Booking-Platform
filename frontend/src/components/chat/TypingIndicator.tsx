@@ -1,9 +1,8 @@
-import { Box, Typography, useTheme } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
 export default function TypingIndicator() {
   const { t } = useTranslation();
-  const theme = useTheme();
 
   return (
     <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1, px: 0.5, py: 0.5 }}>

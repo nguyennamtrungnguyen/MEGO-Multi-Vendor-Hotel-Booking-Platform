@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { Box, Button, Chip, Typography, useTheme } from "@mui/material";
+import { Box, Button, Chip, Typography } from "@mui/material";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
@@ -236,7 +236,6 @@ export default function ChatMessageItem({
   showCards = true,
   onStartQuickBook,
 }: ChatMessageItemProps) {
-  const theme = useTheme();
   const navigate = useNavigate();
   const isUser = message.role === "user";
   const hasCards = showCards && !isUser && Array.isArray(message.cards) && message.cards.length > 0;
