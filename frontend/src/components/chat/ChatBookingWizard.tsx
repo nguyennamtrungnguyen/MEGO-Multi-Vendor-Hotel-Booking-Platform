@@ -17,8 +17,8 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
 import { toast } from "react-toastify";
 import { useAppSelector } from "../../stores/store";
+import { getApiErrorMessage } from "../../services/apiClient";
 import { chatService } from "../../services/chatService";
-import { customerApiMethods } from "../../modules/customer/services/customerApi";
 import type { ChatBookingResponse, ChatRoomCard } from "../../types/chat";
 
 interface ChatBookingWizardProps {
@@ -116,7 +116,10 @@ export default function ChatBookingWizard({
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      // 1. Gọi API Backend để trừ tồn kho phòng thực tế trong CSDL MariaDB
+      // Gọi duy nhất 1 API chuẩn (/api/chat/book -> core-business-service) để:
+      // - Kiểm tra sức chứa, chống đặt trùng đơn và trừ/giữ tồn kho trên mọi đêm [checkIn, checkOut)
+      // - Tạo bản ghi đơn đặt phòng thật trong bảng booking_bookings
+      // - Gửi thông báo đồng bộ cho cả Customer và Partner
       const dbResult = await chatService.bookRoomFromChat({
         roomDbId: card.roomDbId,
         hotelId: card.hotelId,
@@ -133,44 +136,24 @@ export default function ChatBookingWizard({
         paymentMethod,
       });
 
-      // 2. Đồng bộ lưu vào danh sách đơn đặt phòng của khách trên Frontend (/customer/bookings)
-      let frontendBookingId: string | undefined;
-      try {
-        const created = await customerApiMethods.createBooking({
-          hotelId: card.hotelId,
-          roomTypeId: card.roomId,
-          checkIn,
-          checkOut,
-          rooms,
-          adults,
-          children,
-          fullName: fullName.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
-          guestName: fullName.trim(),
-          specialRequest: specialRequest.trim(),
-          promoCode: "",
-          hotelName: card.hotelName,
-          roomName: card.roomName,
-          roomPricePerNight: card.pricePerNight,
-        });
-        await customerApiMethods.confirmPayment(created.id, paymentMethod);
-        frontendBookingId = created.id;
-      } catch {
-        // Bỏ qua nếu localStorage mock có giới hạn riêng, vẫn ưu tiên kết quả từ CSDL Backend
-      }
+      const frontendBookingId =
+        dbResult.bookingId !== undefined && dbResult.bookingId !== null
+          ? String(dbResult.bookingId)
+          : dbResult.bookingCode;
 
-      toast.success(`Đặt phòng thành công! Mã đơn: ${dbResult.bookingCode}`);
+      toast.success(
+        dbResult.status === "PENDING_PAYMENT"
+          ? `Đã giữ phòng 10 phút! Mã đơn: ${dbResult.bookingCode}`
+          : `Đặt phòng thành công! Mã đơn: ${dbResult.bookingCode}`,
+      );
       onSuccess({
         ...dbResult,
         frontendBookingId,
       });
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Không thể hoàn tất đặt phòng lúc này. Vui lòng thử lại.";
-      setErrorMsg(msg);
+      setErrorMsg(
+        getApiErrorMessage(err, "Không thể hoàn tất đặt phòng lúc này. Vui lòng thử lại."),
+      );
     } finally {
       setSubmitting(false);
     }

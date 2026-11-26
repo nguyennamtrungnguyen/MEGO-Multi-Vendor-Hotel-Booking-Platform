@@ -443,16 +443,35 @@ export default function ChatMessageItem({
           </Box>
 
           <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 0.75 }}>
-            <Button
-              size="small"
-              variant="outlined"
-              color="success"
-              onClick={() => navigate(`/hotels/${booking.hotelId}/rooms/${booking.roomId}`)}
-              endIcon={<OpenInNewIcon sx={{ fontSize: "13px !important" }} />}
-              sx={{ textTransform: "none", fontSize: "0.72rem", fontWeight: 700, borderRadius: "8px", bgcolor: "#fff" }}
-            >
-              Xem trang phòng
-            </Button>
+            {booking.status === "PENDING_PAYMENT" && (booking.bookingId || booking.frontendBookingId) ? (
+              <Button
+                size="small"
+                variant="contained"
+                color="warning"
+                onClick={() => navigate(`/customer/payment/${booking.bookingId ?? booking.frontendBookingId}`)}
+                endIcon={<OpenInNewIcon sx={{ fontSize: "13px !important" }} />}
+                sx={{ textTransform: "none", fontSize: "0.72rem", fontWeight: 700, borderRadius: "8px", boxShadow: "none" }}
+              >
+                Quét QR Thanh toán
+              </Button>
+            ) : (
+              <Button
+                size="small"
+                variant="outlined"
+                color="success"
+                onClick={() =>
+                  navigate(
+                    booking.bookingId || booking.frontendBookingId
+                      ? `/customer/bookings/${booking.bookingId ?? booking.frontendBookingId}`
+                      : `/hotels/${booking.hotelId}`,
+                  )
+                }
+                endIcon={<OpenInNewIcon sx={{ fontSize: "13px !important" }} />}
+                sx={{ textTransform: "none", fontSize: "0.72rem", fontWeight: 700, borderRadius: "8px", bgcolor: "#fff" }}
+              >
+                Xem chi tiết đơn
+              </Button>
+            )}
             <Button
               size="small"
               variant="contained"
