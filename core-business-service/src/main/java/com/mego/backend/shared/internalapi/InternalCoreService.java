@@ -845,14 +845,54 @@ public class InternalCoreService {
             throw new IllegalArgumentException("Số trẻ em vượt quá sức chứa của " + roomsQty + " phòng.");
         }
 
-        // 1. Kiểm tra chống đặt trùng đơn đang hoạt động (giống CustomerService & BookingPaymentFlowService)
-        Long overlappingCount = jdbcTemplate.queryForObject("""
+        // 1. Kiểm tra chống đặt trùng đơn ĐÃ XÁC NHẬN (CONFIRMED / CHECKED_IN / AWAITING_PARTNER_CONFIRM / PAYMENT_DISPUTED).
+        //    Nếu khách có đơn nháp PENDING_PAYMENT (chưa chuyển khoản) trùng khách sạn + hạng phòng + ngày thì tự động hủy đơn nháp cũ và giải phóng tồn kho HELD để khách đặt lại thuận tiện.
+        List<Long> staleDraftIds = jdbcTemplate.query("""
+                SELECT id, number_of_rooms
+                FROM booking_bookings
+                WHERE user_id = ?
+                  AND hotel_id IN (?, ?)
+                  AND room_type_id IN (?, ?)
+                  AND status = 'PENDING_PAYMENT'
+                  AND check_in_date < ?
+                  AND check_out_date > ?
+                """,
+                (rs, rowNum) -> {
+                    long draftId = rs.getLong("id");
+                    int draftRooms = rs.getInt("number_of_rooms");
+                    jdbcTemplate.update("""
+                            UPDATE inventory_room_inventories
+                            SET available_rooms = LEAST(total_rooms, available_rooms + ?),
+                                held_rooms = GREATEST(0, held_rooms - ?),
+                                updated_at = NOW()
+                            WHERE room_type_id = ? AND date >= ? AND date < ?
+                            """,
+                            draftRooms, draftRooms, matchedRoom.id(),
+                            java.sql.Date.valueOf(checkInDate), java.sql.Date.valueOf(checkOutDate)
+                    );
+                    return draftId;
+                },
+                resolvedUserId,
+                String.valueOf(matchedHotel.id()), matchedHotel.slug(),
+                String.valueOf(matchedRoom.id()), "room-" + matchedRoom.id(),
+                java.sql.Date.valueOf(checkOutDate),
+                java.sql.Date.valueOf(checkInDate)
+        );
+        if (!staleDraftIds.isEmpty()) {
+            String draftPlaceholders = String.join(",", Collections.nCopies(staleDraftIds.size(), "?"));
+            jdbcTemplate.update(
+                    "UPDATE booking_bookings SET status = 'CANCELLED', inventory_state = 'RELEASED', cancellation_reason = 'Thay thế bởi đơn đặt phòng mới trên MeGo AI Chat', updated_at = NOW() WHERE id IN (" + draftPlaceholders + ")",
+                    staleDraftIds.toArray()
+            );
+        }
+
+        Long overlappingConfirmedCount = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)
                 FROM booking_bookings
                 WHERE user_id = ?
                   AND hotel_id IN (?, ?)
                   AND room_type_id IN (?, ?)
-                  AND status IN ('PENDING_PAYMENT', 'AWAITING_PARTNER_CONFIRM', 'CONFIRMED', 'CHECKED_IN', 'PAYMENT_DISPUTED')
+                  AND status IN ('AWAITING_PARTNER_CONFIRM', 'CONFIRMED', 'CHECKED_IN', 'PAYMENT_DISPUTED')
                   AND check_in_date < ?
                   AND check_out_date > ?
                 """,
@@ -863,10 +903,10 @@ public class InternalCoreService {
                 java.sql.Date.valueOf(checkOutDate),
                 java.sql.Date.valueOf(checkInDate)
         );
-        if (overlappingCount != null && overlappingCount > 0) {
+        if (overlappingConfirmedCount != null && overlappingConfirmedCount > 0) {
             throw new IllegalArgumentException("Bạn đã có đơn đặt phòng " + matchedRoom.name() + " tại "
                     + matchedHotel.name() + " trong khoảng ngày " + checkInDate + " đến " + checkOutDate
-                    + ". Vui lòng kiểm tra Đơn đặt phòng của tôi hoặc chọn ngày khác.");
+                    + " đã được xác nhận. Vui lòng kiểm tra Đơn đặt phòng của tôi hoặc chọn ngày khác.");
         }
 
         // 2. Xác định hình thức thanh toán:

@@ -276,11 +276,15 @@ public class HotelGuestService {
             throw new ResourceNotFoundException("Khách sạn hiện chưa có phòng khả dụng.");
         }
 
-        // Nhận "5", "room-5" và mã kiểu cũ (link cũ, thẻ phòng trong chat AI)
+        // Nhận "5", "room-5", mã kiểu cũ, hoặc fallback sang hạng phòng đầu tiên của khách sạn nếu thẻ phòng từ AI fallback lệch ID
         RoomType matchedRoom = roomTypes.stream()
                 .filter(rt -> rt.matchesPublicId(roomId))
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("Loại phòng", "id", roomId));
+                .orElseGet(() -> roomTypes.stream()
+                        .min(Comparator.comparing(
+                                rt -> rt.getBasePrice() != null ? rt.getBasePrice() : BigDecimal.ZERO
+                        ))
+                        .orElse(roomTypes.get(0)));
 
         Map<Long, List<HotelRoomDto.RoomImageItemDto>> roomImages =
                 getRoomImagesByTypeId(List.of(matchedRoom));
