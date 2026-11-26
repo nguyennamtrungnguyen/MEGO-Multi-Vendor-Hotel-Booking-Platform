@@ -392,28 +392,28 @@ export const HotelsPage = () => {
 
             {/* AI Search Active Banner */}
             {isAiSearchActive && (
-              <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-100/90 shadow-xs">
-                <div className="flex items-center gap-2.5 text-xs sm:text-sm text-indigo-950 font-medium">
+              <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100/90 shadow-xs">
+                <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-900 font-medium">
                   <img
                     src="/assets/mego-ai.png"
                     onError={(e) => {
                       e.currentTarget.src = "/mego-ai.png";
                     }}
-                    alt="MEGO AI"
-                    className="w-5 h-5 rounded-full object-cover shrink-0 ring-1 ring-indigo-400"
+                    alt="MeGo AI"
+                    className="w-5 h-5 rounded-full object-cover shrink-0 ring-1 ring-blue-400"
                   />
                   <span>
-                    Kết quả tìm kiếm AI cho:{" "}
-                    <strong className="text-indigo-700">"{aiQuery}"</strong> — Tìm thấy{" "}
-                    <strong>{searchResult.total}</strong> khách sạn phù hợp ngữ nghĩa
+                    Gợi ý từ <strong>MeGo AI</strong> cho:{" "}
+                    <strong className="text-[#1677FF]">"{aiQuery}"</strong> — Tìm thấy{" "}
+                    <strong>{searchResult.total}</strong> chỗ nghỉ phù hợp nhất với mong muốn của bạn
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleClearAiSearch}
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline shrink-0 cursor-pointer"
+                  className="text-xs font-semibold text-[#1677FF] hover:text-blue-800 underline shrink-0 cursor-pointer"
                 >
-                  Quay lại tìm kiếm thường
+                  Xem tất cả khách sạn
                 </button>
               </div>
             )}
@@ -421,7 +421,7 @@ export const HotelsPage = () => {
             {/* Top Toolbar: Title, Subtitle, Sort, View Toggle */}
             <HotelSortBar
               total={searchResult.total}
-              destination={isAiSearchActive ? `AI: ${aiQuery}` : destination}
+              destination={isAiSearchActive ? `Gợi ý MeGo AI: ${aiQuery}` : destination}
               hasSearched={Boolean(destination.trim() || isAiSearchActive || activeFilterCount > 0)}
               currentSort={sort}
               onSortChange={handleSortChange}

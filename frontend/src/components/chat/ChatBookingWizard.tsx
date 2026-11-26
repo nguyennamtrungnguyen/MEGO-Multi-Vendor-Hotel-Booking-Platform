@@ -173,14 +173,15 @@ export default function ChatBookingWizard({
         mb: 1,
         p: 1.5,
         borderRadius: "12px",
-        border: `1.5px solid ${theme.palette.primary.main}`,
-        bgcolor: "background.paper",
+        border: "1.5px solid #1677FF",
+        bgcolor: "var(--card-bg, #FFFFFF)",
+        color: "var(--text-primary, #141C2B)",
       }}
     >
       {/* Header + Nút đóng */}
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1 }}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="caption" sx={{ color: "primary.main", fontWeight: 800, display: "block" }}>
+          <Typography variant="caption" sx={{ color: "#1677FF", fontWeight: 800, display: "block" }}>
             ⚡ ĐẶT PHÒNG TỪNG BƯỚC TRÊN CHAT
           </Typography>
           <Typography
@@ -188,6 +189,7 @@ export default function ChatBookingWizard({
             sx={{
               fontWeight: 800,
               fontSize: "0.82rem",
+              color: "var(--text-primary, #141C2B)",
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
@@ -210,7 +212,7 @@ export default function ChatBookingWizard({
               sx={{
                 height: 5,
                 borderRadius: 99,
-                bgcolor: step >= idx ? "primary.main" : "grey.200",
+                bgcolor: step >= idx ? "#1677FF" : "var(--border-default, #E2E8F0)",
                 transition: "background-color 0.25s ease",
               }}
             />
@@ -224,7 +226,7 @@ export default function ChatBookingWizard({
               sx={{
                 fontSize: "0.68rem",
                 fontWeight: step === i + 1 ? 800 : 600,
-                color: step >= i + 1 ? "primary.main" : "text.disabled",
+                color: step >= i + 1 ? "#1677FF" : "var(--text-muted, #94A3B8)",
               }}
             >
               {label}

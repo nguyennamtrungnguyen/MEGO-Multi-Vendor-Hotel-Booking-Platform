@@ -31,7 +31,7 @@ export default function TypingIndicator() {
               width: 6,
               height: 6,
               borderRadius: "50%",
-              bgcolor: theme.palette.primary.main,
+              bgcolor: "#1677FF",
               animation: "mego-chat-pulse 1s infinite ease-in-out",
               animationDelay: `${index * 120}ms`,
               "@keyframes mego-chat-pulse": {

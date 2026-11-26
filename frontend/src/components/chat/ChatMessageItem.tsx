@@ -59,7 +59,7 @@ const renderStyledInline = (line: string): ReactNode[] => {
         <Box
           key={idx}
           component="span"
-          sx={{ fontWeight: 700, color: "#0F172A" }}
+          sx={{ fontWeight: 700, color: "var(--text-primary, #141C2B)" }}
         >
           {inner}
         </Box>
@@ -177,8 +177,8 @@ const renderBulletLine = (contentAfterBullet: string, key: number) => {
           p: 0.9,
           my: 0.4,
           borderRadius: "10px",
-          bgcolor: "#FFFFFF",
-          border: "1px solid #E2E8F0",
+          bgcolor: "var(--bg-surface-secondary, #F8FAFC)",
+          border: "1px solid var(--card-border, #E2E8F0)",
           boxShadow: "0 1px 2px rgba(15, 23, 42, 0.03)",
         }}
       >
@@ -187,16 +187,16 @@ const renderBulletLine = (contentAfterBullet: string, key: number) => {
             width: 6,
             height: 6,
             borderRadius: "50%",
-            bgcolor: "primary.main",
+            bgcolor: "#1677FF",
             mt: 0.85,
             flexShrink: 0,
           }}
         />
         <Box sx={{ flex: 1, fontSize: "0.82rem", lineHeight: 1.55 }}>
-          <Box component="span" sx={{ fontWeight: 800, color: "#0F172A" }}>
+          <Box component="span" sx={{ fontWeight: 800, color: "var(--text-primary, #141C2B)" }}>
             {renderStyledInline(titlePart)}
           </Box>
-          <Box component="span" sx={{ color: "#334155" }}>
+          <Box component="span" sx={{ color: "var(--text-secondary, #4A5568)" }}>
             {renderStyledInline(restPart)}
           </Box>
         </Box>
@@ -219,12 +219,12 @@ const renderBulletLine = (contentAfterBullet: string, key: number) => {
           width: 6,
           height: 6,
           borderRadius: "50%",
-          bgcolor: "primary.main",
+          bgcolor: "#1677FF",
           mt: 0.85,
           flexShrink: 0,
         }}
       />
-      <Box sx={{ flex: 1, fontSize: "0.83rem", lineHeight: 1.6 }}>
+      <Box sx={{ flex: 1, fontSize: "0.83rem", lineHeight: 1.6, color: "var(--text-primary, #141C2B)" }}>
         {renderStyledInline(contentAfterBullet)}
       </Box>
     </Box>
@@ -265,10 +265,10 @@ export default function ChatMessageItem({
               width: 24,
               height: 24,
               borderRadius: "50%",
-              border: "1.5px solid #E2E8F0",
+              border: "1.5px solid var(--card-border, #E2E8F0)",
               boxShadow: "0 1px 3px rgba(0, 0, 0, 0.08)",
               objectFit: "cover",
-              bgcolor: "#FFFFFF",
+              bgcolor: "var(--card-bg, #FFFFFF)",
             }}
             onError={(e: any) => {
               e.currentTarget.src = "/mego-ai.png";
@@ -279,7 +279,7 @@ export default function ChatMessageItem({
             sx={{
               fontSize: "0.74rem",
               fontWeight: 700,
-              color: "#334155",
+              color: "var(--text-primary, #141C2B)",
               display: "flex",
               alignItems: "center",
               gap: 0.5,
@@ -290,7 +290,7 @@ export default function ChatMessageItem({
               component="span"
               sx={{
                 fontSize: "0.62rem",
-                color: "#64748B",
+                color: "var(--text-muted, #64748B)",
                 fontWeight: 500,
               }}
             >
@@ -307,10 +307,12 @@ export default function ChatMessageItem({
           px: 1.75,
           py: 1.25,
           borderRadius: isUser ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
-          bgcolor: isUser ? theme.palette.primary.main : "#F8FAFC",
-          color: isUser ? theme.palette.primary.contrastText : "#1E293B",
-          border: isUser ? "none" : "1px solid #E2E8F0",
-          boxShadow: isUser ? "none" : "0 2px 6px rgba(15, 23, 42, 0.04)",
+          bgcolor: isUser ? "#1677FF" : "var(--card-bg, #FFFFFF)",
+          color: isUser ? "#FFFFFF" : "var(--text-primary, #141C2B)",
+          border: isUser ? "none" : "1px solid var(--card-border, #E2E8F0)",
+          boxShadow: isUser
+            ? "0 4px 12px rgba(22, 119, 255, 0.2)"
+            : "var(--card-shadow, 0 2px 6px rgba(15, 23, 42, 0.04))",
         }}
       >
         {isUser ? (
@@ -321,6 +323,7 @@ export default function ChatMessageItem({
               overflowWrap: "anywhere",
               fontSize: "0.84rem",
               lineHeight: 1.6,
+              color: "#FFFFFF",
             }}
           >
             {message.content}
@@ -338,12 +341,12 @@ export default function ChatMessageItem({
               return (
                 <Typography
                   key={index}
-                   component="div"
+                  component="div"
                   variant="body2"
                   sx={{
                     fontSize: "0.84rem",
                     lineHeight: 1.65,
-                    color: "#1E293B",
+                    color: "var(--text-primary, #141C2B)",
                     overflowWrap: "anywhere",
                   }}
                 >
