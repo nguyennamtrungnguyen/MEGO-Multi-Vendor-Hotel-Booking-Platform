@@ -910,14 +910,16 @@ public class InternalCoreService {
         }
 
         // 2. Xác định hình thức thanh toán:
-        //    - Chuyển khoản ngân hàng (BANK_TRANSFER) -> giữ phòng 10 phút (PENDING_PAYMENT + UNPAID + HELD) để khách quét VietQR trên /customer/payment/{bookingId}
-        //    - Ví MoMo / VNPay QR -> thanh toán qua nền tảng MeGo xác nhận ngay (CONFIRMED + PAID + SOLD)
+        //    - Chuyển khoản ngân hàng / Quét mã QR (BANK_TRANSFER) -> giữ phòng 10 phút (PENDING_PAYMENT + UNPAID + HELD)
+        //      để hiển thị mã VietQR và vòng xoay giả lập tự động kiểm tra giao dịch chuyển khoản (AutoConfirmTransferJob tự xác nhận sau 15s hoặc khách xác nhận ngay).
+        //    - Ví MoMo -> thanh toán qua nền tảng MeGo xác nhận ngay (CONFIRMED + PAID + SOLD)
         String rawMethod = request.getPaymentMethod() != null ? request.getPaymentMethod().trim() : "Ví điện tử MoMo";
         String lowerMethod = rawMethod.toLowerCase(Locale.ROOT);
         boolean isBankTransfer = lowerMethod.contains("chuyển khoản")
                 || lowerMethod.contains("chuyen khoan")
                 || lowerMethod.contains("bank_transfer")
-                || lowerMethod.contains("transfer");
+                || lowerMethod.contains("transfer")
+                || lowerMethod.contains("qr");
 
         // 3. Khóa và kiểm tra tồn kho trên TẤT CẢ các đêm trong khoảng [checkInDate, checkOutDate)
         BigDecimal stayPricePerRoom = BigDecimal.ZERO;
