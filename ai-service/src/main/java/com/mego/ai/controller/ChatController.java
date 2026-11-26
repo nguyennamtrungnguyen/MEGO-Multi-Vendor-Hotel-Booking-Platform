@@ -1,5 +1,7 @@
 package com.mego.ai.controller;
 
+import com.mego.ai.context.Role;
+import com.mego.ai.context.UserContext;
 import com.mego.ai.dto.ChatBookingRequestDto;
 import com.mego.ai.dto.ChatBookingResponseDto;
 import com.mego.ai.dto.ChatHistoryItemDto;
@@ -22,8 +24,9 @@ import java.util.Map;
 
 /**
  * REST Controller cho `ai-service` (`/api/chat/**`):
- * - `POST /api/chat`, `POST /api/chat/customer`, `POST /api/chat/partner`, `POST /api/chat/admin`:
- *   Nhận `role` từ header `X-User-Role` (tuyệt đối không lấy từ body), tách biệt hội thoại theo `(userId, role)`.
+ * - `POST /api/chat` và `POST /api/chat/customer`: Dùng chung handler Customer (sử dụng {@code CustomerChatContextProvider}).
+ * - `POST /api/chat/partner`: Handler dành riêng cho Partner (sử dụng {@code PartnerChatContextProvider}).
+ * - `POST /api/chat/admin`: Handler dành riêng cho Admin (sử dụng {@code AdminChatContextProvider}).
  * - `GET /api/chat/conversations` & `GET /api/chat/conversations/{conversationId}/messages`:
  *   Truy vấn hội thoại và lịch sử tin nhắn lọc chặt theo `userId` (`X-User-Id`) và `role` (`X-User-Role`).
  * - `GET /api/chat/health`: Kiểm tra trạng thái hoạt động của `ai-service`.
@@ -38,7 +41,67 @@ public class ChatController {
     private final ConversationService conversationService;
     private final RedisConversationMemoryService memoryService;
 
-    /** Giữ tương thích cho các lời gọi trực tiếp trong test 4 tham số. */
+    /**
+     * Endpoint dành cho Khách hàng (`POST /api/chat/customer`) và giữ nguyên alias `POST /api/chat` cũ
+     * trỏ vào cùng một handler để Frontend hiện tại không bị vỡ.
+     */
+    @PostMapping({"", "/customer"})
+    public ResponseEntity<ChatResponseDto> chatCustomer(
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String headerUserRole,
+            @RequestHeader(value = "X-Partner-Id", required = false) Long headerPartnerId,
+            @RequestHeader(value = "X-Session-Id", required = false) String headerSessionId,
+            @Valid @RequestBody ChatRequestDto request
+    ) {
+        UserContext userContext = UserContext.builder()
+                .userId(headerUserId)
+                .role(Role.CUSTOMER)
+                .partnerId(null)
+                .sessionId(headerSessionId)
+                .build();
+        return ResponseEntity.ok(aiChatService.processChat(request, userContext));
+    }
+
+    /**
+     * Endpoint dành riêng cho Đối tác (`POST /api/chat/partner`) -> ủy quyền sang {@code PartnerChatContextProvider}.
+     */
+    @PostMapping("/partner")
+    public ResponseEntity<ChatResponseDto> chatPartner(
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String headerUserRole,
+            @RequestHeader(value = "X-Partner-Id", required = false) Long headerPartnerId,
+            @RequestHeader(value = "X-Session-Id", required = false) String headerSessionId,
+            @Valid @RequestBody ChatRequestDto request
+    ) {
+        UserContext userContext = UserContext.fromHeaders(
+                headerUserId,
+                headerUserRole != null && !headerUserRole.isBlank() ? headerUserRole : Role.PARTNER.name(),
+                headerPartnerId,
+                headerSessionId
+        );
+        return ResponseEntity.ok(aiChatService.processChat(request, userContext));
+    }
+
+    /**
+     * Endpoint dành riêng cho Quản trị viên (`POST /api/chat/admin`) -> ủy quyền sang {@code AdminChatContextProvider}.
+     */
+    @PostMapping("/admin")
+    public ResponseEntity<ChatResponseDto> chatAdmin(
+            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
+            @RequestHeader(value = "X-User-Role", required = false) String headerUserRole,
+            @RequestHeader(value = "X-Session-Id", required = false) String headerSessionId,
+            @Valid @RequestBody ChatRequestDto request
+    ) {
+        UserContext userContext = UserContext.fromHeaders(
+                headerUserId,
+                headerUserRole != null && !headerUserRole.isBlank() ? headerUserRole : Role.ADMIN.name(),
+                null,
+                headerSessionId
+        );
+        return ResponseEntity.ok(aiChatService.processChat(request, userContext));
+    }
+
+    /** Giữ tương thích cho các lời gọi trực tiếp trong test. */
     public ResponseEntity<ChatResponseDto> chat(
             Long headerUserId,
             String headerUserRole,
@@ -48,17 +111,20 @@ public class ChatController {
         return chat(headerUserId, headerUserRole, null, headerSessionId, request);
     }
 
-    @PostMapping({"", "/customer", "/partner", "/admin"})
     public ResponseEntity<ChatResponseDto> chat(
-            @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
-            @RequestHeader(value = "X-User-Role", required = false) String headerUserRole,
-            @RequestHeader(value = "X-Partner-Id", required = false) Long headerPartnerId,
-            @RequestHeader(value = "X-Session-Id", required = false) String headerSessionId,
-            @Valid @RequestBody ChatRequestDto request
+            Long headerUserId,
+            String headerUserRole,
+            Long headerPartnerId,
+            String headerSessionId,
+            ChatRequestDto request
     ) {
-        return ResponseEntity.ok(
-                aiChatService.processChat(request, headerUserId, headerUserRole, headerPartnerId, headerSessionId)
+        UserContext userContext = UserContext.fromHeaders(
+                headerUserId,
+                headerUserRole,
+                headerPartnerId,
+                headerSessionId
         );
+        return ResponseEntity.ok(aiChatService.processChat(request, userContext));
     }
 
     @GetMapping({"/conversations", "/customer/conversations", "/partner/conversations", "/admin/conversations"})
@@ -109,4 +175,3 @@ public class ChatController {
         return ResponseEntity.ok(aiChatService.bookFromChat(request, headerUserId));
     }
 }
-

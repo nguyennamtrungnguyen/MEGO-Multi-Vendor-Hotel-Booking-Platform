@@ -2,6 +2,7 @@ package com.mego.ai;
 
 
 import com.mego.ai.controller.*;
+import com.mego.ai.context.*;
 import com.mego.ai.service.*;
 import com.mego.ai.repository.*;
 import com.mego.ai.entity.*;
@@ -318,22 +319,21 @@ class AiServiceTests {
         assertThat(savedCustomerConv.getRole()).isEqualTo("CUSTOMER");
         assertThat(savedCustomerConv.getOwnerPartnerId()).isNull();
 
-        // 3. Cùng userId=42 nhưng gửi với X-User-Role=PARTNER, X-Partner-Id=505 và cố truyền conversationId của CUSTOMER
-        ChatRequestDto partnerReq = ChatRequestDto.builder()
-                .conversationId(customerConvId)
-                .message("Thống kê khách sạn của tôi")
-                .role("CUSTOMER")
-                .language("vi")
-                .build();
-        ChatResponseDto partnerResp = chatController
-                .chat(42L, "PARTNER", 505L, "sess-42", partnerReq)
-                .getBody();
-        assertThat(partnerResp).isNotNull();
-        String partnerConvId = partnerResp.getConversationId();
+        // 3. Cùng userId=42 nhưng tạo hội thoại với role=PARTNER, partnerId=505 và cố truyền conversationId của CUSTOMER
+        ConversationEntity savedPartnerConv = conversationService.resolveOrCreateConversation(
+                customerConvId,
+                42L,
+                505L,
+                "sess-42",
+                "PARTNER",
+                "vi",
+                "Thống kê khách sạn của tôi"
+        );
+        String partnerConvId = savedPartnerConv.getId();
+        memoryService.appendMessage("PARTNER", 42L, partnerConvId, "user", "Thống kê khách sạn của tôi");
 
         // Không được phép ghi đè hoặc dùng chung conversationId của CUSTOMER
         assertThat(partnerConvId).isNotEqualTo(customerConvId);
-        ConversationEntity savedPartnerConv = conversationRepository.findById(partnerConvId).orElseThrow();
         assertThat(savedPartnerConv.getRole()).isEqualTo("PARTNER");
         assertThat(savedPartnerConv.getOwnerPartnerId()).isEqualTo(505L);
 
@@ -352,6 +352,45 @@ class AiServiceTests {
 
         assertThatThrownBy(() -> chatController.getConversationMessages(customerConvId, 42L, "PARTNER"))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+    }
+
+    @Test
+    void shouldSelectChatContextProviderByRoleAndPreserveCustomerOutput() {
+        CoreHotelDto furama = sampleFuramaHotel();
+        when(coreBusinessClient.fetchRealtimeContext(any())).thenReturn(
+                CoreRealtimeContextResponse.builder()
+                        .verifiedContext("Furama Resort Đà Nẵng còn trống 4 phòng Ocean Suite.")
+                        .hotels(List.of(furama))
+                        .fallback(false)
+                        .build()
+        );
+
+        // 1. Kiểm tra đăng ký đủ 3 bean ChatContextProvider cho CUSTOMER, PARTNER, ADMIN
+        assertThat(aiChatService.getProvider(Role.CUSTOMER)).isInstanceOf(CustomerChatContextProvider.class);
+        assertThat(aiChatService.getProvider(Role.PARTNER)).isInstanceOf(PartnerChatContextProvider.class);
+        assertThat(aiChatService.getProvider(Role.ADMIN)).isInstanceOf(AdminChatContextProvider.class);
+
+        // 2. /api/chat/customer trả về đúng cards, triggerBookingWizard và fallback giống hệt trước khi refactor
+        ChatRequestDto bookingIntentReq = ChatRequestDto.builder()
+                .message("Tôi muốn đặt phòng khách sạn Đà Nẵng")
+                .language("vi")
+                .build();
+        ChatResponseDto customerResp = chatController
+                .chatCustomer(42L, "CUSTOMER", null, "sess-cust", bookingIntentReq)
+                .getBody();
+        assertThat(customerResp).isNotNull();
+        assertThat(customerResp.isTriggerBookingWizard()).isTrue();
+        assertThat(customerResp.getCards()).hasSize(1);
+        assertThat(customerResp.getCards().getFirst().getHotelName()).isEqualTo("Furama Resort Đà Nẵng");
+
+        // 3. PartnerChatContextProvider và AdminChatContextProvider ném UnsupportedOperationException rõ ràng ở bước 3/6
+        ChatRequestDto simpleReq = ChatRequestDto.builder().message("Xin chào").build();
+        assertThatThrownBy(() -> chatController.chatPartner(20L, "PARTNER", 205L, "sess-p", simpleReq))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessageContaining("PartnerChatContextProvider");
+        assertThatThrownBy(() -> chatController.chatAdmin(1L, "ADMIN", "sess-a", simpleReq))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessageContaining("AdminChatContextProvider");
     }
 
     @Test
