@@ -187,9 +187,7 @@ public class AiChatService {
                     .triggerBookingWizard(triggerWizard)
                     .build();
         } finally {
-            if (provider instanceof CustomerChatContextProvider customerProvider) {
-                customerProvider.clearThreadContext();
-            }
+            provider.clearThreadContext();
         }
     }
 

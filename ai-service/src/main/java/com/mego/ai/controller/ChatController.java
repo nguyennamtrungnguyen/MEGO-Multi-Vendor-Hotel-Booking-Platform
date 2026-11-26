@@ -24,9 +24,9 @@ import java.util.Map;
 
 /**
  * REST Controller cho `ai-service` (`/api/chat/**`):
- * - `POST /api/chat` và `POST /api/chat/customer`: Dùng chung handler Customer (sử dụng {@code CustomerChatContextProvider}).
- * - `POST /api/chat/partner`: Handler dành riêng cho Partner (sử dụng {@code PartnerChatContextProvider}).
- * - `POST /api/chat/admin`: Handler dành riêng cho Admin (sử dụng {@code AdminChatContextProvider}).
+ * - `POST /api/chat/customer` (và alias `POST /api/chat`): Phục vụ Customer / khách vãng lai qua {@code CustomerChatContextProvider}.
+ * - `POST /api/chat/partner`: Phục vụ Partner qua {@code PartnerChatContextProvider}, lấy {@code partnerId} từ header {@code X-Partner-Id} (không lấy từ body).
+ * - `POST /api/chat/admin`: Phục vụ Admin qua {@code AdminChatContextProvider}.
  * - `GET /api/chat/conversations` & `GET /api/chat/conversations/{conversationId}/messages`:
  *   Truy vấn hội thoại và lịch sử tin nhắn lọc chặt theo `userId` (`X-User-Id`) và `role` (`X-User-Role`).
  * - `GET /api/chat/health`: Kiểm tra trạng thái hoạt động của `ai-service`.
@@ -42,8 +42,8 @@ public class ChatController {
     private final RedisConversationMemoryService memoryService;
 
     /**
-     * Endpoint dành cho Khách hàng (`POST /api/chat/customer`) và giữ nguyên alias `POST /api/chat` cũ
-     * trỏ vào cùng một handler để Frontend hiện tại không bị vỡ.
+     * Endpoint `POST /api/chat` (giữ tương thích Frontend hiện tại) và `POST /api/chat/customer`:
+     * Chỉ cho phép khách vãng lai hoặc `ROLE_CUSTOMER`; từ chối `PARTNER` / `ADMIN` gọi nhầm vào luồng Customer.
      */
     @PostMapping({"", "/customer"})
     public ResponseEntity<ChatResponseDto> chatCustomer(
@@ -53,6 +53,12 @@ public class ChatController {
             @RequestHeader(value = "X-Session-Id", required = false) String headerSessionId,
             @Valid @RequestBody ChatRequestDto request
     ) {
+        if (headerUserRole != null && !headerUserRole.isBlank() && Role.fromHeader(headerUserRole) != Role.CUSTOMER) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Endpoint /api/chat/customer chỉ dành cho khách hàng (ROLE_CUSTOMER)"
+            );
+        }
         UserContext userContext = UserContext.builder()
                 .userId(headerUserId)
                 .role(Role.CUSTOMER)
@@ -63,7 +69,8 @@ public class ChatController {
     }
 
     /**
-     * Endpoint dành riêng cho Đối tác (`POST /api/chat/partner`) -> ủy quyền sang {@code PartnerChatContextProvider}.
+     * Endpoint dành riêng cho Đối tác (`POST /api/chat/partner`):
+     * Bắt buộc `X-User-Role = PARTNER`, lấy `partnerId` từ header `X-Partner-Id` (không lấy từ body).
      */
     @PostMapping("/partner")
     public ResponseEntity<ChatResponseDto> chatPartner(
@@ -73,17 +80,31 @@ public class ChatController {
             @RequestHeader(value = "X-Session-Id", required = false) String headerSessionId,
             @Valid @RequestBody ChatRequestDto request
     ) {
-        UserContext userContext = UserContext.fromHeaders(
-                headerUserId,
-                headerUserRole != null && !headerUserRole.isBlank() ? headerUserRole : Role.PARTNER.name(),
-                headerPartnerId,
-                headerSessionId
-        );
+        if (headerUserRole == null || headerUserRole.isBlank() || Role.fromHeader(headerUserRole) != Role.PARTNER) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Chỉ đối tác (ROLE_PARTNER) mới được phép truy cập /api/chat/partner"
+            );
+        }
+        Long resolvedPartnerId = (headerPartnerId != null) ? headerPartnerId : headerUserId;
+        if (resolvedPartnerId == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Thiếu định danh đối tác (header X-Partner-Id)"
+            );
+        }
+        UserContext userContext = UserContext.builder()
+                .userId(headerUserId)
+                .role(Role.PARTNER)
+                .partnerId(resolvedPartnerId)
+                .sessionId(headerSessionId)
+                .build();
         return ResponseEntity.ok(aiChatService.processChat(request, userContext));
     }
 
     /**
-     * Endpoint dành riêng cho Quản trị viên (`POST /api/chat/admin`) -> ủy quyền sang {@code AdminChatContextProvider}.
+     * Endpoint dành riêng cho Quản trị viên (`POST /api/chat/admin`):
+     * Bắt buộc `X-User-Role = ADMIN`.
      */
     @PostMapping("/admin")
     public ResponseEntity<ChatResponseDto> chatAdmin(
@@ -92,12 +113,18 @@ public class ChatController {
             @RequestHeader(value = "X-Session-Id", required = false) String headerSessionId,
             @Valid @RequestBody ChatRequestDto request
     ) {
-        UserContext userContext = UserContext.fromHeaders(
-                headerUserId,
-                headerUserRole != null && !headerUserRole.isBlank() ? headerUserRole : Role.ADMIN.name(),
-                null,
-                headerSessionId
-        );
+        if (headerUserRole == null || headerUserRole.isBlank() || Role.fromHeader(headerUserRole) != Role.ADMIN) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Chỉ quản trị viên (ROLE_ADMIN) mới được phép truy cập /api/chat/admin"
+            );
+        }
+        UserContext userContext = UserContext.builder()
+                .userId(headerUserId)
+                .role(Role.ADMIN)
+                .partnerId(null)
+                .sessionId(headerSessionId)
+                .build();
         return ResponseEntity.ok(aiChatService.processChat(request, userContext));
     }
 

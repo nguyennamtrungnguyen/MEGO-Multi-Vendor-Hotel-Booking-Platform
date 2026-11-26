@@ -52,4 +52,10 @@ public interface ChatContextProvider {
     default boolean shouldTriggerBookingWizard(ChatRequestDto req, UserContext user) {
         return false;
     }
+
+    /**
+     * Dọn dẹp trạng thái tạm trên ThreadLocal sau khi kết thúc request.
+     */
+    default void clearThreadContext() {
+    }
 }

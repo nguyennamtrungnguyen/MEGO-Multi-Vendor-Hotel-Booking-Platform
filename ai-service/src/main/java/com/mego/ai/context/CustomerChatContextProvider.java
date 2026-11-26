@@ -94,6 +94,7 @@ public class CustomerChatContextProvider implements ChatContextProvider {
         );
     }
 
+    @Override
     public void clearThreadContext() {
         currentRagResult.remove();
     }
