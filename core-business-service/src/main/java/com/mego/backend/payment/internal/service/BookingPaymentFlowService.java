@@ -464,6 +464,14 @@ public class BookingPaymentFlowService {
             booking.setCancellationRequestedAt(LocalDateTime.now());
             bookingRepository.save(booking);
 
+            notificationService.notify(
+                    NotificationRole.CUSTOMER,
+                    booking.getUserId(),
+                    "CANCELLATION_REQUESTED",
+                    "Đã gửi yêu cầu hủy phòng",
+                    "Yêu cầu hủy đơn " + booking.getBookingCode() + " đang chờ khách sạn xác nhận số tiền hoàn.",
+                    booking.getId()
+            );
             if (hotelIdLong != null) {
                 notificationService.notifyPartnerByHotelId(
                         hotelIdLong,

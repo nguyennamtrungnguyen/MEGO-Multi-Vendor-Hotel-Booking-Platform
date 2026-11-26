@@ -53,20 +53,22 @@ interface KpiCardsProps {
   period: DashboardPeriod;
   kpis: PartnerKpis;
   roomStatus: RoomStatusSummary;
+  /** false: nhân viên không có quyền xem báo cáo doanh thu nên không hiện thẻ doanh thu */
+  canViewRevenue?: boolean;
 }
 
-export const KpiCards = ({ period, kpis, roomStatus }: KpiCardsProps) => {
+export const KpiCards = ({ period, kpis, roomStatus, canViewRevenue = true }: KpiCardsProps) => {
   const copy = PERIOD_COPY[period];
   const targetReached = kpis.occupancyPct >= kpis.occupancyTargetPct;
 
   return (
-    <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Chỉ số chính">
-      <KpiCard title={copy.revenue} icon={InsertChartOutlined} iconClass="bg-blue-50 text-[#1677FF]" footer={<Change value={kpis.revenueChangePct} suffix={copy.comparison} />}>
+    <section className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${canViewRevenue ? "xl:grid-cols-4" : "xl:grid-cols-3"}`} aria-label="Chỉ số chính">
+      {canViewRevenue && <KpiCard title={copy.revenue} icon={InsertChartOutlined} iconClass="bg-blue-50 text-[#1677FF]" footer={<Change value={kpis.revenueChangePct} suffix={copy.comparison} />}>
         <p className="text-[clamp(1.5rem,2.4vw,2rem)] font-extrabold tracking-tight text-slate-900" title={formatVnd(kpis.revenue)}>
           {formatCompactVnd(kpis.revenue)}
         </p>
         <p className="mt-0.5 text-xs text-slate-400">{formatVnd(kpis.revenue)}</p>
-      </KpiCard>
+      </KpiCard>}
 
       <KpiCard
         title="Công suất phòng (Occupancy)"

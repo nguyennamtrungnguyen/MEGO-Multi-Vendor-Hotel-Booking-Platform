@@ -24,6 +24,7 @@ public class CustomerNotificationService {
 
     private final CustomerNotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final com.mego.backend.payment.internal.service.UnifiedNotificationService unifiedNotificationService;
 
     /** Người dùng đang đăng nhập; không có xác thực → 401 (không còn lấy user đầu tiên). */
     private User getCurrentUser() {
@@ -39,21 +40,58 @@ public class CustomerNotificationService {
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Tài khoản không tồn tại."));
     }
 
+    private record Row(java.time.LocalDateTime at, CustomerNotificationDto dto) {
+    }
+
+    /**
+     * Gộp thông báo cũ (bảng riêng của khách) và thông báo v2 (luồng thanh toán qua MeGo) để chuông hiện đủ.
+     * Id của thông báo v2 có tiền tố "u-" để biết đánh dấu đã đọc ở bảng nào.
+     */
     @Transactional(readOnly = true)
     public List<CustomerNotificationDto> getNotifications() {
         User user = getCurrentUser();
-        List<CustomerNotification> list = notificationRepository.findByUserIdOrderByCreatedAtDesc(user.getId());
+        java.util.List<Row> rows = new java.util.ArrayList<>();
+        for (CustomerNotification n : notificationRepository.findByUserIdOrderByCreatedAtDesc(user.getId())) {
+            rows.add(new Row(n.getCreatedAt(), CustomerNotificationDto.builder()
+                    .id(String.valueOf(n.getId()))
+                    .title(n.getTitle())
+                    .content(n.getContent())
+                    .time(com.mego.backend.shared.service.RelativeTime.label(n.getCreatedAt(), n.getTimeLabel()))
+                    .isRead(n.isRead())
+                    .type(n.getType() != null ? n.getType() : "system")
+                    .toUrl(n.getToUrl())
+                    .build()));
+        }
+        for (com.mego.backend.payment.internal.dto.NotificationDto n : unifiedNotificationService.list(
+                com.mego.backend.payment.internal.domain.NotificationRole.CUSTOMER, user.getId(), false)) {
+            rows.add(new Row(n.getCreatedAt(), CustomerNotificationDto.builder()
+                    .id("u-" + n.getId())
+                    .title(n.getTitle())
+                    .content(n.getBody())
+                    .time(com.mego.backend.shared.service.RelativeTime.label(n.getCreatedAt(), null))
+                    .isRead(n.isRead())
+                    .type("booking")
+                    .toUrl("/customer/bookings")
+                    .build()));
+        }
+        rows.sort(java.util.Comparator.comparing(Row::at, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())));
+        return rows.stream().limit(50).map(Row::dto).collect(Collectors.toList());
+    }
 
-        return list.stream().map(n -> CustomerNotificationDto.builder()
-                .id(String.valueOf(n.getId()))
-                .title(n.getTitle())
-                .content(n.getContent())
-                .time(n.getTimeLabel() != null ? n.getTimeLabel() : "Gần đây")
-                .isRead(n.isRead())
-                .type(n.getType() != null ? n.getType() : "system")
-                .toUrl(n.getToUrl())
-                .build()
-        ).collect(Collectors.toList());
+    /** Đánh dấu đã đọc theo id hiển thị: "u-123" là thông báo v2, còn lại là thông báo cũ. */
+    @Transactional
+    public void markAsRead(String id) {
+        try {
+            if (id != null && id.startsWith("u-")) {
+                User user = getCurrentUser();
+                unifiedNotificationService.markRead(Long.parseLong(id.substring(2)),
+                        com.mego.backend.payment.internal.domain.NotificationRole.CUSTOMER, user.getId());
+                return;
+            }
+            markAsRead(Long.valueOf(id));
+        } catch (NumberFormatException e) {
+            throw new ResourceNotFoundException("Không tìm thấy thông báo.");
+        }
     }
 
     @Transactional
@@ -70,6 +108,7 @@ public class CustomerNotificationService {
     public void markAllAsRead() {
         User user = getCurrentUser();
         notificationRepository.markAllAsRead(user.getId());
+        unifiedNotificationService.markAllRead(com.mego.backend.payment.internal.domain.NotificationRole.CUSTOMER, user.getId());
     }
 
     @Transactional

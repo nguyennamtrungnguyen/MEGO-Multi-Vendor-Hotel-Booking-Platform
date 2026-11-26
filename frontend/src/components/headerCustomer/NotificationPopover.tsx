@@ -28,20 +28,29 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
     }
 
     let active = true;
-    customerApiMethods
-      .getNotifications()
-      .then((items) => {
-        if (active && Array.isArray(items)) {
-          setNotifications(items as NotificationItem[]);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setNotifications([]);
-        }
-      });
+    const load = (initial: boolean) => {
+      customerApiMethods
+        .getNotifications()
+        .then((items) => {
+          if (active && Array.isArray(items)) {
+            setNotifications(items as NotificationItem[]);
+          }
+        })
+        .catch(() => {
+          // Lỗi mạng thoáng qua khi tự làm mới thì giữ danh sách cũ
+          if (active && initial) {
+            setNotifications([]);
+          }
+        });
+    };
+    load(true);
+    const timer = window.setInterval(() => load(false), 30_000);
+    const onFocus = () => load(false);
+    window.addEventListener("focus", onFocus);
     return () => {
       active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
     };
   }, [isAuthenticated, user?.id, user?.email, location.pathname, isOpen]);
 

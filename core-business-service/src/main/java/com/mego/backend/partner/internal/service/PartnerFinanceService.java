@@ -51,6 +51,7 @@ public class PartnerFinanceService {
     private final PartnerProfileRepository partnerProfileRepository;
     private final RoomTypeRepository roomTypeRepository;
     private final PartnerAuthHelper authHelper;
+    private final com.mego.backend.payment.internal.service.UnifiedNotificationService notificationService;
 
     // ── Báo cáo doanh thu ────────────────────────────────────────────────────
 
@@ -88,8 +89,7 @@ public class PartnerFinanceService {
                 .filter(rt -> roomTypeId == null || roomTypeId.equals(rt.getId()))
                 .sorted(Comparator.comparing(RoomType::getId))
                 .toList();
-        long elapsedDays = from.isAfter(today) ? 0 : ChronoUnit.DAYS.between(from, to.isAfter(today) ? today : to) + 1;
-        long availableNights = roomTypes.stream().filter(RoomType::isActive).mapToLong(RoomType::getTotalRooms).sum() * elapsedDays;
+        long availableNights = availableNights(roomTypes, elapsedDays(from, to, today));
 
         List<RevenueSeriesPoint> byDay = new ArrayList<>();
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
@@ -115,8 +115,8 @@ public class PartnerFinanceService {
                 .netAmount(sum(txs, RevenueTransactionDto::getNetAmount))
                 .surchargeAmount(sum(txs, RevenueTransactionDto::getSurchargeAmount))
                 .completedStays(stays.size())
-                .adr(soldNights > 0 ? stayRevenue.divide(BigDecimal.valueOf(soldNights), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO)
-                .revpar(availableNights > 0 ? stayRevenue.divide(BigDecimal.valueOf(availableNights), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO)
+                .adr(adr(stayRevenue, soldNights))
+                .revpar(revpar(stayRevenue, availableNights))
                 .occupancyPct(availableNights > 0 ? Math.min(100.0, Math.round(soldNights * 1000.0 / availableNights) / 10.0) : 0.0)
                 .grossChangePct(previousGross.signum() > 0
                         ? gross.subtract(previousGross).multiply(BigDecimal.valueOf(1000)).divide(previousGross, 0, RoundingMode.HALF_UP).doubleValue() / 10.0
@@ -301,6 +301,18 @@ public class PartnerFinanceService {
         saved.setCode("PO-AUTO-" + today.format(CODE_DATE) + "-" + String.format("%05d", saved.getId()));
         saved.setReferenceCode("MEGO-" + saved.getCode());
         log.info("[Payout] MeGo tự động chuyển {} cho đối tác {} ({})", amount, profile.getId(), saved.getCode());
+        try {
+            notificationService.notify(
+                    com.mego.backend.payment.internal.domain.NotificationRole.PARTNER,
+                    profile.getUserId(),
+                    "PAYOUT_PAID",
+                    "MeGo đã chuyển tiền về tài khoản của bạn",
+                    "MeGo đã chuyển " + String.format("%,d", amount.longValue()) + "đ vào " + profile.getBankName() + " "
+                            + mask(profile.getBankAccountNumber()) + " (mã " + saved.getCode() + ").",
+                    null);
+        } catch (Exception e) {
+            log.warn("[Payout] Không gửi được thông báo chuyển tiền cho đối tác {}: {}", profile.getId(), e.getMessage());
+        }
         return Optional.of(toPayoutDto(payoutRepository.save(saved)));
     }
 
@@ -342,6 +354,26 @@ public class PartnerFinanceService {
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
+
+    /** Giá phòng bình quân = doanh thu lưu trú / số đêm đã bán. */
+    static BigDecimal adr(BigDecimal stayRevenue, long soldNights) {
+        return soldNights > 0 ? stayRevenue.divide(BigDecimal.valueOf(soldNights), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+    }
+
+    /** Doanh thu trên mỗi phòng sẵn có = doanh thu lưu trú / số đêm phòng có thể bán. */
+    static BigDecimal revpar(BigDecimal stayRevenue, long availableNights) {
+        return availableNights > 0 ? stayRevenue.divide(BigDecimal.valueOf(availableNights), 0, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+    }
+
+    /** Số ngày đã trôi qua trong khoảng (không tính ngày tương lai). */
+    static long elapsedDays(LocalDate from, LocalDate to, LocalDate today) {
+        return from.isAfter(today) ? 0 : ChronoUnit.DAYS.between(from, to.isAfter(today) ? today : to) + 1;
+    }
+
+    /** Số đêm phòng có thể bán = tổng phòng của các hạng đang mở bán x số ngày. */
+    static long availableNights(Collection<RoomType> roomTypes, long elapsedDays) {
+        return roomTypes.stream().filter(RoomType::isActive).mapToLong(RoomType::getTotalRooms).sum() * elapsedDays;
+    }
 
     static BigDecimal commissionRate(PartnerProfile profile) {
         return profile != null && profile.getCommissionRate() != null ? profile.getCommissionRate() : new BigDecimal("15.00");

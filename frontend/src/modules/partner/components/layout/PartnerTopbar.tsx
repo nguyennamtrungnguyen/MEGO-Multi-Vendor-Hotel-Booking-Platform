@@ -70,17 +70,27 @@ export const PartnerTopbar = ({ userName, onOpenSidebar, onLogout }: PartnerTopb
   const [readIds, setReadIds] = useState<string[]>(() => loadRead(email));
   const hotelId = hotel?.id;
 
-  // Thông báo tính từ dữ liệu đặt phòng / đánh giá / hỗ trợ của khách sạn đang chọn; tải lại khi chuyển trang
+  // Thông báo của khách sạn đang chọn: tải lại khi chuyển trang, khi quay lại tab và mỗi 30 giây
   useEffect(() => {
     if (!hotelId) return;
     let cancelled = false;
-    partnerApi.listNotifications(hotelId).then((items) => { if (!cancelled) setNotifications(items); }).catch(() => undefined);
-    return () => { cancelled = true; };
+    const load = () => {
+      partnerApi.listNotifications(hotelId).then((items) => { if (!cancelled) setNotifications(items); }).catch(() => undefined);
+    };
+    load();
+    const timer = window.setInterval(load, 30_000);
+    window.addEventListener("focus", load);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", load);
+    };
   }, [hotelId, pathname]);
 
   const markRead = (ids: string[]) => {
     const next = [...new Set([...readIds, ...ids])].slice(-300);
     setReadIds(next);
+    ids.filter((id) => id.startsWith("u-")).forEach((id) => { partnerApi.markNotificationRead(id).catch(() => undefined); });
     try {
       localStorage.setItem(readKey(email), JSON.stringify(next));
     } catch {

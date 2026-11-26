@@ -96,6 +96,10 @@ public class PlatformPaymentService {
     /** Khách sạn duyệt hủy kèm số tiền hoàn → MeGo phải hoàn cho khách: báo admin để xử lý trong hàng đợi hoàn tiền. */
     @EventListener
     public void onBookingDecision(BookingDecisionEvent event) {
+        if (event.type() == BookingDecisionEvent.Type.REFUND_COMPLETED) {
+            notifyPartnerRefundCompleted(event);
+            return;
+        }
         if (event.type() != BookingDecisionEvent.Type.CANCELLATION_APPROVED
                 || event.amount() == null || event.amount().signum() <= 0) {
             return;
@@ -109,6 +113,26 @@ public class PlatformPaymentService {
                     event.bookingId());
         } catch (Exception e) {
             log.warn("[PlatformPayment] Không gửi được thông báo hoàn tiền cho admin: {}", e.getMessage());
+        }
+    }
+
+    /** Admin đã hoàn tiền cho khách → báo khách sạn để đối soát. */
+    private void notifyPartnerRefundCompleted(BookingDecisionEvent event) {
+        try {
+            bookingRepository.findById(event.bookingId()).ifPresent(b -> {
+                Long hotelId = parseHotelId(b.getHotelId());
+                if (hotelId == null) return;
+                String ref = event.note() == null || event.note().isBlank() ? "" : " Mã tham chiếu: " + event.note().trim() + ".";
+                notificationService.notifyPartnerByHotelId(
+                        hotelId,
+                        "REFUND_COMPLETED",
+                        "MeGo đã hoàn tiền cho khách",
+                        "Đơn " + event.bookingCode() + ": MeGo đã hoàn " + String.format("%,d", event.amount() == null ? 0L : event.amount().longValue())
+                                + "đ cho khách." + ref,
+                        b.getId());
+            });
+        } catch (Exception e) {
+            log.warn("[PlatformPayment] Không gửi được thông báo hoàn tiền xong cho khách sạn: {}", e.getMessage());
         }
     }
 

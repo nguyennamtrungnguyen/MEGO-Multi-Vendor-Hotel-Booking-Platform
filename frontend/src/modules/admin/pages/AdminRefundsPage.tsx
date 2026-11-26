@@ -59,6 +59,7 @@ export default function AdminRefundsPage() {
       toast.success(`Đã hoàn ${formatVnd(target.refundAmount)} cho đơn ${target.bookingCode}.`);
       setTarget(null);
       setReference("");
+      window.dispatchEvent(new Event("mego_admin_counts_changed")); // cập nhật badge ở thanh bên
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Không xác nhận được việc hoàn tiền.");

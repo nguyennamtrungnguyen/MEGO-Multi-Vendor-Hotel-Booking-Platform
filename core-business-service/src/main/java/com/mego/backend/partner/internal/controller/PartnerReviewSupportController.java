@@ -1,6 +1,7 @@
 package com.mego.backend.partner.internal.controller;
 
 import com.mego.backend.partner.internal.dto.*;
+import com.mego.backend.partner.internal.service.PartnerDashboardInsightsService;
 import com.mego.backend.partner.internal.service.PartnerDashboardService;
 import com.mego.backend.partner.internal.service.PartnerOnboardingService;
 import com.mego.backend.partner.internal.service.PartnerReviewService;
@@ -25,6 +26,7 @@ public class PartnerReviewSupportController {
     private final PartnerReviewService reviewService;
     private final PartnerSupportService supportService;
     private final PartnerDashboardService dashboardService;
+    private final PartnerDashboardInsightsService insightsService;
     private final PartnerOnboardingService onboardingService;
 
     // ── Reviews ────────────────────────────────────────────────────────────
@@ -113,6 +115,15 @@ public class PartnerReviewSupportController {
             @RequestParam(defaultValue = "TODAY") String period
     ) {
         return ResponseEntity.ok(dashboardService.getDashboard(hotelId, period));
+    }
+
+    /** Số liệu điều hành bổ sung: hôm nay cần làm gì, hiệu suất, khách và đơn, chất lượng. */
+    @GetMapping("/hotels/{hotelId}/dashboard/insights")
+    public ResponseEntity<DashboardInsightsDto> getDashboardInsights(
+            @PathVariable Long hotelId,
+            @RequestParam(defaultValue = "THIS_MONTH") String period
+    ) {
+        return ResponseEntity.ok(insightsService.getInsights(hotelId, period));
     }
 
     @GetMapping("/notifications")

@@ -11,8 +11,13 @@ import com.mego.backend.inventory.internal.entity.Room;
 import com.mego.backend.inventory.internal.entity.RoomType;
 import com.mego.backend.inventory.internal.repository.RoomRepository;
 import com.mego.backend.inventory.internal.repository.RoomTypeRepository;
+import com.mego.backend.partner.internal.domain.PartnerPermission;
 import com.mego.backend.partner.internal.dto.*;
 import com.mego.backend.partner.internal.entity.PartnerNotification;
+import com.mego.backend.payment.internal.domain.NotificationRole;
+import com.mego.backend.payment.internal.dto.NotificationDto;
+import com.mego.backend.payment.internal.service.UnifiedNotificationService;
+import com.mego.backend.shared.service.RelativeTime;
 import com.mego.backend.partner.internal.entity.PartnerProfile;
 import com.mego.backend.partner.internal.repository.PartnerNotificationRepository;
 import com.mego.backend.review.ReviewRepository;
@@ -58,7 +63,9 @@ public class PartnerDashboardService {
     private final HotelPolicyRepository hotelPolicyRepository;
     private final ReviewRepository reviewRepository;
     private final PartnerNotificationRepository notificationRepository;
+    private final UnifiedNotificationService unifiedNotificationService;
     private final PartnerAuthHelper authHelper;
+    private final PartnerLedgerService ledgerService;
 
     @Transactional(readOnly = true)
     public PartnerDashboardDataDto getDashboard(Long hotelId, String period) {
@@ -70,20 +77,24 @@ public class PartnerDashboardService {
         List<RoomType> roomTypes = roomTypeRepository.findByHotelId(hotelId);
         List<Long> typeIds = roomTypes.stream().map(RoomType::getId).toList();
         List<Room> rooms = typeIds.isEmpty() ? List.of() : roomRepository.findByRoomTypeIdIn(typeIds);
-        int totalRooms = roomTypes.stream().mapToInt(RoomType::getTotalRooms).sum();
+        // Mẫu số công suất: chỉ các hạng phòng đang mở bán (giống trang Doanh thu)
+        int totalRooms = roomTypes.stream().filter(RoomType::isActive).mapToInt(RoomType::getTotalRooms).sum();
 
         // ── Kỳ đang xem và kỳ trước cùng độ dài ──────────────────────────────
-        LocalDate from = switch (period == null ? "" : period.toUpperCase()) {
-            case "TODAY" -> today;
-            case "LAST_7_DAYS" -> today.minusDays(6);
-            default -> today.withDayOfMonth(1); // THIS_MONTH
-        };
-        long days = ChronoUnit.DAYS.between(from, today) + 1;
-        LocalDate prevFrom = from.minusDays(days);
-        LocalDate prevTo = from.minusDays(1);
+        DashboardWindow window = DashboardWindow.of(period, today);
+        LocalDate from = window.from();
+        LocalDate prevFrom = window.prevFrom();
+        LocalDate prevTo = window.prevTo();
 
-        BigDecimal revenue = revenueBetween(bookings, from, today);
-        BigDecimal prevRevenue = revenueBetween(bookings, prevFrom, prevTo);
+        // Doanh thu lấy từ sổ cái như trang Doanh thu (gồm phí hủy, no-show) để hai nơi cùng một con số;
+        // nhân viên không có quyền xem báo cáo doanh thu thì không tải và không thấy.
+        boolean canViewRevenue = authHelper.hasPermission(PartnerPermission.FINANCE_REPORT_VIEW);
+        List<RevenueTransactionDto> ledger = canViewRevenue
+                ? ledgerService.transactions(List.of(hotel),
+                        PartnerFinanceService.commissionRate(authHelper.getCurrentPartnerProfile()), today)
+                : List.of();
+        BigDecimal revenue = grossBetween(ledger, from, today);
+        BigDecimal prevRevenue = grossBetween(ledger, prevFrom, prevTo);
         Double revenueChangePct = prevRevenue.signum() == 0 ? null
                 : round1(revenue.subtract(prevRevenue).multiply(BigDecimal.valueOf(100))
                         .divide(prevRevenue, 4, RoundingMode.HALF_UP).doubleValue());
@@ -125,7 +136,7 @@ public class PartnerDashboardService {
         for (LocalDate d = today.minusDays(TREND_DAYS - 1L); !d.isAfter(today); d = d.plusDays(1)) {
             trend.add(PartnerDashboardDataDto.DailyTrendPoint.builder()
                     .date(d.toString())
-                    .revenue(revenueBetween(bookings, d, d))
+                    .revenue(grossBetween(ledger, d, d))
                     .occupancyPct(occupancyOn(bookings, d, totalRooms))
                     .build());
         }
@@ -185,6 +196,7 @@ public class PartnerDashboardService {
                 .urgentTasks(tasks)
                 .recentBookings(recents)
                 .totalBookings(bookings.size())
+                .canViewRevenue(canViewRevenue)
                 .build();
     }
 
@@ -196,25 +208,70 @@ public class PartnerDashboardService {
                 ? notificationRepository.findByPartnerProfileIdAndHotelIdOrderByCreatedAtDesc(profile.getId(), hotelId)
                 : notificationRepository.findByPartnerProfileIdOrderByCreatedAtDesc(profile.getId());
 
-        return list.stream().map(n -> PartnerNotificationDto.builder()
-                .id(n.getId())
+        List<PartnerNotificationDto> legacy = list.stream().map(n -> PartnerNotificationDto.builder()
+                .id(String.valueOf(n.getId()))
                 .title(n.getTitle())
                 .description(n.getDescription())
-                .time(n.getTimeLabel() != null ? n.getTimeLabel() : "Gần đây")
+                .time(RelativeTime.label(n.getCreatedAt(), n.getTimeLabel()))
                 .unread(!n.isRead())
                 .to(n.getToUrl())
+                .createdAt(n.getCreatedAt())
                 .build()
         ).collect(Collectors.toList());
+        return withUnified(legacy, profile, hotelId);
+    }
+
+    /**
+     * Gộp thông báo v2 (đơn đã thanh toán qua MeGo, yêu cầu hủy, tiền MeGo chuyển về, quyết định của admin...) vào chuông.
+     * Id có tiền tố "u-". Thông báo gắn với đơn chỉ hiện ở khách sạn của đơn đó; loại không gắn đơn hiện ở mọi khách sạn.
+     */
+    private List<PartnerNotificationDto> withUnified(List<PartnerNotificationDto> legacy, PartnerProfile profile, Long hotelId) {
+        List<NotificationDto> unified = unifiedNotificationService.list(NotificationRole.PARTNER, profile.getUserId(), false);
+        Map<Long, Long> hotelOfBooking = new HashMap<>();
+        if (hotelId != null) {
+            List<Long> bookingIds = unified.stream().map(NotificationDto::getBookingId).filter(Objects::nonNull).distinct().toList();
+            for (Booking b : bookingRepository.findAllById(bookingIds)) {
+                try {
+                    hotelOfBooking.put(b.getId(), authHelper.resolveHotelId(b.getHotelId()));
+                } catch (RuntimeException ignored) {
+                    // đơn có mã khách sạn không đọc được: coi như không thuộc khách sạn nào
+                }
+            }
+        }
+        List<PartnerNotificationDto> all = new ArrayList<>(legacy);
+        for (NotificationDto n : unified) {
+            if (hotelId != null && n.getBookingId() != null && !hotelId.equals(hotelOfBooking.get(n.getBookingId()))) continue;
+            all.add(PartnerNotificationDto.builder()
+                    .id("u-" + n.getId())
+                    .title(n.getTitle())
+                    .description(n.getBody())
+                    .time(RelativeTime.label(n.getCreatedAt(), null))
+                    .unread(!n.isRead())
+                    .to(partnerTarget(n))
+                    .createdAt(n.getCreatedAt())
+                    .build());
+        }
+        all.sort(Comparator.comparing(PartnerNotificationDto::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())));
+        return all.size() > 30 ? new ArrayList<>(all.subList(0, 30)) : all;
+    }
+
+    /** Trang mở khi khách sạn bấm vào thông báo. */
+    private static String partnerTarget(NotificationDto n) {
+        String type = n.getType() == null ? "" : n.getType();
+        return switch (type) {
+            case "CANCELLATION_REQUESTED" -> "/partner/cancellations";
+            case "PAYOUT_PAID" -> "/partner/payouts";
+            case "HOTEL_STATUS" -> "/partner/hotel";
+            case "PARTNER_APPLICATION" -> "/partner/register/status";
+            default -> n.getBookingId() != null ? "/partner/bookings/" + n.getBookingId() : "/partner/dashboard";
+        };
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    /** Doanh thu = tổng tiền đơn đã hoàn tất, ghi nhận theo ngày trả phòng. */
-    private static BigDecimal revenueBetween(List<Booking> bookings, LocalDate from, LocalDate to) {
-        return bookings.stream()
-                .filter(b -> b.getStatus() == BookingStatus.COMPLETED && inRange(b.getCheckOutDate(), from, to))
-                .map(b -> b.getTotal() != null ? b.getTotal() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    /** Doanh thu ghi nhận trong khoảng ngày, theo sổ cái (cùng cách tính với trang Doanh thu). */
+    private static BigDecimal grossBetween(List<RevenueTransactionDto> ledger, LocalDate from, LocalDate to) {
+        return PartnerDashboardInsightsService.gross(ledger, from, to);
     }
 
     /** Công suất ngày d = số phòng có khách đêm d (đang ở / đã ở) / tổng phòng mở bán. */

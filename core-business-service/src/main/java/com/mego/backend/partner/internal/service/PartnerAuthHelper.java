@@ -109,6 +109,16 @@ public class PartnerAuthHelper {
         }
     }
 
+    /** Như {@link #requirePermission} nhưng trả true/false thay vì ném 403 (để ẩn từng khối trên giao diện). */
+    public boolean hasPermission(PartnerPermission permission) {
+        try {
+            requirePermission(permission);
+            return true;
+        } catch (AccessDeniedException e) {
+            return false;
+        }
+    }
+
     /** Thông tin người đang đăng nhập cho {@code GET /api/partner/me} (đọc PartnerProfile lazy của nhân viên → cần transaction). */
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public PartnerMeDto describeCurrentUser() {
