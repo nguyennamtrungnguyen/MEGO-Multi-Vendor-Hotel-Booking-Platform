@@ -9,6 +9,7 @@ import ChatRoomCardItem from "./ChatRoomCardItem";
 
 interface ChatMessageItemProps {
   message: ChatMessage;
+  showCards?: boolean;
   onStartQuickBook: (card: ChatRoomCard) => void;
 }
 
@@ -232,13 +233,14 @@ const renderBulletLine = (contentAfterBullet: string, key: number) => {
 
 export default function ChatMessageItem({
   message,
+  showCards = true,
   onStartQuickBook,
 }: ChatMessageItemProps) {
   const theme = useTheme();
   const navigate = useNavigate();
   const isUser = message.role === "user";
-  const hasCards = !isUser && Array.isArray(message.cards) && message.cards.length > 0;
-  const booking = !isUser ? message.bookingConfirmation : undefined;
+  const hasCards = showCards && !isUser && Array.isArray(message.cards) && message.cards.length > 0;
+  const booking = showCards && !isUser ? message.bookingConfirmation : undefined;
   const normalizedContent = isUser ? message.content : normalizeRawText(message.content);
   const lines = normalizedContent.split("\n");
 

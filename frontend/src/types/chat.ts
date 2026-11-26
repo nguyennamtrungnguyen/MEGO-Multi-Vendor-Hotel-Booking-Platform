@@ -73,6 +73,7 @@ export interface ChatHistoryMessage {
 
 export interface ChatRequest {
   message: string;
+  conversationId?: string;
   history: ChatHistoryMessage[];
   role: ChatUserRole;
   language: "vi" | "en";
@@ -80,6 +81,7 @@ export interface ChatRequest {
 
 export interface ChatResponse {
   reply: string;
+  conversationId?: string;
   cards?: ChatRoomCard[];
   triggerBookingWizard?: boolean;
 }

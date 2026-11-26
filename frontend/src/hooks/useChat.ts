@@ -7,8 +7,13 @@ import {
   clearChat,
   setChatError,
   setChatLoading,
+  setMessages,
 } from "../stores/chatSlice";
-import { CHAT_MOCK_FAILURE_CODE, chatService } from "../services/chatService";
+import {
+  CHAT_MOCK_FAILURE_CODE,
+  chatService,
+  getChatEndpointForRole,
+} from "../services/chatService";
 import type {
   ChatBookingResponse,
   ChatHistoryMessage,
@@ -21,6 +26,40 @@ interface FailedAttempt {
   message: string;
   history: ChatHistoryMessage[];
 }
+
+const getRoleStorageKey = (role: ChatUserRole): string => {
+  const normalized = role === "GUEST" ? "CUSTOMER" : role;
+  return `mego_chat_messages_${normalized}`;
+};
+
+const getRoleConvIdKey = (role: ChatUserRole): string => {
+  const normalized = role === "GUEST" ? "CUSTOMER" : role;
+  return `mego_chat_conv_id_${normalized}`;
+};
+
+const loadRoleMessages = (role: ChatUserRole): ChatMessage[] => {
+  try {
+    const raw = sessionStorage.getItem(getRoleStorageKey(role));
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ChatMessage[]) : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveRoleMessages = (role: ChatUserRole, msgs: ChatMessage[]): void => {
+  try {
+    const key = getRoleStorageKey(role);
+    if (msgs.length === 0) {
+      sessionStorage.removeItem(key);
+    } else {
+      sessionStorage.setItem(key, JSON.stringify(msgs));
+    }
+  } catch {
+    // Ignore storage error
+  }
+};
 
 const createMessage = (
   role: ChatMessage["role"],
@@ -38,7 +77,7 @@ const createMessage = (
   ...(extra?.bookingConfirmation ? { bookingConfirmation: extra.bookingConfirmation } : {}),
 });
 
-export const useChat = (role: ChatUserRole) => {
+export const useChat = (role: ChatUserRole, endpoint?: string) => {
   const dispatch = useAppDispatch();
   const messages = useAppSelector((state) => state.chat.messages);
   const isLoading = useAppSelector((state) => state.chat.isLoading);
@@ -47,6 +86,8 @@ export const useChat = (role: ChatUserRole) => {
   const controllerRef = useRef<AbortController | null>(null);
   const requestVersionRef = useRef(0);
   const failedAttemptRef = useRef<FailedAttempt | null>(null);
+  const resolvedEndpoint = endpoint ?? getChatEndpointForRole(role);
+  const isCustomerOrGuest = role === "CUSTOMER" || role === "GUEST";
 
   const cancelPendingRequest = useCallback(() => {
     requestVersionRef.current += 1;
@@ -55,11 +96,50 @@ export const useChat = (role: ChatUserRole) => {
     dispatch(setChatLoading(false));
   }, [dispatch]);
 
+  // Khi chuyển đổi giữa các role (CUSTOMER / PARTNER / ADMIN), nạp đúng lịch sử của role đó để không lẫn hội thoại
   useEffect(() => {
     failedAttemptRef.current = null;
     cancelPendingRequest();
+    dispatch(setChatError(null));
+    dispatch(setMessages(loadRoleMessages(role)));
     return cancelPendingRequest;
-  }, [cancelPendingRequest, isAuthenticated, role]);
+  }, [cancelPendingRequest, dispatch, isAuthenticated, role]);
+
+  useEffect(() => {
+    saveRoleMessages(role, messages);
+  }, [messages, role]);
+
+  const formatFriendlyHttpError = useCallback(
+    (error: unknown, language: "vi" | "en"): string => {
+      if (error instanceof Error && error.message === CHAT_MOCK_FAILURE_CODE) {
+        return t("chat.mockError");
+      }
+      if (axios.isAxiosError<{ message?: unknown }>(error)) {
+        const status = error.response?.status;
+        const serverMessage =
+          typeof error.response?.data?.message === "string"
+            ? error.response.data.message.trim()
+            : "";
+
+        if (status === 401) {
+          return language === "en"
+            ? "Your session has expired or you are not signed in (401). Please sign in to continue chatting."
+            : "Phiên đăng nhập đã hết hạn hoặc bạn chưa đăng nhập (401). Vui lòng đăng nhập lại để sử dụng Trợ lý AI.";
+        }
+        if (status === 403) {
+          return language === "en"
+            ? "Your account does not have permission to access this role's AI assistant (403)."
+            : serverMessage ||
+                "Tài khoản hiện tại không có quyền sử dụng trợ lý của vai trò này (403). Vui lòng đăng nhập đúng tài khoản.";
+        }
+        if (serverMessage) {
+          return serverMessage;
+        }
+      }
+      return t("chat.requestError");
+    },
+    [t],
+  );
 
   const runRequest = useCallback(
     async (message: string, history: ChatHistoryMessage[], addUserMessage: boolean) => {
@@ -72,32 +152,48 @@ export const useChat = (role: ChatUserRole) => {
       dispatch(setChatError(null));
       dispatch(setChatLoading(true));
 
+      const language = i18n.resolvedLanguage?.toLowerCase().startsWith("en") ? "en" : "vi";
+
       try {
-        const language = i18n.resolvedLanguage?.toLowerCase().startsWith("en") ? "en" : "vi";
+        let savedConvId: string | undefined;
+        try {
+          savedConvId = sessionStorage.getItem(getRoleConvIdKey(role)) || undefined;
+        } catch {
+          // Ignore
+        }
+
         const response = await chatService.sendMessage(
-          { message, history, role, language },
-          { signal: controller.signal },
+          {
+            message,
+            conversationId: savedConvId,
+            history,
+            role,
+            language,
+          },
+          { signal: controller.signal, endpoint: resolvedEndpoint },
         );
         if (requestVersion !== requestVersionRef.current) return;
+
+        if (response.conversationId) {
+          try {
+            sessionStorage.setItem(getRoleConvIdKey(role), response.conversationId);
+          } catch {
+            // Ignore
+          }
+        }
+
+        // Khung chat của Partner và Admin chỉ hiển thị văn bản, không hiện thẻ phòng
         dispatch(
           addMessage(
             createMessage("assistant", response.reply, {
-              cards: response.cards,
+              cards: isCustomerOrGuest ? response.cards : undefined,
             }),
           ),
         );
         failedAttemptRef.current = null;
       } catch (error: unknown) {
         if (requestVersion !== requestVersionRef.current || controller.signal.aborted) return;
-        const fallback = t("chat.requestError");
-        if (error instanceof Error && error.message === CHAT_MOCK_FAILURE_CODE) {
-          dispatch(setChatError(t("chat.mockError")));
-        } else if (axios.isAxiosError<{ message?: unknown }>(error)) {
-          const serverMessage = error.response?.data?.message;
-          dispatch(setChatError(typeof serverMessage === "string" ? serverMessage : fallback));
-        } else {
-          dispatch(setChatError(fallback));
-        }
+        dispatch(setChatError(formatFriendlyHttpError(error, language)));
       } finally {
         if (requestVersion === requestVersionRef.current) {
           controllerRef.current = null;
@@ -105,7 +201,7 @@ export const useChat = (role: ChatUserRole) => {
         }
       }
     },
-    [dispatch, i18n.resolvedLanguage, role, t],
+    [dispatch, formatFriendlyHttpError, i18n.resolvedLanguage, isCustomerOrGuest, resolvedEndpoint, role],
   );
 
   const sendMessage = useCallback(
@@ -123,6 +219,7 @@ export const useChat = (role: ChatUserRole) => {
 
   const addBookingSuccessMessage = useCallback(
     (result: ChatBookingResponse) => {
+      if (!isCustomerOrGuest) return;
       dispatch(
         addMessage(
           createMessage(
@@ -133,7 +230,7 @@ export const useChat = (role: ChatUserRole) => {
         ),
       );
     },
-    [dispatch],
+    [dispatch, isCustomerOrGuest],
   );
 
   const retry = useCallback(() => {
@@ -145,8 +242,14 @@ export const useChat = (role: ChatUserRole) => {
   const clearConversation = useCallback(() => {
     cancelPendingRequest();
     failedAttemptRef.current = null;
+    try {
+      sessionStorage.removeItem(getRoleStorageKey(role));
+      sessionStorage.removeItem(getRoleConvIdKey(role));
+    } catch {
+      // Ignore
+    }
     dispatch(clearChat());
-  }, [cancelPendingRequest, dispatch]);
+  }, [cancelPendingRequest, dispatch, role]);
 
   return { sendMessage, addBookingSuccessMessage, retry, clearConversation };
 };

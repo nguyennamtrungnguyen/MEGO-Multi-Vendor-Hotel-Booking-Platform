@@ -3,6 +3,8 @@ import { Outlet, useLocation } from "react-router-dom";
 import AdminSidebar from "./AdminSidebar";
 import AdminHeader from "./AdminHeader";
 import AdminFooter from "./AdminFooter";
+import ChatWidget from "../../../../components/chat/ChatWidget";
+import { CHAT_ADMIN_ENDPOINT } from "../../../../services/chatService";
 import adminApi from "../../services/adminApi";
 import { listAdminRefunds } from "../../services/adminRefundApi";
 
@@ -99,6 +101,7 @@ export const AdminLayout: React.FC = () => {
 
         <AdminFooter />
       </div>
+      <ChatWidget role="ADMIN" endpoint={CHAT_ADMIN_ENDPOINT} />
     </div>
   );
 };

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
+import ChatWidget from "../../../../components/chat/ChatWidget";
+import { CHAT_PARTNER_ENDPOINT } from "../../../../services/chatService";
 import { logout } from "../../../../stores/authSlice";
 import { useAppDispatch, useAppSelector } from "../../../../stores/store";
 import PartnerFooter from "./PartnerFooter";
@@ -31,6 +33,7 @@ export const PartnerLayout = () => {
           </main>
           <PartnerFooter />
         </div>
+        <ChatWidget role="PARTNER" endpoint={CHAT_PARTNER_ENDPOINT} />
       </div>
     </PartnerHotelProvider>
   );
