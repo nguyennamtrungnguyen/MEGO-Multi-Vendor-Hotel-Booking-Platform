@@ -3,7 +3,10 @@ package com.mego.backend.shared.outbox;
 import com.mego.backend.shared.internalapi.InternalCoreApiController;
 import com.mego.backend.shared.internalapi.ChatBookingRequestDto;
 import com.mego.backend.shared.internalapi.ChatBookingResponseDto;
+import com.mego.backend.shared.internalapi.InternalAdminChatContextResponse;
+import com.mego.backend.shared.internalapi.InternalChatContextFilterRequest;
 import com.mego.backend.shared.internalapi.InternalHotelDetailDto;
+import com.mego.backend.shared.internalapi.InternalPartnerChatContextResponse;
 import com.mego.backend.shared.internalapi.InternalRealtimeContextRequest;
 import com.mego.backend.shared.internalapi.InternalRealtimeContextResponse;
 import com.mego.backend.shared.internalapi.InternalCoreService;
@@ -158,6 +161,30 @@ class OutboxAndInternalApiTest {
         var bookResp = controller.createBookingFromAiService(42L, bookReq);
         assertThat(bookResp.getBody()).isNotNull();
         assertThat(bookResp.getBody().getBookingCode()).isEqualTo("MEGO-2026-AI42");
+
+        // Kiểm tra POST /internal/api/partners/{partnerId}/chat-context và POST /internal/api/admin/chat-context
+        when(internalCoreService.buildPartnerChatContext(eq(10L), any())).thenReturn(
+                InternalPartnerChatContextResponse.builder()
+                        .partnerId(10L)
+                        .businessName("Furama Da Nang Partner")
+                        .totalRevenue(new BigDecimal("15000000"))
+                        .verifiedContext("PARTNER_VERIFIED_CONTEXT")
+                        .build()
+        );
+        when(internalCoreService.buildAdminChatContext(any())).thenReturn(
+                InternalAdminChatContextResponse.builder()
+                        .verifiedContext("ADMIN_VERIFIED_CONTEXT")
+                        .build()
+        );
+
+        var partnerCtx = controller.getPartnerChatContext(10L, new InternalChatContextFilterRequest());
+        assertThat(partnerCtx.getBody()).isNotNull();
+        assertThat(partnerCtx.getBody().getPartnerId()).isEqualTo(10L);
+        assertThat(partnerCtx.getBody().getVerifiedContext()).isEqualTo("PARTNER_VERIFIED_CONTEXT");
+
+        var adminCtx = controller.getAdminChatContext(new InternalChatContextFilterRequest());
+        assertThat(adminCtx.getBody()).isNotNull();
+        assertThat(adminCtx.getBody().getVerifiedContext()).isEqualTo("ADMIN_VERIFIED_CONTEXT");
     }
 }
 

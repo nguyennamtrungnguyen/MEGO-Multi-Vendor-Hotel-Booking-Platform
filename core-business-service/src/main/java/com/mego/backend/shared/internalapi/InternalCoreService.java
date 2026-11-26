@@ -3,14 +3,20 @@ package com.mego.backend.shared.internalapi;
 import com.mego.backend.shared.outbox.OutboxEventService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.text.NumberFormat;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -143,6 +149,624 @@ public class InternalCoreService {
                 .verifiedContext(verifiedContext)
                 .hotels(hotelDtos)
                 .build();
+    }
+
+    private static final int MAX_CONTEXT_ITEMS = 20;
+    private static final DateTimeFormatter DT_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    /**
+     * READ-ONLY: Lấy dữ liệu ngữ cảnh thực tế của ĐÚNG các khách sạn thuộc {@code partnerId}.
+     * Kiểm tra {@code partnerId} có tồn tại trong {@code partner_profiles} (theo {@code id} hoặc {@code user_id}),
+     * giới hạn tối đa 20 bản ghi mỗi nhóm và loại bỏ hoàn toàn các trường nhạy cảm.
+     */
+    @Transactional(readOnly = true)
+    public InternalPartnerChatContextResponse buildPartnerChatContext(
+            Long partnerId,
+            InternalChatContextFilterRequest req
+    ) {
+        if (partnerId == null || partnerId <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "partnerId không hợp lệ");
+        }
+
+        // 1. Xác thực partnerId có thật trong bảng partner_profiles (hỗ trợ cả profile.id hoặc profile.user_id)
+        record PartnerProfileRow(Long id, String businessName, String approvalStatus) {}
+        List<PartnerProfileRow> profiles = jdbcTemplate.query("""
+                SELECT id, business_name, approval_status
+                FROM partner_profiles
+                WHERE id = ? OR user_id = ?
+                ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END
+                LIMIT 1
+                """,
+                (rs, rowNum) -> new PartnerProfileRow(
+                        rs.getLong("id"),
+                        rs.getString("business_name"),
+                        rs.getString("approval_status")
+                ),
+                partnerId, partnerId, partnerId
+        );
+
+        if (profiles.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Không tìm thấy hồ sơ đối tác với partnerId=" + partnerId
+            );
+        }
+
+        PartnerProfileRow partner = profiles.getFirst();
+        Long resolvedPartnerId = partner.id();
+
+        LocalDate toDate = parseDateOrDefault(req != null ? req.getTo() : null, LocalDate.now());
+        LocalDate fromDate = parseDateOrDefault(req != null ? req.getFrom() : null, toDate.minusDays(30));
+        if (fromDate.isAfter(toDate)) {
+            LocalDate tmp = fromDate;
+            fromDate = toDate;
+            toDate = tmp;
+        }
+        int limit = clampLimit(req != null ? req.getLimit() : null);
+
+        // 2. Lấy danh sách khách sạn thuộc ĐÚNG resolvedPartnerId
+        List<InternalPartnerChatContextResponse.PartnerHotelSummary> partnerHotels = jdbcTemplate.query("""
+                SELECT id, name, slug, star_rating, approval_status, active
+                FROM hotel_hotels
+                WHERE partner_profile_id = ?
+                ORDER BY id ASC
+                LIMIT ?
+                """,
+                (rs, rowNum) -> InternalPartnerChatContextResponse.PartnerHotelSummary.builder()
+                        .hotelId(rs.getLong("id"))
+                        .hotelName(rs.getString("name"))
+                        .slug(rs.getString("slug"))
+                        .starRating(rs.getInt("star_rating"))
+                        .approvalStatus(rs.getString("approval_status"))
+                        .active(rs.getBoolean("active"))
+                        .build(),
+                resolvedPartnerId, limit
+        );
+
+        List<Long> ownedHotelIds = partnerHotels.stream()
+                .map(InternalPartnerChatContextResponse.PartnerHotelSummary::getHotelId)
+                .toList();
+        Map<String, Long> hotelKeyToId = new LinkedHashMap<>();
+        for (var h : partnerHotels) {
+            hotelKeyToId.put(String.valueOf(h.getHotelId()), h.getHotelId());
+            if (h.getSlug() != null && !h.getSlug().isBlank()) {
+                hotelKeyToId.put(h.getSlug(), h.getHotelId());
+            }
+        }
+        List<String> ownedHotelKeys = new ArrayList<>(hotelKeyToId.keySet());
+
+        List<InternalPartnerChatContextResponse.PendingBookingItem> pendingBookings = new ArrayList<>();
+        List<InternalPartnerChatContextResponse.ConfirmedBookingItem> recentConfirmed = new ArrayList<>();
+        List<InternalPartnerChatContextResponse.DailyRoomInventoryItem> roomInventories = new ArrayList<>();
+        List<InternalPartnerChatContextResponse.CustomerReportItem> customerReports = new ArrayList<>();
+        BigDecimal totalRevenue = BigDecimal.ZERO;
+        int confirmedCountInRange = 0;
+
+        if (!ownedHotelKeys.isEmpty()) {
+            String keyPlaceholders = String.join(",", Collections.nCopies(ownedHotelKeys.size(), "?"));
+
+            // 3. Đơn đang chờ xác nhận thanh toán (sắp xếp theo thời điểm gửi ASC)
+            List<Object> pendingArgs = new ArrayList<>(ownedHotelKeys);
+            pendingArgs.add(limit);
+            String pendingSql = String.format("""
+                    SELECT booking_code, hotel_id, hotel_name, room_name,
+                           COALESCE(guest_name, contact_name) AS guest_name,
+                           check_in_date, check_out_date, number_of_rooms, total,
+                           status, payment_status,
+                           COALESCE(claimed_at, payment_proof_at, created_at) AS submitted_at,
+                           partner_respond_by
+                    FROM booking_bookings
+                    WHERE hotel_id IN (%s)
+                      AND status IN ('AWAITING_PARTNER_CONFIRM', 'PENDING_PAYMENT', 'PAYMENT_DISPUTED')
+                    ORDER BY COALESCE(claimed_at, payment_proof_at, created_at) ASC
+                    LIMIT ?
+                    """, keyPlaceholders);
+            pendingBookings = jdbcTemplate.query(pendingSql, (rs, rowNum) -> {
+                String hKey = rs.getString("hotel_id");
+                return InternalPartnerChatContextResponse.PendingBookingItem.builder()
+                        .bookingCode(rs.getString("booking_code"))
+                        .hotelId(hotelKeyToId.getOrDefault(hKey, parseLongOrNull(hKey)))
+                        .hotelName(rs.getString("hotel_name"))
+                        .roomName(rs.getString("room_name"))
+                        .guestName(rs.getString("guest_name"))
+                        .checkInDate(formatDateObj(rs.getObject("check_in_date")))
+                        .checkOutDate(formatDateObj(rs.getObject("check_out_date")))
+                        .rooms(rs.getInt("number_of_rooms"))
+                        .totalAmount(rs.getBigDecimal("total"))
+                        .status(rs.getString("status"))
+                        .paymentStatus(rs.getString("payment_status"))
+                        .submittedAt(formatTimestamp(rs.getTimestamp("submitted_at")))
+                        .respondBy(formatTimestamp(rs.getTimestamp("partner_respond_by")))
+                        .build();
+            }, pendingArgs.toArray());
+
+            // 4. Đơn đã xác nhận gần đây (DESC)
+            List<Object> confirmedArgs = new ArrayList<>(ownedHotelKeys);
+            confirmedArgs.add(limit);
+            String confirmedSql = String.format("""
+                    SELECT booking_code, hotel_id, hotel_name, room_name,
+                           COALESCE(guest_name, contact_name) AS guest_name,
+                           check_in_date, check_out_date, number_of_rooms, total,
+                           status, COALESCE(confirmed_at, created_at) AS confirmed_time
+                    FROM booking_bookings
+                    WHERE hotel_id IN (%s)
+                      AND status IN ('CONFIRMED', 'CHECKED_IN', 'COMPLETED')
+                    ORDER BY COALESCE(confirmed_at, created_at) DESC
+                    LIMIT ?
+                    """, keyPlaceholders);
+            recentConfirmed = jdbcTemplate.query(confirmedSql, (rs, rowNum) -> {
+                String hKey = rs.getString("hotel_id");
+                return InternalPartnerChatContextResponse.ConfirmedBookingItem.builder()
+                        .bookingCode(rs.getString("booking_code"))
+                        .hotelId(hotelKeyToId.getOrDefault(hKey, parseLongOrNull(hKey)))
+                        .hotelName(rs.getString("hotel_name"))
+                        .roomName(rs.getString("room_name"))
+                        .guestName(rs.getString("guest_name"))
+                        .checkInDate(formatDateObj(rs.getObject("check_in_date")))
+                        .checkOutDate(formatDateObj(rs.getObject("check_out_date")))
+                        .rooms(rs.getInt("number_of_rooms"))
+                        .totalAmount(rs.getBigDecimal("total"))
+                        .status(rs.getString("status"))
+                        .confirmedAt(formatTimestamp(rs.getTimestamp("confirmed_time")))
+                        .build();
+            }, confirmedArgs.toArray());
+
+            // 5. Tổng doanh thu của đúng các khách sạn thuộc Partner trong khoảng [fromDate, toDate]
+            List<Object> revArgs = new ArrayList<>(ownedHotelKeys);
+            revArgs.add(java.sql.Date.valueOf(fromDate));
+            revArgs.add(java.sql.Date.valueOf(toDate));
+            String revSql = String.format("""
+                    SELECT COUNT(*) AS cnt, COALESCE(SUM(total), 0) AS rev
+                    FROM booking_bookings
+                    WHERE hotel_id IN (%s)
+                      AND status IN ('CONFIRMED', 'CHECKED_IN', 'COMPLETED')
+                      AND CAST(COALESCE(confirmed_at, created_at) AS DATE) BETWEEN ? AND ?
+                    """, keyPlaceholders);
+            record RevRow(int count, BigDecimal sum) {}
+            List<RevRow> revRows = jdbcTemplate.query(revSql, (rs, rowNum) -> new RevRow(
+                    rs.getInt("cnt"),
+                    rs.getBigDecimal("rev") != null ? rs.getBigDecimal("rev") : BigDecimal.ZERO
+            ), revArgs.toArray());
+            if (!revRows.isEmpty()) {
+                confirmedCountInRange = revRows.getFirst().count();
+                totalRevenue = revRows.getFirst().sum();
+            }
+        }
+
+        if (!ownedHotelIds.isEmpty()) {
+            String idPlaceholders = String.join(",", Collections.nCopies(ownedHotelIds.size(), "?"));
+
+            // 6. Phòng trống / đang giữ chỗ theo ngày của các khách sạn thuộc Partner
+            List<Object> invArgs = new ArrayList<>();
+            invArgs.add(java.sql.Date.valueOf(fromDate));
+            invArgs.add(java.sql.Date.valueOf(toDate));
+            invArgs.addAll(ownedHotelIds);
+            invArgs.add(limit);
+            String invSql = String.format("""
+                    SELECT h.id AS hotel_id, h.name AS hotel_name,
+                           rt.id AS room_type_id, rt.name AS room_name,
+                           COALESCE(ri.date, CURRENT_DATE) AS inv_date,
+                           COALESCE(ri.total_rooms, rt.total_rooms) AS total_rooms,
+                           COALESCE(ri.available_rooms, rt.total_rooms) AS available_rooms,
+                           COALESCE(ri.held_rooms, 0) AS held_rooms,
+                           COALESCE(ri.price, rt.base_price) AS effective_price,
+                           COALESCE(ri.closed, false) AS closed
+                    FROM inventory_room_types rt
+                    JOIN hotel_hotels h ON h.id = rt.hotel_id
+                    LEFT JOIN inventory_room_inventories ri
+                           ON ri.room_type_id = rt.id AND ri.date BETWEEN ? AND ?
+                    WHERE rt.hotel_id IN (%s) AND rt.active = true
+                    ORDER BY inv_date ASC, rt.id ASC
+                    LIMIT ?
+                    """, idPlaceholders);
+            roomInventories = jdbcTemplate.query(invSql, (rs, rowNum) ->
+                    InternalPartnerChatContextResponse.DailyRoomInventoryItem.builder()
+                            .hotelId(rs.getLong("hotel_id"))
+                            .hotelName(rs.getString("hotel_name"))
+                            .roomTypeId(rs.getLong("room_type_id"))
+                            .roomName(rs.getString("room_name"))
+                            .date(formatDateObj(rs.getObject("inv_date")))
+                            .totalRooms(rs.getInt("total_rooms"))
+                            .availableRooms(rs.getInt("available_rooms"))
+                            .heldRooms(rs.getInt("held_rooms"))
+                            .effectivePrice(rs.getBigDecimal("effective_price"))
+                            .closed(rs.getBoolean("closed"))
+                            .build(),
+                    invArgs.toArray()
+            );
+
+            // 7. Các báo cáo khiếu nại khách gửi liên quan khách sạn thuộc Partner (không trả evidence_url gốc)
+            List<Object> repArgs = new ArrayList<>(ownedHotelIds);
+            repArgs.add(limit);
+            String repSql = String.format("""
+                    SELECT pr.id, b.booking_code, pr.hotel_id,
+                           COALESCE(h.name, b.hotel_name) AS hotel_name,
+                           COALESCE(u.full_name, b.guest_name, b.contact_name) AS customer_name,
+                           pr.status, pr.description, pr.created_at
+                    FROM payment_reports pr
+                    LEFT JOIN booking_bookings b ON b.id = pr.booking_id
+                    LEFT JOIN hotel_hotels h ON h.id = pr.hotel_id
+                    LEFT JOIN auth_users u ON u.id = pr.customer_id
+                    WHERE pr.hotel_id IN (%s)
+                    ORDER BY pr.created_at DESC
+                    LIMIT ?
+                    """, idPlaceholders);
+            customerReports = jdbcTemplate.query(repSql, (rs, rowNum) ->
+                    InternalPartnerChatContextResponse.CustomerReportItem.builder()
+                            .reportId(rs.getLong("id"))
+                            .bookingCode(rs.getString("booking_code"))
+                            .hotelId(rs.getLong("hotel_id"))
+                            .hotelName(rs.getString("hotel_name"))
+                            .customerName(rs.getString("customer_name"))
+                            .status(rs.getString("status"))
+                            .description(rs.getString("description"))
+                            .createdAt(formatTimestamp(rs.getTimestamp("created_at")))
+                            .build(),
+                    repArgs.toArray()
+            );
+        }
+
+        String verifiedText = formatPartnerVerifiedContext(
+                resolvedPartnerId,
+                partner.businessName(),
+                partner.approvalStatus(),
+                fromDate,
+                toDate,
+                totalRevenue,
+                confirmedCountInRange,
+                partnerHotels,
+                pendingBookings,
+                recentConfirmed,
+                roomInventories,
+                customerReports
+        );
+
+        return InternalPartnerChatContextResponse.builder()
+                .partnerId(resolvedPartnerId)
+                .businessName(partner.businessName())
+                .approvalStatus(partner.approvalStatus())
+                .fromDate(fromDate.toString())
+                .toDate(toDate.toString())
+                .totalRevenue(totalRevenue)
+                .confirmedBookingCountInRange(confirmedCountInRange)
+                .hotels(partnerHotels)
+                .pendingConfirmBookings(pendingBookings)
+                .recentConfirmedBookings(recentConfirmed)
+                .roomInventories(roomInventories)
+                .customerReports(customerReports)
+                .verifiedContext(verifiedText)
+                .build();
+    }
+
+    /**
+     * READ-ONLY: Lấy dữ liệu ngữ cảnh điều hành toàn sàn cho Admin:
+     * - Danh sách Partner đang chờ duyệt kèm trạng thái giấy tờ pháp lý (không trả ảnh giấy tờ gốc hay STK đầy đủ).
+     * - Các báo cáo khiếu nại (khách đã chuyển tiền nhưng Partner không xác nhận trong 10 phút).
+     * - Thống kê tổng quan (số khách sạn, số đơn, doanh thu theo khoảng thời gian).
+     */
+    @Transactional(readOnly = true)
+    public InternalAdminChatContextResponse buildAdminChatContext(InternalChatContextFilterRequest req) {
+        LocalDate toDate = parseDateOrDefault(req != null ? req.getTo() : null, LocalDate.now());
+        LocalDate fromDate = parseDateOrDefault(req != null ? req.getFrom() : null, toDate.minusDays(30));
+        if (fromDate.isAfter(toDate)) {
+            LocalDate tmp = fromDate;
+            fromDate = toDate;
+            toDate = tmp;
+        }
+        int limit = clampLimit(req != null ? req.getLimit() : null);
+
+        // 1. Thống kê tổng quan
+        SystemStats sysStats = querySystemStatsFromDb();
+        long totalBookingsInRange = 0L;
+        long confirmedBookingsInRange = 0L;
+        BigDecimal totalRevenueInRange = BigDecimal.ZERO;
+        long disputedBookingsCount = safeCount(
+                "SELECT COUNT(*) FROM booking_bookings WHERE status = 'PAYMENT_DISPUTED'"
+        );
+
+        try {
+            record RangeBookingStats(long totalCnt, long confirmedCnt, BigDecimal rev) {}
+            List<RangeBookingStats> rangeRows = jdbcTemplate.query("""
+                    SELECT COUNT(*) AS total_cnt,
+                           COALESCE(SUM(CASE WHEN status IN ('CONFIRMED', 'CHECKED_IN', 'COMPLETED') THEN 1 ELSE 0 END), 0) AS confirmed_cnt,
+                           COALESCE(SUM(CASE WHEN status IN ('CONFIRMED', 'CHECKED_IN', 'COMPLETED') THEN total ELSE 0 END), 0) AS rev
+                    FROM booking_bookings
+                    WHERE CAST(COALESCE(confirmed_at, created_at) AS DATE) BETWEEN ? AND ?
+                    """,
+                    (rs, rowNum) -> new RangeBookingStats(
+                            rs.getLong("total_cnt"),
+                            rs.getLong("confirmed_cnt"),
+                            rs.getBigDecimal("rev") != null ? rs.getBigDecimal("rev") : BigDecimal.ZERO
+                    ),
+                    java.sql.Date.valueOf(fromDate), java.sql.Date.valueOf(toDate)
+            );
+            if (!rangeRows.isEmpty()) {
+                totalBookingsInRange = rangeRows.getFirst().totalCnt();
+                confirmedBookingsInRange = rangeRows.getFirst().confirmedCnt();
+                totalRevenueInRange = rangeRows.getFirst().rev();
+            }
+        } catch (Exception ex) {
+            log.warn("[InternalCoreService] Không thể thống kê booking_bookings theo khoảng ngày: {}", ex.getMessage());
+        }
+
+        InternalAdminChatContextResponse.OverviewStats overview = InternalAdminChatContextResponse.OverviewStats.builder()
+                .totalHotels(sysStats.totalHotels())
+                .approvedHotels(sysStats.approvedHotels())
+                .pendingHotels(sysStats.pendingHotels())
+                .totalPartners(sysStats.totalPartners())
+                .pendingPartnersCount(sysStats.pendingPartners())
+                .totalBookingsInRange(totalBookingsInRange)
+                .confirmedBookingsInRange(confirmedBookingsInRange)
+                .disputedBookingsCount(disputedBookingsCount)
+                .totalRevenueInRange(totalRevenueInRange)
+                .build();
+
+        // 2. Danh sách Partner đang chờ duyệt (kèm trạng thái giấy tờ, không trả URL ảnh giấy tờ gốc)
+        List<InternalAdminChatContextResponse.PendingPartnerItem> pendingPartners = new ArrayList<>();
+        try {
+            pendingPartners = jdbcTemplate.query("""
+                    SELECT id, code, property_name, representative_name, hotel_category,
+                           total_rooms, status, submitted_at, sla_due_at, reject_reason, documents_json
+                    FROM partner_applications
+                    WHERE status IN ('PENDING', 'SUSPENDED')
+                    ORDER BY COALESCE(submitted_at, created_at) ASC
+                    LIMIT ?
+                    """,
+                    (rs, rowNum) -> {
+                        String rawStatus = rs.getString("status");
+                        String rejectReason = rs.getString("reject_reason");
+                        String effectiveStatus = (rejectReason != null && !rejectReason.isBlank())
+                                ? "NEEDS_REVISION"
+                                : (rawStatus != null ? rawStatus : "PENDING");
+                        Timestamp slaTs = rs.getTimestamp("sla_due_at");
+                        boolean overdue = slaTs != null && slaTs.toLocalDateTime().isBefore(LocalDateTime.now());
+                        List<String> docStatuses = buildSanitizedDocumentStatuses(
+                                rs.getString("documents_json"),
+                                effectiveStatus
+                        );
+                        return InternalAdminChatContextResponse.PendingPartnerItem.builder()
+                                .applicationId(rs.getLong("id"))
+                                .applicationCode(rs.getString("code"))
+                                .propertyName(rs.getString("property_name"))
+                                .representativeName(rs.getString("representative_name"))
+                                .hotelCategory(rs.getString("hotel_category"))
+                                .totalRooms(rs.getInt("total_rooms"))
+                                .status(effectiveStatus)
+                                .submittedAt(formatTimestamp(rs.getTimestamp("submitted_at")))
+                                .slaDueAt(formatTimestamp(slaTs))
+                                .overdue(overdue)
+                                .documentSummary(docStatuses.size() + "/4 giấy tờ pháp lý")
+                                .documentStatuses(docStatuses)
+                                .reviewNote(rejectReason)
+                                .build();
+                    },
+                    limit
+            );
+        } catch (Exception ex) {
+            log.warn("[InternalCoreService] Không thể truy vấn partner_applications: {}", ex.getMessage());
+        }
+
+        // 3. Các báo cáo khiếu nại (khách đã chuyển tiền nhưng Partner không xác nhận trong 10 phút)
+        List<InternalAdminChatContextResponse.DisputedPaymentReportItem> disputeReports = new ArrayList<>();
+        try {
+            disputeReports = jdbcTemplate.query("""
+                    SELECT pr.id AS report_id, pr.booking_id, b.booking_code, pr.hotel_id,
+                           COALESCE(h.name, b.hotel_name) AS hotel_name,
+                           COALESCE(u.full_name, b.guest_name, b.contact_name) AS customer_name,
+                           COALESCE(b.total, 0) AS amount,
+                           b.status AS booking_status, pr.status AS report_status,
+                           pr.description, b.claimed_at, b.partner_respond_by,
+                           pr.created_at, pr.resolved_at
+                    FROM payment_reports pr
+                    LEFT JOIN booking_bookings b ON b.id = pr.booking_id
+                    LEFT JOIN hotel_hotels h ON h.id = pr.hotel_id
+                    LEFT JOIN auth_users u ON u.id = pr.customer_id
+                    ORDER BY CASE WHEN pr.status = 'OPEN' THEN 0 WHEN pr.status = 'IN_PROGRESS' THEN 1 ELSE 2 END,
+                             pr.created_at DESC
+                    LIMIT ?
+                    """,
+                    (rs, rowNum) -> {
+                        Timestamp claimedTs = rs.getTimestamp("claimed_at");
+                        Timestamp respondByTs = rs.getTimestamp("partner_respond_by");
+                        Timestamp resolvedTs = rs.getTimestamp("resolved_at");
+                        LocalDateTime refEnd = resolvedTs != null ? resolvedTs.toLocalDateTime() : LocalDateTime.now();
+                        long overdueMins = 0L;
+                        if (respondByTs != null && refEnd.isAfter(respondByTs.toLocalDateTime())) {
+                            overdueMins = Duration.between(respondByTs.toLocalDateTime(), refEnd).toMinutes();
+                        } else if (claimedTs != null && refEnd.isAfter(claimedTs.toLocalDateTime().plusMinutes(10))) {
+                            overdueMins = Duration.between(claimedTs.toLocalDateTime().plusMinutes(10), refEnd).toMinutes();
+                        }
+                        return InternalAdminChatContextResponse.DisputedPaymentReportItem.builder()
+                                .reportId(rs.getLong("report_id"))
+                                .bookingId(rs.getLong("booking_id"))
+                                .bookingCode(rs.getString("booking_code"))
+                                .hotelId(rs.getLong("hotel_id"))
+                                .hotelName(rs.getString("hotel_name"))
+                                .customerName(rs.getString("customer_name"))
+                                .amount(rs.getBigDecimal("amount"))
+                                .bookingStatus(rs.getString("booking_status"))
+                                .reportStatus(rs.getString("report_status"))
+                                .description(rs.getString("description"))
+                                .claimedAt(formatTimestamp(claimedTs))
+                                .partnerRespondBy(formatTimestamp(respondByTs))
+                                .overdueMinutes(Math.max(0L, overdueMins))
+                                .createdAt(formatTimestamp(rs.getTimestamp("created_at")))
+                                .build();
+                    },
+                    limit
+            );
+        } catch (Exception ex) {
+            log.warn("[InternalCoreService] Không thể truy vấn payment_reports: {}", ex.getMessage());
+        }
+
+        String verifiedText = formatAdminVerifiedContext(fromDate, toDate, overview, pendingPartners, disputeReports);
+
+        return InternalAdminChatContextResponse.builder()
+                .fromDate(fromDate.toString())
+                .toDate(toDate.toString())
+                .overview(overview)
+                .pendingPartners(pendingPartners)
+                .paymentDisputeReports(disputeReports)
+                .verifiedContext(verifiedText)
+                .build();
+    }
+
+    private List<String> buildSanitizedDocumentStatuses(String documentsJson, String effectiveStatus) {
+        String defaultDocState = "NEEDS_REVISION".equalsIgnoreCase(effectiveStatus) ? "NEEDS_REVISION" : "UNCHECKED";
+        List<String> standardCategories = List.of(
+                "BUSINESS_LICENSE (Giấy phép ĐKKD): " + ("NEEDS_REVISION".equals(defaultDocState) ? "VALID" : defaultDocState),
+                "ID_FRONT (CCCD mặt trước): " + ("NEEDS_REVISION".equals(defaultDocState) ? "VALID" : defaultDocState),
+                "ID_BACK (CCCD mặt sau): " + ("NEEDS_REVISION".equals(defaultDocState) ? "VALID" : defaultDocState),
+                "FIRE_SAFETY (Chứng nhận PCCC): " + defaultDocState
+        );
+        if (documentsJson == null || documentsJson.isBlank()) {
+            return standardCategories;
+        }
+        List<String> extracted = new ArrayList<>();
+        for (String cat : List.of("BUSINESS_LICENSE", "ID_FRONT", "ID_BACK", "FIRE_SAFETY", "TAX_CERTIFICATE", "SECURITY_CERTIFICATE")) {
+            if (documentsJson.contains(cat)) {
+                extracted.add(cat + ": " + defaultDocState);
+            }
+        }
+        return extracted.isEmpty() ? standardCategories : extracted;
+    }
+
+    private String formatPartnerVerifiedContext(
+            Long partnerId,
+            String businessName,
+            String approvalStatus,
+            LocalDate fromDate,
+            LocalDate toDate,
+            BigDecimal totalRevenue,
+            int confirmedCountInRange,
+            List<InternalPartnerChatContextResponse.PartnerHotelSummary> hotels,
+            List<InternalPartnerChatContextResponse.PendingBookingItem> pendingBookings,
+            List<InternalPartnerChatContextResponse.ConfirmedBookingItem> recentConfirmed,
+            List<InternalPartnerChatContextResponse.DailyRoomInventoryItem> inventories,
+            List<InternalPartnerChatContextResponse.CustomerReportItem> reports
+    ) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("=== [VERIFIED_CONTEXT - DỮ LIỆU VẬN HÀNH ĐỐI TÁC MEGO] ===\n");
+        sb.append(String.format("Đối tác #%d: %s (Trạng thái hồ sơ: %s)\n",
+                partnerId,
+                businessName != null ? businessName : "Đối tác MeGo",
+                approvalStatus != null ? approvalStatus : "APPROVED"));
+        sb.append(String.format("Doanh thu từ %s đến %s: %s VNĐ (%d đơn đã xác nhận/hoàn tất).\n\n",
+                fromDate, toDate, formatVnd(totalRevenue), confirmedCountInRange));
+
+        sb.append("1. Cơ sở lưu trú thuộc quyền quản lý (").append(hotels.size()).append("):\n");
+        for (var h : hotels) {
+            sb.append(String.format("   - [Hotel #%d] %s (%d sao, trạng thái: %s, đang mở: %s)\n",
+                    h.getHotelId(), h.getHotelName(), h.getStarRating(), h.getApprovalStatus(), h.isActive()));
+        }
+
+        sb.append("\n2. Đơn đang chờ xác nhận thanh toán (").append(pendingBookings.size()).append("):\n");
+        for (var b : pendingBookings) {
+            sb.append(String.format("   - Mã đơn %s | Khách: %s | %s (%s) | Nhận: %s -> Trả: %s | Tổng: %s VNĐ | Gửi lúc: %s | Hạn xác nhận: %s | Trạng thái: %s\n",
+                    b.getBookingCode(), b.getGuestName(), b.getHotelName(), b.getRoomName(),
+                    b.getCheckInDate(), b.getCheckOutDate(), formatVnd(b.getTotalAmount()),
+                    b.getSubmittedAt(), b.getRespondBy(), b.getStatus()));
+        }
+
+        sb.append("\n3. Đơn đã xác nhận gần đây (").append(recentConfirmed.size()).append("):\n");
+        for (var b : recentConfirmed) {
+            sb.append(String.format("   - Mã đơn %s | Khách: %s | %s (%s) | %s -> %s | Tổng: %s VNĐ | Xác nhận lúc: %s\n",
+                    b.getBookingCode(), b.getGuestName(), b.getHotelName(), b.getRoomName(),
+                    b.getCheckInDate(), b.getCheckOutDate(), formatVnd(b.getTotalAmount()), b.getConfirmedAt()));
+        }
+
+        sb.append("\n4. Tồn kho phòng trống / đang giữ chỗ theo ngày (").append(inventories.size()).append("):\n");
+        for (var inv : inventories) {
+            sb.append(String.format("   - Ngày %s | %s - %s: Trống %d/%d phòng, Đang giữ chỗ: %d, Giá: %s VNĐ/đêm%s\n",
+                    inv.getDate(), inv.getHotelName(), inv.getRoomName(),
+                    inv.getAvailableRooms(), inv.getTotalRooms(), inv.getHeldRooms(),
+                    formatVnd(inv.getEffectivePrice()), inv.isClosed() ? " (ĐÃ ĐÓNG BÁN)" : ""));
+        }
+
+        sb.append("\n5. Báo cáo / khiếu nại từ khách hàng liên quan (").append(reports.size()).append("):\n");
+        for (var r : reports) {
+            sb.append(String.format("   - Báo cáo #%d | Đơn %s | Khách: %s | Trạng thái: %s | Nội dung: %s (%s)\n",
+                    r.getReportId(), r.getBookingCode(), r.getCustomerName(),
+                    r.getStatus(), r.getDescription(), r.getCreatedAt()));
+        }
+        return sb.toString();
+    }
+
+    private String formatAdminVerifiedContext(
+            LocalDate fromDate,
+            LocalDate toDate,
+            InternalAdminChatContextResponse.OverviewStats overview,
+            List<InternalAdminChatContextResponse.PendingPartnerItem> pendingPartners,
+            List<InternalAdminChatContextResponse.DisputedPaymentReportItem> disputeReports
+    ) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("=== [VERIFIED_CONTEXT - DỮ LIỆU ĐIỀU HÀNH TOÀN SÀN ADMIN MEGO] ===\n");
+        sb.append(String.format("Khoảng thời gian thống kê: %s đến %s\n", fromDate, toDate));
+        sb.append(String.format(
+                "Tổng quan: %d khách sạn (%d đã duyệt, %d chờ duyệt) | %d đối tác (%d chờ duyệt) | %d đơn trong kỳ (%d đơn đã xác nhận, %d đơn đang khiếu nại thanh toán) | Tổng doanh thu trong kỳ: %s VNĐ.\n\n",
+                overview.getTotalHotels(), overview.getApprovedHotels(), overview.getPendingHotels(),
+                overview.getTotalPartners(), overview.getPendingPartnersCount(),
+                overview.getTotalBookingsInRange(), overview.getConfirmedBookingsInRange(),
+                overview.getDisputedBookingsCount(), formatVnd(overview.getTotalRevenueInRange())
+        ));
+
+        sb.append("1. Danh sách Partner đang chờ duyệt hồ sơ (").append(pendingPartners.size()).append("):\n");
+        for (var p : pendingPartners) {
+            sb.append(String.format("   - Hồ sơ %s (%s) | Đại diện: %s | Loại: %s (%d phòng) | Trạng thái: %s%s | Giấy tờ (%s): %s%s\n",
+                    p.getApplicationCode(), p.getPropertyName(), p.getRepresentativeName(),
+                    p.getHotelCategory(), p.getTotalRooms(), p.getStatus(),
+                    p.isOverdue() ? " [QUÁ HẠN SLA]" : "",
+                    p.getDocumentSummary(),
+                    String.join(", ", p.getDocumentStatuses()),
+                    (p.getReviewNote() != null && !p.getReviewNote().isBlank()) ? " | Ghi chú: " + p.getReviewNote() : ""));
+        }
+
+        sb.append("\n2. Báo cáo khiếu nại thanh toán (khách đã chuyển tiền nhưng Partner không xác nhận trong 10 phút) (")
+                .append(disputeReports.size()).append("):\n");
+        for (var r : disputeReports) {
+            sb.append(String.format("   - Khiếu nại #%d | Đơn %s | Khách sạn: %s | Khách: %s | Số tiền: %s VNĐ | Trạng thái báo cáo: %s (Đơn: %s) | Quá hạn xác nhận: %d phút | Nội dung: %s\n",
+                    r.getReportId(), r.getBookingCode(), r.getHotelName(), r.getCustomerName(),
+                    formatVnd(r.getAmount()), r.getReportStatus(), r.getBookingStatus(),
+                    r.getOverdueMinutes(), r.getDescription()));
+        }
+        return sb.toString();
+    }
+
+    private LocalDate parseDateOrDefault(String raw, LocalDate defaultDate) {
+        if (raw == null || raw.isBlank()) {
+            return defaultDate;
+        }
+        try {
+            return LocalDate.parse(raw.trim());
+        } catch (Exception ex) {
+            return defaultDate;
+        }
+    }
+
+    private int clampLimit(Integer requestedLimit) {
+        if (requestedLimit == null || requestedLimit <= 0) {
+            return MAX_CONTEXT_ITEMS;
+        }
+        return Math.min(MAX_CONTEXT_ITEMS, requestedLimit);
+    }
+
+    private String formatTimestamp(Timestamp ts) {
+        if (ts == null) return null;
+        return ts.toLocalDateTime().format(DT_FMT);
+    }
+
+    private String formatDateObj(Object dateObj) {
+        if (dateObj == null) return null;
+        return dateObj.toString();
+    }
+
+    private Long parseLongOrNull(String val) {
+        if (val == null || val.isBlank()) return null;
+        try {
+            return Long.parseLong(val.trim());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 
     @Transactional

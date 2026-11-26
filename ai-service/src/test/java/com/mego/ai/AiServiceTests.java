@@ -410,6 +410,16 @@ class AiServiceTests {
             }
             assertThat(realClient.getCircuitBreaker().getState())
                     .isEqualTo(io.github.resilience4j.circuitbreaker.CircuitBreaker.State.OPEN);
+
+            // Kiểm tra 2 hàm fetchPartnerChatContext và fetchAdminChatContext cũng trả về Safe Fallback khi Circuit OPEN
+            CorePartnerChatContextResponse partnerFallback =
+                    realClient.fetchPartnerChatContext(10L, new CoreChatContextFilterRequest());
+            assertThat(partnerFallback.isFallback()).isTrue();
+            assertThat(partnerFallback.getPartnerId()).isEqualTo(10L);
+
+            CoreAdminChatContextResponse adminFallback =
+                    realClient.fetchAdminChatContext(new CoreChatContextFilterRequest());
+            assertThat(adminFallback.isFallback()).isTrue();
         } finally {
             org.slf4j.MDC.remove("requestId");
         }

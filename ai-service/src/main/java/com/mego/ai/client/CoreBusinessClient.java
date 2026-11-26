@@ -250,6 +250,86 @@ public class CoreBusinessClient {
         }
     }
 
+    /**
+     * Gọi {@code POST /internal/api/partners/{partnerId}/chat-context} được bảo vệ bởi Resilience4j
+     * ({@code CircuitBreaker} + {@code Retry} + {@code TimeLimiter}) và header {@code X-Internal-Token}.
+     */
+    public CorePartnerChatContextResponse fetchPartnerChatContext(
+            Long partnerId,
+            CoreChatContextFilterRequest request
+    ) {
+        if (partnerId == null || partnerId <= 0) {
+            return CorePartnerChatContextResponse.builder()
+                    .partnerId(partnerId)
+                    .verifiedContext("")
+                    .fallback(true)
+                    .build();
+        }
+        String url = coreBaseUrl + "/internal/api/partners/" + partnerId + "/chat-context";
+        CoreChatContextFilterRequest effectiveReq = request != null ? request : new CoreChatContextFilterRequest();
+        try {
+            return executeWithResilience(() -> {
+                HttpEntity<CoreChatContextFilterRequest> entity = new HttpEntity<>(effectiveReq, buildInternalHeaders());
+                ResponseEntity<CorePartnerChatContextResponse> response = restTemplate.exchange(
+                        url,
+                        HttpMethod.POST,
+                        entity,
+                        CorePartnerChatContextResponse.class
+                );
+                if (response.getBody() != null) {
+                    return response.getBody();
+                }
+                return CorePartnerChatContextResponse.builder()
+                        .partnerId(partnerId)
+                        .verifiedContext("")
+                        .fallback(true)
+                        .build();
+            });
+        } catch (Exception ex) {
+            log.warn("[CoreBusinessClient] Resilience4j fallback cho partner chat-context partnerId={} (cbState={}): {}",
+                    partnerId, circuitBreaker.getState(), ex.getMessage());
+            return CorePartnerChatContextResponse.builder()
+                    .partnerId(partnerId)
+                    .verifiedContext("")
+                    .fallback(true)
+                    .build();
+        }
+    }
+
+    /**
+     * Gọi {@code POST /internal/api/admin/chat-context} được bảo vệ bởi Resilience4j
+     * ({@code CircuitBreaker} + {@code Retry} + {@code TimeLimiter}) và header {@code X-Internal-Token}.
+     */
+    public CoreAdminChatContextResponse fetchAdminChatContext(CoreChatContextFilterRequest request) {
+        String url = coreBaseUrl + "/internal/api/admin/chat-context";
+        CoreChatContextFilterRequest effectiveReq = request != null ? request : new CoreChatContextFilterRequest();
+        try {
+            return executeWithResilience(() -> {
+                HttpEntity<CoreChatContextFilterRequest> entity = new HttpEntity<>(effectiveReq, buildInternalHeaders());
+                ResponseEntity<CoreAdminChatContextResponse> response = restTemplate.exchange(
+                        url,
+                        HttpMethod.POST,
+                        entity,
+                        CoreAdminChatContextResponse.class
+                );
+                if (response.getBody() != null) {
+                    return response.getBody();
+                }
+                return CoreAdminChatContextResponse.builder()
+                        .verifiedContext("")
+                        .fallback(true)
+                        .build();
+            });
+        } catch (Exception ex) {
+            log.warn("[CoreBusinessClient] Resilience4j fallback cho admin chat-context (cbState={}): {}",
+                    circuitBreaker.getState(), ex.getMessage());
+            return CoreAdminChatContextResponse.builder()
+                    .verifiedContext("")
+                    .fallback(true)
+                    .build();
+        }
+    }
+
     public ChatBookingResponseDto createChatBooking(ChatBookingRequestDto request, Long userIdFromGatewayHeader) {
         String url = coreBaseUrl + "/internal/api/bookings/chat-book";
         try {
