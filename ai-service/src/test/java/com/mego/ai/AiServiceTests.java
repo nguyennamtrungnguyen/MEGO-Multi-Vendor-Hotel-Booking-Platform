@@ -379,7 +379,7 @@ class AiServiceTests {
                 .chatCustomer(42L, "CUSTOMER", null, "sess-cust", bookingIntentReq)
                 .getBody();
         assertThat(customerResp).isNotNull();
-        assertThat(customerResp.isTriggerBookingWizard()).isTrue();
+        assertThat(customerResp.getTriggerBookingWizard()).isTrue();
         assertThat(customerResp.getCards()).hasSize(1);
         assertThat(customerResp.getCards().getFirst().getHotelName()).isEqualTo("Furama Resort Đà Nẵng");
 
