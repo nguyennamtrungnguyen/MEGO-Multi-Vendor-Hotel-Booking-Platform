@@ -81,6 +81,121 @@ export interface PartnerDashboardData {
   urgentTasks: UrgentTask[];
   recentBookings: RecentBooking[];
   totalBookings: number;
+  /** false khi nhân viên không có quyền xem báo cáo doanh thu: doanh thu bị che (bằng 0). Thiếu trường = có quyền. */
+  canViewRevenue?: boolean;
+}
+
+// ─── Số liệu điều hành bổ sung trên Tổng quan ───────────────────────────────
+
+export interface InsightBucket {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export interface TodayBoardData {
+  arrivalsToday: number;
+  arrivalsPending: number;
+  departuresToday: number;
+  departuresPending: number;
+  inHouse: number;
+  arrivalsTomorrow: number;
+  roomsToClean: number;
+  roomsInMaintenance: number;
+  sellableTonight: number;
+  paymentDisputes: number;
+  pendingCancellations: number;
+  overdueArrivals: number;
+  overdueReviews: number;
+}
+
+export interface ForecastPoint {
+  date: string;
+  roomsBooked: number;
+  totalRooms: number;
+  occupancyPct: number;
+}
+
+export interface PerformanceInsights {
+  from: string;
+  to: string;
+  revenue: number;
+  revenueChangePct: number | null;
+  /** Giá phòng bình quân mỗi đêm đã bán */
+  adr: number;
+  adrChangePct: number | null;
+  /** Doanh thu trên mỗi phòng sẵn có */
+  revpar: number;
+  revparChangePct: number | null;
+  stays: number;
+  /** Tổng tiền các đơn đã xác nhận, khách chưa đến */
+  onTheBooks: number;
+  futureBookings: number;
+  newBookings: number;
+  newBookingsChangePct: number | null;
+  forecast: ForecastPoint[];
+}
+
+export interface RoomTypeStat {
+  roomTypeId: number | null;
+  name: string;
+  bookings: number;
+  roomNights: number;
+  /** null khi người xem không có quyền xem tiền */
+  revenue: number | null;
+}
+
+export interface DemandInsights {
+  from: string;
+  to: string;
+  /** true khi kỳ "Hôm nay" được mở rộng ra 30 ngày để đủ mẫu */
+  widened: boolean;
+  bookings: number;
+  statusMix: InsightBucket[];
+  cancellationRatePct: number | null;
+  noShowRatePct: number | null;
+  cancelReasons: InsightBucket[];
+  avgNights: number | null;
+  avgLeadDays: number | null;
+  leadTime: InsightBucket[];
+  stayLength: InsightBucket[];
+  avgGuests: number | null;
+  childrenSharePct: number | null;
+  topRoomTypes: RoomTypeStat[];
+  voucherSharePct: number | null;
+  discountTotal: number | null;
+  memberMix: InsightBucket[];
+}
+
+export interface QualityInsights {
+  from: string;
+  to: string;
+  widened: boolean;
+  summary: {
+    hotelAvgRating: number | null;
+    hotelReviewCount: number;
+    count: number;
+    average: number;
+    distribution: Record<string, number>;
+    criteria: { cleanliness: number; service: number; amenities: number; location: number; value: number };
+    replied: number;
+    unreplied: number;
+    avgResponseHours: number | null;
+  };
+  previousAverage: number | null;
+  previousCount: number;
+  reviewRatePct: number | null;
+  negativeUnreplied: number;
+}
+
+/** Từng khối là null khi người xem không có quyền tương ứng. */
+export interface PartnerDashboardInsights {
+  period: DashboardPeriod;
+  today: string;
+  todayBoard: TodayBoardData;
+  performance: PerformanceInsights | null;
+  demand: DemandInsights | null;
+  quality: QualityInsights | null;
 }
 
 // ─── Onboarding đối tác (P20 / P21) ─────────────────────────────────────────

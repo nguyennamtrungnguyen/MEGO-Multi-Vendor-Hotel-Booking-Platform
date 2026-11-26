@@ -172,7 +172,7 @@ public class CustomerController {
     }
 
     @PutMapping("/notifications/{id}/read")
-    public ResponseEntity<Map<String, String>> markNotificationRead(@PathVariable Long id) {
+    public ResponseEntity<Map<String, String>> markNotificationRead(@PathVariable String id) {
         notificationService.markAsRead(id);
         return ResponseEntity.ok(Map.of("message", "Đã đánh dấu thông báo là đã đọc."));
     }

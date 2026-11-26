@@ -10,6 +10,10 @@ import java.math.BigDecimal;
 public record BookingDecisionEvent(Long bookingId, String bookingCode, Long userId, Type type, BigDecimal amount, String note) {
 
     public enum Type {
-        CANCELLATION_APPROVED, CANCELLATION_REJECTED, REFUND_COMPLETED
+        CANCELLATION_APPROVED, CANCELLATION_REJECTED, REFUND_COMPLETED,
+        /** Khách sạn nhận phòng cho khách (note = số phòng). */
+        CHECKED_IN,
+        /** Khách sạn xác nhận khách đã trả phòng. */
+        CHECKED_OUT
     }
 }

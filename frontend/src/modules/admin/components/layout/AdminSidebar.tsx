@@ -9,6 +9,7 @@ interface AdminSidebarProps {
   onCloseMobile: () => void;
   pendingPartnersCount?: number;
   pendingHotelsCount?: number;
+  pendingRefundsCount?: number;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -16,6 +17,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onCloseMobile,
   pendingPartnersCount = 0,
   pendingHotelsCount = 0,
+  pendingRefundsCount = 0,
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -116,6 +118,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         {
           name: "Hoàn tiền cho khách",
           path: "/admin/refunds",
+          badge: pendingRefundsCount > 0 ? String(pendingRefundsCount) : undefined,
+          badgeColor: "bg-rose-500 text-white font-bold",
           icon: (
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M3 10h11a5 5 0 010 10H9M3 10l4-4m-4 4l4 4" />

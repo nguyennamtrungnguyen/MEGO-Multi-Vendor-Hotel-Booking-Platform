@@ -254,6 +254,8 @@ public class PartnerBookingService {
 
         bookingRepository.save(b);
         recordEvent(b.getId(), "Khách sạn", "Đã nhận phòng buồng " + room.getRoomNumber());
+        eventPublisher.publishEvent(new BookingDecisionEvent(
+                b.getId(), b.getBookingCode(), b.getUserId(), BookingDecisionEvent.Type.CHECKED_IN, null, room.getRoomNumber()));
         return toBookingDto(b);
     }
 
@@ -282,6 +284,8 @@ public class PartnerBookingService {
 
         bookingRepository.save(b);
         recordEvent(b.getId(), "Khách sạn", "Khách đã trả phòng hoàn tất");
+        eventPublisher.publishEvent(new BookingDecisionEvent(
+                b.getId(), b.getBookingCode(), b.getUserId(), BookingDecisionEvent.Type.CHECKED_OUT, null, null));
         return toBookingDto(b);
     }
 

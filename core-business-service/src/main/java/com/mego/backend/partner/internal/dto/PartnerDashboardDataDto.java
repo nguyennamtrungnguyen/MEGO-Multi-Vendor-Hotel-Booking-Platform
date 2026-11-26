@@ -27,6 +27,8 @@ public class PartnerDashboardDataDto {
     private List<RecentBooking> recentBookings;
     /** Tổng số đơn của khách sạn (mọi trạng thái) */
     private int totalBookings;
+    /** false khi người xem là nhân viên không có quyền xem báo cáo doanh thu: doanh thu bị che (bằng 0) */
+    private boolean canViewRevenue;
 
     @Data
     @NoArgsConstructor

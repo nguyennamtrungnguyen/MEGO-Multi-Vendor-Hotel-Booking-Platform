@@ -1,7 +1,14 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { SECURITY_ALERTS } from "../../data/adminMockData";
+import {
+  adminNotificationTarget,
+  listAdminNotifications,
+  markAdminNotificationRead,
+  markAllAdminNotificationsRead,
+  timeAgo,
+  type AdminNotification,
+} from "../../services/adminNotificationApi";
 import { useAppDispatch, useAppSelector } from "../../../../stores/store";
 import { logout } from "../../../../stores/authSlice";
 
@@ -44,6 +51,38 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleSidebar }) => 
 
   const [currentTime, setCurrentTime] = useState<string>("");
   const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState<AdminNotification[]>([]);
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  // Thông báo thật của admin: tải khi mở trang, khi quay lại tab và mỗi 30 giây
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      listAdminNotifications().then((items) => { if (!cancelled) setNotifications(items); }).catch(() => undefined);
+    };
+    load();
+    const timer = window.setInterval(load, 30_000);
+    window.addEventListener("focus", load);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", load);
+    };
+  }, []);
+
+  const openNotification = (n: AdminNotification) => {
+    setShowNotifications(false);
+    if (!n.read) {
+      setNotifications((prev) => prev.map((item) => (item.id === n.id ? { ...item, read: true } : item)));
+      markAdminNotificationRead(n.id).catch(() => undefined);
+    }
+    navigate(adminNotificationTarget(n));
+  };
+
+  const markAllRead = () => {
+    setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
+    markAllAdminNotificationsRead().catch(() => undefined);
+  };
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -130,46 +169,65 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({ onToggleSidebar }) => 
           </div>
         )}
 
-        {/* Notification Bell with Popover */}
+        {/* Chuông thông báo: thông báo thật (hoàn tiền cần xử lý, khiếu nại thanh toán...) */}
         <div className="relative">
           <button
             onClick={() => setShowNotifications(!showNotifications)}
             type="button"
+            aria-expanded={showNotifications}
+            aria-label={`Thông báo (${unreadCount} chưa đọc)`}
             className="relative p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
-            title="Thông báo an ninh & kiểm duyệt"
+            title="Thông báo"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
             </svg>
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-white"></span>
+            {unreadCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
           </button>
 
           {showNotifications && (
             <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl p-3 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                <span className="text-xs font-bold text-slate-900">Cảnh báo An ninh & Kiểm duyệt</span>
-                <span className="text-[10px] font-semibold text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">
-                  {SECURITY_ALERTS.length} thông báo mới
-                </span>
+                <span className="text-xs font-bold text-slate-900">Thông báo</span>
+                <button
+                  type="button"
+                  disabled={unreadCount === 0}
+                  onClick={markAllRead}
+                  className="text-[11px] font-semibold text-blue-600 hover:underline disabled:text-slate-300 disabled:no-underline"
+                >
+                  Đánh dấu đã đọc
+                </button>
               </div>
               <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
-                {SECURITY_ALERTS.map((alert) => (
-                  <div key={alert.id} className="py-2.5 px-1 space-y-1 hover:bg-slate-50 rounded-lg transition-colors">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-slate-800">{alert.title}</span>
-                      <span className="text-[10px] text-slate-400">{alert.timeAgo}</span>
+                {notifications.length === 0 && (
+                  <p className="py-6 text-center text-xs text-slate-500">Chưa có thông báo nào.</p>
+                )}
+                {notifications.map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => openNotification(n)}
+                    className={`block w-full py-2.5 px-2 space-y-1 text-left rounded-lg transition-colors hover:bg-slate-50 ${n.read ? "" : "bg-blue-50/50"}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-xs text-slate-800 ${n.read ? "font-medium" : "font-bold"}`}>{n.title}</span>
+                      <span className="shrink-0 text-[10px] text-slate-400">{timeAgo(n.createdAt)}</span>
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">{alert.description}</p>
-                  </div>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">{n.body}</p>
+                  </button>
                 ))}
               </div>
               <div className="pt-2 border-t border-slate-100 text-center">
                 <Link
-                  to="/admin/reviews"
+                  to="/admin/refunds"
                   onClick={() => setShowNotifications(false)}
                   className="text-xs font-semibold text-blue-600 hover:text-blue-800"
                 >
-                  Xem tất cả sự kiện kiểm duyệt →
+                  Mở hàng đợi hoàn tiền →
                 </Link>
               </div>
             </div>

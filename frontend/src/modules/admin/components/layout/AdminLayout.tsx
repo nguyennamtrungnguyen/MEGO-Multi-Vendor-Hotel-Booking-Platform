@@ -4,19 +4,23 @@ import AdminSidebar from "./AdminSidebar";
 import AdminHeader from "./AdminHeader";
 import AdminFooter from "./AdminFooter";
 import adminApi from "../../services/adminApi";
+import { listAdminRefunds } from "../../services/adminRefundApi";
 
 export const AdminLayout: React.FC = () => {
   const [sidebarOpenMobile, setSidebarOpenMobile] = useState(false);
   const [pendingPartnersCount, setPendingPartnersCount] = useState<number>(0);
   const [pendingHotelsCount, setPendingHotelsCount] = useState<number>(0);
+  const [pendingRefundsCount, setPendingRefundsCount] = useState<number>(0);
   const location = useLocation();
 
   const loadCounts = async () => {
     try {
-      const [partnersData, hotelsData] = await Promise.all([
+      const [partnersData, hotelsData, refundsData] = await Promise.all([
         adminApi.getPartners().catch(() => []),
         adminApi.getHotels().catch(() => []),
+        listAdminRefunds("PENDING").catch(() => []),
       ]);
+      setPendingRefundsCount(Array.isArray(refundsData) ? refundsData.length : 0);
 
       if (Array.isArray(partnersData)) {
         // Chỉ đếm hồ sơ đối tác ở trạng thái "Chờ thẩm định" (PENDING / VERIFYING)
@@ -64,7 +68,12 @@ export const AdminLayout: React.FC = () => {
     loadCounts();
     const handleCountsChanged = () => loadCounts();
     window.addEventListener("mego_admin_counts_changed", handleCountsChanged);
+    // Hồ sơ chờ duyệt và hoàn tiền chờ xử lý có thể phát sinh bất cứ lúc nào: làm mới mỗi 30 giây và khi quay lại tab
+    const timer = window.setInterval(loadCounts, 30_000);
+    window.addEventListener("focus", handleCountsChanged);
     return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", handleCountsChanged);
       window.removeEventListener("mego_admin_counts_changed", handleCountsChanged);
     };
   }, [location.pathname]);
@@ -77,6 +86,7 @@ export const AdminLayout: React.FC = () => {
         onCloseMobile={() => setSidebarOpenMobile(false)}
         pendingPartnersCount={pendingPartnersCount}
         pendingHotelsCount={pendingHotelsCount}
+        pendingRefundsCount={pendingRefundsCount}
       />
 
       {/* Main App Content Area */}

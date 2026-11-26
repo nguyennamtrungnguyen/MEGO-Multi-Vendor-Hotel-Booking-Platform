@@ -514,6 +514,15 @@ public class CustomerService {
                 title = "Yêu cầu hủy phòng bị từ chối";
                 content = "Khách sạn không đồng ý hủy đơn " + code + "." + note;
             }
+            case CHECKED_IN -> {
+                title = "Bạn đã nhận phòng";
+                content = "Khách sạn đã xác nhận bạn nhận phòng cho đơn " + code
+                        + (event.note() == null || event.note().isBlank() ? "" : " (phòng " + event.note().trim() + ")") + ". Chúc bạn có kỳ nghỉ vui vẻ!";
+            }
+            case CHECKED_OUT -> {
+                title = "Cảm ơn bạn đã lưu trú";
+                content = "Đơn " + code + " đã hoàn tất. Hãy để lại đánh giá để giúp những du khách khác.";
+            }
             default -> {
                 return;
             }

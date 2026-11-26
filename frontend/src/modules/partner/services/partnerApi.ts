@@ -7,7 +7,7 @@
 import { PAYMENT_METHOD_LABELS } from "../components/bookings/bookingMeta";
 import { MOCK_OCCUPANCY_TARGET } from "../data/partnerMock";
 import type { BookingDto, RoomDto } from "../types/backend.types";
-import type { DashboardPeriod, PartnerDashboardData, PartnerNotification, RecentBooking, RoomStatusSummary, UrgentTask } from "../types/partner.types";
+import type { DashboardPeriod, PartnerDashboardData, PartnerDashboardInsights, PartnerNotification, RecentBooking, RoomStatusSummary, UrgentTask } from "../types/partner.types";
 import { addDays, dateRange, formatTime, todayIso, toIsoDate } from "../utils/formatters";
 import partnerBookingApi from "./partnerBookingApi";
 import partnerFinanceApi from "./partnerFinanceApi";
@@ -73,6 +73,15 @@ const toRecent = (booking: BookingDto, today: string, checkInFrom: string, check
 const RECENT_ORDER: Record<RecentBooking["stayStatus"], number> = { DEPARTING: 0, ARRIVING: 1, IN_HOUSE: 2, CONFIRMED: 3 };
 
 export const partnerApi = {
+  /**
+   * GET /api/partner/hotels/{id}/dashboard/insights?period= : hôm nay cần làm gì, hiệu suất, khách và đơn, chất lượng.
+   * Chế độ mock không có nguồn cho các số liệu này nên trả null (giao diện ẩn các mục mới).
+   */
+  async getDashboardInsights(hotelId: number, period: DashboardPeriod): Promise<PartnerDashboardInsights | null> {
+    if (PARTNER_USE_MOCK) return null;
+    return partnerRequest("get", `/partner/hotels/${hotelId}/dashboard/insights`, "Không thể tải số liệu điều hành.", undefined, { params: { period } });
+  },
+
   /** GET /api/partner/dashboard?hotelId=&period= */
   async getDashboard(hotelId: number, period: DashboardPeriod): Promise<PartnerDashboardData> {
     if (!PARTNER_USE_MOCK) {
@@ -171,6 +180,12 @@ export const partnerApi = {
       .sort((a, b) => b.sortKey.localeCompare(a.sortKey))
       .slice(0, 12)
       .map(({ sortKey, ...item }) => ({ ...item, time: sortKey.slice(0, 10) === todayIso() ? item.time : `${item.time} ${sortKey.slice(8, 10)}/${sortKey.slice(5, 7)}` }));
+  },
+
+  /** Đánh dấu đã đọc thông báo "u-<id>" (thông báo v2 lưu ở backend); các loại khác chỉ nhớ phía trình duyệt. */
+  async markNotificationRead(id: string): Promise<void> {
+    if (PARTNER_USE_MOCK || !id.startsWith("u-")) return;
+    await partnerRequest("post", `/partner/v2/notifications/${id.slice(2)}/read`, "Không đánh dấu được thông báo.");
   },
 
   async syncNow(): Promise<string> {

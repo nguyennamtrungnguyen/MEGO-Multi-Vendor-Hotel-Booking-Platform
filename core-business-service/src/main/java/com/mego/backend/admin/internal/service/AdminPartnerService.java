@@ -33,6 +33,7 @@ public class AdminPartnerService {
     private final PartnerProfileRepository partnerProfileRepository;
     private final AdminAuditLogService auditLogService;
     private final UserRepository userRepository;
+    private final com.mego.backend.payment.internal.service.UnifiedNotificationService notificationService;
     private final com.mego.backend.partner.internal.service.PartnerHotelProvisioningService hotelProvisioningService;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -172,7 +173,32 @@ public class AdminPartnerService {
         }
 
         applicationRepository.save(app);
+        notifyApplicant(app, action);
         return toDto(app);
+    }
+
+    /** Báo người nộp hồ sơ kết quả thẩm định (kèm lý do nếu bị từ chối / yêu cầu bổ sung). */
+    private void notifyApplicant(PartnerApplication app, String action) {
+        if (app.getUserId() == null) return;
+        String why = app.getRejectReason() == null || app.getRejectReason().isBlank() ? "" : " " + app.getRejectReason().trim();
+        String title;
+        String body;
+        if ("approve".equals(action)) {
+            title = "Hồ sơ đối tác đã được duyệt";
+            body = "Chúc mừng! Hồ sơ " + app.getPropertyName() + " đã được MeGo phê duyệt. Bạn có thể bắt đầu quản lý khách sạn.";
+        } else if ("reject".equals(action)) {
+            title = "Hồ sơ đối tác bị từ chối";
+            body = "Hồ sơ " + app.getPropertyName() + " không được duyệt." + why;
+        } else {
+            title = "MeGo yêu cầu bổ sung hồ sơ đối tác";
+            body = "Hồ sơ " + app.getPropertyName() + " cần bổ sung." + why;
+        }
+        try {
+            notificationService.notify(com.mego.backend.payment.internal.domain.NotificationRole.PARTNER,
+                    app.getUserId(), "PARTNER_APPLICATION", title, body, null);
+        } catch (Exception e) {
+            log.warn("[AdminPartner] Không gửi được thông báo thẩm định hồ sơ {}: {}", app.getId(), e.getMessage());
+        }
     }
 
     private String mapStatusCode(PartnerApplication app) {

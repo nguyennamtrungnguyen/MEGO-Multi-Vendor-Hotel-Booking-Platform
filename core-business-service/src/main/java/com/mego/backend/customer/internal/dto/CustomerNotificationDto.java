@@ -14,6 +14,8 @@ public class CustomerNotificationDto {
     private String title;
     private String content;
     private String time;
+    /** Frontend đọc trường "isRead" (Lombok/Jackson mặc định sẽ xuất "read"). */
+    @com.fasterxml.jackson.annotation.JsonProperty("isRead")
     private boolean isRead;
     private String type;
     private String toUrl;

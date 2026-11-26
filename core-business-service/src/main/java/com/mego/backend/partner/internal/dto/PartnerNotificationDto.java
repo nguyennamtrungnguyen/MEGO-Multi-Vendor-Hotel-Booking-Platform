@@ -7,11 +7,12 @@ import lombok.*;
 @AllArgsConstructor
 @Builder
 public class PartnerNotificationDto {
-    private Long id;
+    private String id;
     private String title;
     private String description;
     private String time;
     private boolean unread;
     private String to;
+    private java.time.LocalDateTime createdAt;
 }
 

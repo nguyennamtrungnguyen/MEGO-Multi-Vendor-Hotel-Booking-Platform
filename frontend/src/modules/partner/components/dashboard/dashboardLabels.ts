@@ -1,5 +1,11 @@
 import type { DashboardPeriod, PaymentStatus, StayStatus } from "../../types/partner.types";
 
+const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
+
+/** Số kèm đơn vị; "—" khi chưa có dữ liệu để tính. */
+export const formatNumber = (value: number | null | undefined, suffix = ""): string =>
+  value === null || value === undefined ? "—" : `${number.format(value)}${suffix}`;
+
 export const PERIOD_OPTIONS: Array<{ value: DashboardPeriod; label: string }> = [
   { value: "TODAY", label: "Hôm nay" },
   { value: "LAST_7_DAYS", label: "7 ngày qua" },

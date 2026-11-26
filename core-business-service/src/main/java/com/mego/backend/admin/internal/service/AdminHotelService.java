@@ -48,6 +48,7 @@ public class AdminHotelService {
     private final AuditLogRepository auditLogRepository;
     private final AdminAuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
+    private final com.mego.backend.payment.internal.service.UnifiedNotificationService notificationService;
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DATETIME_FMT = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
@@ -177,7 +178,32 @@ public class AdminHotelService {
 
         hotelRepository.save(h);
         eventPublisher.publishEvent(new HotelChangedEvent(h.getId(), HotelChangedEvent.ChangeType.STATUS_CHANGED));
+        notifyPartnerOfDecision(h, rawStatus);
         return toDto(h);
+    }
+
+    /** Báo chủ khách sạn kết quả xét duyệt hồ sơ (kèm lý do nếu bị yêu cầu bổ sung / từ chối). */
+    private void notifyPartnerOfDecision(Hotel h, String rawStatus) {
+        String title;
+        String body;
+        String why = h.getRejectReason() == null || h.getRejectReason().isBlank() ? "" : " Lý do: " + h.getRejectReason().trim();
+        if ("LIVE".equals(rawStatus) || "APPROVED".equals(rawStatus)) {
+            title = "Khách sạn đã được duyệt";
+            body = "Khách sạn " + h.getName() + " đã được MeGo duyệt và hiển thị trên sàn.";
+        } else if ("NEEDS_REVISION".equals(rawStatus) || "SUSPENDED".equals(rawStatus)) {
+            title = "MeGo yêu cầu bổ sung hồ sơ khách sạn";
+            body = "Khách sạn " + h.getName() + " đang tạm ẩn." + why;
+        } else if ("REJECTED".equals(rawStatus)) {
+            title = "Hồ sơ khách sạn bị từ chối";
+            body = "Khách sạn " + h.getName() + " không được duyệt." + why;
+        } else {
+            return;
+        }
+        try {
+            notificationService.notifyPartnerByHotelId(h.getId(), "HOTEL_STATUS", title, body, null);
+        } catch (Exception e) {
+            log.warn("[AdminHotel] Không gửi được thông báo duyệt hồ sơ cho khách sạn {}: {}", h.getId(), e.getMessage());
+        }
     }
 
     private String mapApprovalCode(ApprovalStatus status) {
