@@ -18,7 +18,7 @@ import { customerApiMethods } from "../../customer/services/customerApi";
 
 export const RoomDetailPage: React.FC = () => {
   const { hotelId, roomId } = useParams<{ hotelId: string; roomId: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
@@ -26,6 +26,7 @@ export const RoomDetailPage: React.FC = () => {
   // Search parameters for dates and occupancy
   const today = new Date();
   const formatIsoDate = (d: Date) => d.toISOString().split("T")[0];
+  const todayStr = formatIsoDate(today);
 
   const defaultCheckInDate = new Date();
   defaultCheckInDate.setDate(today.getDate() + 2);
@@ -34,7 +35,36 @@ export const RoomDetailPage: React.FC = () => {
 
   const checkIn = searchParams.get("checkIn") || formatIsoDate(defaultCheckInDate);
   const checkOut = searchParams.get("checkOut") || formatIsoDate(defaultCheckOutDate);
-  const guests = parseInt(searchParams.get("guests") || "2", 10) || 2;
+  const guests = Math.max(1, parseInt(searchParams.get("guests") || searchParams.get("adults") || "2", 10) || 2);
+  const childrenCount = Math.max(0, parseInt(searchParams.get("children") || "0", 10) || 0);
+  const initialRooms = Math.max(1, parseInt(searchParams.get("rooms") || "1", 10) || 1);
+
+  const nightsCount = Math.max(
+    1,
+    Math.floor((Date.parse(checkOut) - Date.parse(checkIn)) / 86400000) || 1,
+  );
+
+  const updateRoomParams = (updates: Record<string, string>) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([k, v]) => next.set(k, v));
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  };
+
+  const handleCheckInChange = (nextIn: string) => {
+    if (!nextIn || nextIn < todayStr) return;
+    if (nextIn >= checkOut) {
+      const nextOutDate = new Date(`${nextIn}T00:00:00`);
+      nextOutDate.setDate(nextOutDate.getDate() + 1);
+      updateRoomParams({ checkIn: nextIn, checkOut: formatIsoDate(nextOutDate) });
+    } else {
+      updateRoomParams({ checkIn: nextIn });
+    }
+  };
+
+  const handleCheckOutChange = (nextOut: string) => {
+    if (!nextOut || nextOut <= checkIn) return;
+    updateRoomParams({ checkOut: nextOut });
+  };
 
   // Load hotel and room data
   const [data, setData] = useState<Awaited<ReturnType<typeof HotelsService.fetchRoomById>>>(null);
@@ -72,7 +102,7 @@ export const RoomDetailPage: React.FC = () => {
   }, [hotelId, roomId, checkIn, checkOut]);
 
   // Booking quantity
-  const [quantity, setQuantity] = useState<number>(1);
+  const [quantity, setQuantity] = useState<number>(initialRooms);
 
   // Mandatory Authentication check before booking
   const handleBookingClick = async () => {
@@ -86,12 +116,33 @@ export const RoomDetailPage: React.FC = () => {
     }
     if (!data?.hotel || !data?.room) return;
 
+    if (checkIn < todayStr || checkOut <= checkIn) {
+      toast.error("Ngày nhận/trả phòng không hợp lệ.", { position: "top-right" });
+      return;
+    }
+    if (data.room.availableRooms <= 0) {
+      toast.error("Hạng phòng này đã hết phòng trong khoảng ngày bạn chọn.", { position: "top-right" });
+      return;
+    }
+    if (quantity > data.room.availableRooms) {
+      toast.error(`Chỉ còn ${data.room.availableRooms} phòng trống trong khoảng ngày này.`, { position: "top-right" });
+      return;
+    }
+
     const maxPerRoom = Math.max(1, data.room.maxAdults ?? data.room.maxGuests ?? 2);
     const maxCapacity = maxPerRoom * quantity;
     if (guests > maxCapacity) {
       const minRoomsNeeded = Math.ceil(guests / maxPerRoom);
       toast.error(
         `Hạng phòng ${data.room.name} tối đa ${maxPerRoom} người lớn/phòng. Với ${guests} khách, vui lòng chọn tối thiểu ${minRoomsNeeded} phòng!`,
+        { position: "top-right", autoClose: 4500 },
+      );
+      return;
+    }
+    const maxChildrenPerRoom = Math.max(0, data.room.maxChildren ?? 0);
+    if (childrenCount > maxChildrenPerRoom * quantity) {
+      toast.error(
+        `Hạng phòng ${data.room.name} tối đa ${maxChildrenPerRoom} trẻ em/phòng.`,
         { position: "top-right", autoClose: 4500 },
       );
       return;
@@ -115,6 +166,8 @@ export const RoomDetailPage: React.FC = () => {
         checkOut,
         rooms: String(quantity),
         guests: String(guests),
+        adults: String(guests),
+        children: String(childrenCount),
       });
 
       navigate(`/customer/bookingform?${params.toString()}`, {
@@ -125,9 +178,12 @@ export const RoomDetailPage: React.FC = () => {
           roomTypeId: data.room.id,
           roomName: data.room.name,
           roomPricePerNight: data.room.pricePerNight,
+          promotionCode: data.room.promotionCode ?? undefined,
           checkIn,
           checkOut,
           rooms: quantity,
+          adults: guests,
+          children: childrenCount,
           guests,
           holdUntil,
         },
@@ -218,8 +274,129 @@ export const RoomDetailPage: React.FC = () => {
             <RoomQualityGuarantee signatureBadge={room.badge ?? undefined} />
           </div>
 
-          {/* ── Cột phải: Thông số + Tiện nghi + Chính sách ── */}
+          {/* ── Cột phải: Chọn ngày/khách + Thông số + Tiện nghi + Chính sách ── */}
           <div className="space-y-4 sm:space-y-5 min-w-0">
+            {/* Interactive Date & Occupancy Selector */}
+            <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">Chọn ngày &amp; số khách</h3>
+                <span className="text-xs font-semibold text-[#1677FF] bg-blue-50 px-2.5 py-0.5 rounded-full">
+                  {nightsCount} đêm · Còn {room.availableRooms} phòng
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">Nhận phòng</label>
+                  <input
+                    type="date"
+                    min={todayStr}
+                    value={checkIn}
+                    onChange={(e) => handleCheckInChange(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#1677FF] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">Trả phòng</label>
+                  <input
+                    type="date"
+                    min={checkIn}
+                    value={checkOut}
+                    onChange={(e) => handleCheckOutChange(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-800 focus:border-[#1677FF] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="rounded-xl border border-slate-200 px-2.5 py-2">
+                  <span className="block text-[10px] font-semibold text-slate-500">Người lớn</span>
+                  <div className="mt-1 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => updateRoomParams({ guests: String(Math.max(1, guests - 1)), adults: String(Math.max(1, guests - 1)) })}
+                      disabled={guests <= 1}
+                      className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 font-bold text-xs disabled:opacity-40"
+                    >
+                      -
+                    </button>
+                    <span className="text-xs font-bold text-slate-900">{guests}</span>
+                    <button
+                      type="button"
+                      onClick={() => updateRoomParams({ guests: String(guests + 1), adults: String(guests + 1) })}
+                      className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 font-bold text-xs"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 px-2.5 py-2">
+                  <span className="block text-[10px] font-semibold text-slate-500">Trẻ em</span>
+                  <div className="mt-1 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => updateRoomParams({ children: String(Math.max(0, childrenCount - 1)) })}
+                      disabled={childrenCount <= 0}
+                      className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 font-bold text-xs disabled:opacity-40"
+                    >
+                      -
+                    </button>
+                    <span className="text-xs font-bold text-slate-900">{childrenCount}</span>
+                    <button
+                      type="button"
+                      onClick={() => updateRoomParams({ children: String(childrenCount + 1) })}
+                      className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 font-bold text-xs"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200 px-2.5 py-2">
+                  <span className="block text-[10px] font-semibold text-slate-500">Số phòng</span>
+                  <div className="mt-1 flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextQ = Math.max(1, quantity - 1);
+                        setQuantity(nextQ);
+                        updateRoomParams({ rooms: String(nextQ) });
+                      }}
+                      disabled={quantity <= 1}
+                      className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 font-bold text-xs disabled:opacity-40"
+                    >
+                      -
+                    </button>
+                    <span className="text-xs font-bold text-slate-900">{quantity}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextQ = Math.min(Math.max(1, room.availableRooms), quantity + 1);
+                        setQuantity(nextQ);
+                        updateRoomParams({ rooms: String(nextQ) });
+                      }}
+                      disabled={quantity >= room.availableRooms}
+                      className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 font-bold text-xs disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+              {room.availableRooms <= 0 && (
+                <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                  Hết phòng trống trong khoảng ngày bạn chọn. Vui lòng đổi ngày nhận/trả phòng.
+                </p>
+              )}
+              {room.availableRooms > 0 && guests > Math.max(1, room.maxAdults ?? room.maxGuests ?? 2) * quantity && (
+                <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                  Vượt sức chứa tối đa ({Math.max(1, room.maxAdults ?? room.maxGuests ?? 2)} người lớn/phòng). Cần tối thiểu {Math.ceil(guests / Math.max(1, room.maxAdults ?? room.maxGuests ?? 2))} phòng cho {guests} người lớn.
+                </p>
+              )}
+              {room.availableRooms > 0 && childrenCount > Math.max(0, room.maxChildren ?? 0) * quantity && (
+                <p className="text-xs font-semibold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                  Vượt sức chứa trẻ em ({Math.max(0, room.maxChildren ?? 0)} trẻ em/phòng).
+                </p>
+              )}
+            </div>
+
             {/* 4 Room Specifications (2x2 Grid) */}
             <RoomSpecifications
               areaM2={room.areaM2}
@@ -254,6 +431,7 @@ export const RoomDetailPage: React.FC = () => {
         availableRooms={room.availableRooms}
         maxGuests={room.maxAdults ?? room.maxGuests}
         guests={guests}
+        nightsCount={nightsCount}
         quantity={quantity}
         onQuantityChange={setQuantity}
         onBookNow={handleBookingClick}
