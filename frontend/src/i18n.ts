@@ -1,9 +1,12 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import viCommon from "./locales/vi.json";
+import enCommon from "./locales/en.json";
 
 const resources = {
   vi: {
     translation: {
+      ...viCommon,
       chat: {
         assistantName: "Trợ lý MEGO",
         open: "Mở trò chuyện với trợ lý MEGO",
@@ -112,6 +115,7 @@ const resources = {
   },
   en: {
     translation: {
+      ...enCommon,
       chat: {
         assistantName: "MEGO Assistant",
         open: "Open chat with the MEGO assistant",

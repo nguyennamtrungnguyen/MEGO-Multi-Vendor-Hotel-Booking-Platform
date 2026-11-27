@@ -1,5 +1,6 @@
 
 import React, { useState, useRef, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { LANGUAGES } from "./headerData";
 
 import type { Language } from "./types";
@@ -13,9 +14,10 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
   className = "",
   onLanguageChange,
 }) => {
-  const [selectedLanguage, setSelectedLanguage] = useState<Language>(
-    LANGUAGES[0]
-  );
+  const { i18n } = useTranslation();
+  const selectedLanguage =
+    LANGUAGES.find((lang) => lang.code.toLowerCase() === i18n.language) ??
+    LANGUAGES[0];
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -35,7 +37,13 @@ export const LanguageDropdown: React.FC<LanguageDropdownProps> = ({
   }, []);
 
   const handleSelect = (language: Language) => {
-    setSelectedLanguage(language);
+    const nextLang = language.code.toLowerCase() === "en" ? "en" : "vi";
+    void i18n.changeLanguage(nextLang);
+    try {
+      localStorage.setItem("mego_language", nextLang);
+    } catch {
+      // ignore storage errors
+    }
     setIsOpen(false);
     onLanguageChange?.(language);
   };

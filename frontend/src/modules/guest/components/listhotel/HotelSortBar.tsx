@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { List, MapPin, SlidersHorizontal } from "../../../../components/common/Icons";
 import type { SortCriteria } from "../../../../types/accommodation";
 
@@ -24,6 +25,7 @@ export const HotelSortBar = ({
   onOpenMobileFilters,
   activeFilterCount,
 }: HotelSortBarProps) => {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
       {/* ── Left: Result title & description (only when user has searched/filtered) ── */}
@@ -32,8 +34,8 @@ export const HotelSortBar = ({
           {hasSearched && (
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
               {destination
-                ? `Tìm thấy ${total} khách sạn tại ${destination}`
-                : `Tìm thấy ${total} khách sạn phù hợp`}
+                ? t("hotels.sort.foundWithDest", { total, destination })
+                : t("hotels.sort.foundNoDest", { total })}
             </h1>
           )}
 
@@ -44,7 +46,7 @@ export const HotelSortBar = ({
             className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 active:scale-95 transition-all"
           >
             <SlidersHorizontal className="w-3.5 h-3.5 text-[#1677FF]" />
-            <span>Bộ lọc</span>
+            <span>{t("hotels.sort.filtersBtn")}</span>
             {activeFilterCount > 0 && (
               <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#1677FF] text-white text-[10px] font-bold">
                 {activeFilterCount}
@@ -54,7 +56,7 @@ export const HotelSortBar = ({
         </div>
         {hasSearched && (
           <p className="text-xs text-slate-500 mt-0.5">
-            Giá bao gồm toàn bộ thuế, phí và ưu đãi đặc quyền MeGo
+            {t("hotels.sort.taxNote")}
           </p>
         )}
       </div>
@@ -64,18 +66,18 @@ export const HotelSortBar = ({
         {/* Sort Select */}
         <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-xs">
           <span className="text-xs text-slate-400 font-medium hidden md:inline">
-            ⇅ Sắp xếp:
+            {t("hotels.sort.sortLabel")}
           </span>
           <select
             value={currentSort}
             onChange={(e) => onSortChange(e.target.value as SortCriteria)}
             className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
           >
-            <option value="recommended">Đề xuất hàng đầu</option>
-            <option value="price-asc">Giá: Thấp đến Cao</option>
-            <option value="price-desc">Giá: Cao đến Thấp</option>
-            <option value="rating-desc">Đánh giá cao nhất</option>
-            <option value="stars-desc">Hạng sao cao nhất</option>
+            <option value="recommended">{t("hotels.sort.recommended")}</option>
+            <option value="price-asc">{t("hotels.sort.priceAsc")}</option>
+            <option value="price-desc">{t("hotels.sort.priceDesc")}</option>
+            <option value="rating-desc">{t("hotels.sort.ratingDesc")}</option>
+            <option value="stars-desc">{t("hotels.sort.starsDesc")}</option>
           </select>
         </div>
 
@@ -91,7 +93,7 @@ export const HotelSortBar = ({
             }`}
           >
             <List className="w-3.5 h-3.5" />
-            <span>Danh sách</span>
+            <span>{t("hotels.sort.listView")}</span>
           </button>
           <button
             type="button"
@@ -103,7 +105,7 @@ export const HotelSortBar = ({
             }`}
           >
             <MapPin className="w-3.5 h-3.5" />
-            <span>Bản đồ</span>
+            <span>{t("hotels.sort.mapView")}</span>
           </button>
         </div>
       </div>

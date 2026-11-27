@@ -45,6 +45,9 @@ export const HotelsService = {
     if (typeof filters?.maxPrice === "number") {
       queryParams.maxPrice = filters.maxPrice;
     }
+    if (typeof filters?.ratingThreshold === "number" && filters.ratingThreshold > 0) {
+      queryParams.minRating = filters.ratingThreshold;
+    }
 
     const res = await apiClient.get<PaginatedResult<HotelItem>>("/hotels", {
       params: queryParams,

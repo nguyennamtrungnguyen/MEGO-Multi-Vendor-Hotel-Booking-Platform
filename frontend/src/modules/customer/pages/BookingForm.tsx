@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {  Link, useLocation, useNavigate, useSearchParams,} from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { CircularProgress, TextField } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
@@ -34,6 +35,7 @@ const today = new Date().toISOString().slice(0, 10);
 const EMPTY_LOCATION_STATE: LocationState = {};
 
 export default function BookingForm() {
+  const { t, i18n } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const [query] = useSearchParams();
@@ -190,18 +192,20 @@ export default function BookingForm() {
           await saveBookingSelection({ ...selection, holdUntil: nextHoldUntil ?? undefined });
         }
         const roomPromotionCode = defaultPromo;
-        if (roomPromotionCode) {
-          try {
-            const initialQuote = await customerApiMethods.quoteBooking({
-              ...selection,
-              promoCode: roomPromotionCode,
-              useMeGoPoints: false,
-            });
-            if (!active) return;
-            setQuote(initialQuote);
+        try {
+          const initialQuote = await customerApiMethods.quoteBooking({
+            ...selection,
+            promoCode: roomPromotionCode || "",
+            useMeGoPoints: false,
+          });
+          if (!active) return;
+          setQuote(initialQuote);
+          if (roomPromotionCode) {
             setAppliedPromoCode(roomPromotionCode);
-          } catch (reason) {
-            if (!active) return;
+          }
+        } catch (reason) {
+          if (!active) return;
+          if (roomPromotionCode) {
             setFormError(
               reason instanceof Error
                 ? reason.message
@@ -236,7 +240,7 @@ export default function BookingForm() {
   const pointsDiscount = quote?.pointsDiscount ?? (clubMember ? 50000 : 0);
   const total = quote?.total ?? Math.max(0, estimatedSubtotal + taxes - discount - pointsDiscount);
   const date = (value: string) =>
-    new Intl.DateTimeFormat("vi-VN", {
+    new Intl.DateTimeFormat(i18n.language === "en" ? "en-US" : "vi-VN", {
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
@@ -247,11 +251,12 @@ export default function BookingForm() {
       promoCode,
       useMeGoPoints,
     });
-  const applyPromo = async () => {
-    if (!room || !promo.trim()) return;
+  const applyPromo = async (codeOverride?: string) => {
+    const targetCode = (codeOverride ?? promo).trim();
+    if (!room || !targetCode) return;
     try {
       const res = await validatePromo({
-        code: promo.trim(),
+        code: targetCode,
         hotelId: room.hotelId,
         roomTypeId: room.roomTypeId,
         checkIn: selection.checkIn,
@@ -261,55 +266,90 @@ export default function BookingForm() {
       if (!res.valid) {
         throw new Error(res.message || "Mã khuyến mãi không hợp lệ.");
       }
-      const code = promo.trim().toUpperCase();
+      const code = targetCode.toUpperCase();
       if (!code) throw new Error("Vui lòng nhập mã khuyến mãi.");
       const result = await requestQuote(code, clubMember);
       setQuote(result);
       setAppliedPromoCode(code);
+      setPromo(code);
       setFormError("");
     } catch (reason) {
-      setQuote(null);
       setAppliedPromoCode("");
+      try {
+        const baseQuote = await requestQuote("", clubMember);
+        setQuote(baseQuote);
+      } catch {
+        setQuote(null);
+      }
       setFormError(
         reason instanceof Error ? reason.message : "Không áp dụng được mã.",
       );
     }
   };
-  const selectPromo = (code: string) => {
-    setPromo(code);
-    setQuote(null);
+  const removePromo = async () => {
+    setPromo("");
     setAppliedPromoCode("");
     setFormError("");
+    try {
+      const baseQuote = await requestQuote("", clubMember);
+      setQuote(baseQuote);
+    } catch {
+      setQuote(null);
+    }
+  };
+  const selectPromo = (code: string) => {
+    setPromo(code);
+    void applyPromo(code);
   };
   const submit = async () => {
     if (!room || !profile) return;
-    if (
-      !name.trim() ||
-      !email.includes("@") ||
-      !/^\+?\d[\d\s.-]{7,14}$/.test(phone) ||
-      !/^\d{9}(\d{3})?$/.test(citizenId.replace(/\s/g, ""))
-    ) {
-      setFormError(
-        "Vui lòng kiểm tra họ tên, email, số điện thoại và CCCD/hộ chiếu.",
-      );
+    const vnPhoneRegex = /^(0|\+84)(3|5|7|8|9)\d{8}$/;
+    const cccdRegex = /^\d{12}$/;
+    const cleanBookerPhone = phone.replace(/[\s.-]/g, "");
+    const cleanBookerCccd = citizenId.replace(/\s/g, "");
+    if (!name.trim() || !email.includes("@")) {
+      setFormError("Vui lòng nhập đầy đủ họ tên và email hợp lệ của người đặt.");
       return;
     }
-    if (
-      guestType === "other" &&
-      (!accompanyingGuest.trim() ||
-        !/^\+?\d[\d\s.-]{7,14}$/.test(accompanyingPhone) ||
-        !/^\d{9}(\d{3})?$/.test(accompanyingCitizenId.replace(/\s/g, "")))
-    ) {
-      setFormError("Vui lòng điền đúng thông tin khách lưu trú.");
+    if (!vnPhoneRegex.test(cleanBookerPhone)) {
+      setFormError(t("booking.errors.phoneInvalid"));
       return;
+    }
+    if (!cccdRegex.test(cleanBookerCccd)) {
+      setFormError(t("booking.errors.cccdInvalid"));
+      return;
+    }
+    if (guestType === "other") {
+      const cleanGuestPhone = accompanyingPhone.replace(/[\s.-]/g, "");
+      const cleanGuestCccd = accompanyingCitizenId.replace(/\s/g, "");
+      if (!accompanyingGuest.trim()) {
+        setFormError(t("booking.errors.guestNameRequired"));
+        return;
+      }
+      if (!vnPhoneRegex.test(cleanGuestPhone)) {
+        setFormError(t("booking.errors.guestPhoneInvalid"));
+        return;
+      }
+      if (!cccdRegex.test(cleanGuestCccd)) {
+        setFormError(t("booking.errors.guestCccdInvalid"));
+        return;
+      }
     }
     if (!agreed) {
-      setFormError("Vui lòng đồng ý với chính sách đặt và hủy phòng.");
+      setFormError(t("booking.errors.agreeRequired"));
       return;
     }
     setSaving(true);
     setFormError("");
     try {
+      const guestFullName =
+        guestType === "other" ? accompanyingGuest.trim() : name.trim();
+      const guestPhoneValue =
+        guestType === "other" ? accompanyingPhone.trim() : phone.trim();
+      const guestCccdValue =
+        guestType === "other"
+          ? accompanyingCitizenId.replace(/\s/g, "")
+          : cleanBookerCccd;
       const booking = await createBankTransferBooking({
         hotelId: room.hotelId,
         roomTypeId: room.roomTypeId,
@@ -318,9 +358,12 @@ export default function BookingForm() {
         rooms: selection.rooms,
         adults: selection.adults,
         children: selection.children,
-        guestName:
-          guestType === "other" ? accompanyingGuest.trim() : name.trim(),
-        guestPhone: guestType === "other" ? accompanyingPhone.trim() : phone.trim(),
+        bookerName: name.trim(),
+        bookerPhone: phone.trim(),
+        bookerCitizenId: cleanBookerCccd,
+        guestName: guestFullName,
+        guestPhone: guestPhoneValue,
+        guestCitizenId: guestCccdValue,
         guestEmail: email.trim(),
         specialRequest: [...selectedRequests, specialRequest]
           .filter(Boolean)
@@ -333,10 +376,6 @@ export default function BookingForm() {
         total,
       });
       if (state.extraRooms?.length) {
-        const guestFullName =
-          guestType === "other" ? accompanyingGuest.trim() : name.trim();
-        const guestPhoneValue =
-          guestType === "other" ? accompanyingPhone.trim() : phone.trim();
         const guestEmailValue = email.trim();
         const specialRequestValue = [...selectedRequests, specialRequest]
           .filter(Boolean)
@@ -352,8 +391,12 @@ export default function BookingForm() {
             rooms: extra.rooms,
             adults: extra.adults,
             children: 0,
+            bookerName: name.trim(),
+            bookerPhone: phone.trim(),
+            bookerCitizenId: cleanBookerCccd,
             guestName: guestFullName,
             guestPhone: guestPhoneValue,
+            guestCitizenId: guestCccdValue,
             guestEmail: guestEmailValue,
             specialRequest: specialRequestValue,
             promoCode: extra.promotionCode || undefined,
@@ -371,7 +414,7 @@ export default function BookingForm() {
       setFormError(
         reason instanceof Error
           ? reason.message
-          : "Không thể tạo đơn. Vui lòng thử lại.",
+          : t("booking.createFailed"),
       );
     } finally {
       setSaving(false);
@@ -382,17 +425,16 @@ export default function BookingForm() {
       <main className="mx-auto max-w-3xl px-4 py-16 text-center">
         <section className="rounded-2xl bg-white p-8 shadow-sm">
           <h1 className="text-2xl font-bold text-slate-900">
-            Chưa thể tiếp tục đặt phòng
+            {t("booking.cannotProceed")}
           </h1>
           <p className="my-4 text-slate-600">
-            {error ||
-              "Thông tin phòng hoặc ngày lưu trú chưa hợp lệ. Vui lòng chọn lại phòng."}
+            {error || t("booking.invalidSelection")}
           </p>
           <Link
             className="font-semibold text-blue-700"
             to={state.hotelId ? `/hotels/${state.hotelId}` : "/hotels"}
           >
-            Quay lại chọn khách sạn
+            {t("booking.backToHotel")}
           </Link>
         </section>
       </main>
@@ -400,15 +442,15 @@ export default function BookingForm() {
   if (loading)
     return (
       <main className="mx-auto flex min-h-96 max-w-6xl items-center justify-center">
-        <CircularProgress aria-label="Đang tải thông tin đặt phòng" />
+        <CircularProgress aria-label={t("booking.loadingAria")} />
       </main>
     );
   if (!room || !profile) return null;
   const requests = [
-    "Phòng tầng cao yên tĩnh",
-    "1 giường đôi lớn (King Bed)",
-    "Phòng không hút thuốc",
-    "Check-in muộn (sau 18:00)",
+    t("booking.reqQuietHighFloor"),
+    t("booking.reqKingBed"),
+    t("booking.reqNonSmoking"),
+    t("booking.reqLateCheckIn"),
   ];
   const toggleRequest = (request: string) =>
     setSelectedRequests((current) =>
@@ -421,31 +463,31 @@ export default function BookingForm() {
       <main className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 lg:px-8">
         <div className="mb-4 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
           <span className="rounded-full bg-[#1677ff] px-3 py-1 font-semibold text-white">
-            1. Thông tin đặt phòng
+            {t("booking.step1")}
           </span>
           <span>›</span>
-          <span>2. Thanh toán bảo mật</span>
+          <span>{t("booking.step2")}</span>
           <span>›</span>
-          <span>3. Kết quả và vé điện tử</span>
+          <span>{t("booking.step3")}</span>
         </div>
         <BookingHoldTimer holdUntil={holdUntil} variant="booking-form" />
         {state.extraRooms && state.extraRooms.length > 0 && (
           <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-900">
             <p className="font-bold">
-              Bạn đang đặt {1 + state.extraRooms.length} loại phòng cùng lúc tại {room?.hotelName || "khách sạn"}:
+              {t("booking.multiRoomTitle", { count: 1 + state.extraRooms.length, hotel: room?.hotelName || "hotel" })}
             </p>
             <ul className="mt-1 list-disc pl-5 space-y-0.5 text-[11px]">
               <li>
-                {room?.roomName} × {selection.rooms} ({selection.adults} người lớn)
+                {t("booking.multiRoomLine", { roomName: room?.roomName, rooms: selection.rooms, adults: selection.adults })}
               </li>
               {state.extraRooms.map((extra) => (
                 <li key={extra.roomTypeId}>
-                  {extra.roomName} × {extra.rooms} ({extra.adults} người lớn)
+                  {t("booking.multiRoomLine", { roomName: extra.roomName, rooms: extra.rooms, adults: extra.adults })}
                 </li>
               ))}
             </ul>
             <p className="mt-1 text-[11px] text-blue-700">
-              Hệ thống sẽ tạo đơn riêng cho từng loại phòng và tự động xác nhận chuyển khoản sau 15 giây.
+              {t("booking.multiRoomNote")}
             </p>
           </div>
         )}
@@ -456,11 +498,11 @@ export default function BookingForm() {
             <span>
               {remainingSeconds === 0 ? (
                 <>
-                  ⏰ <strong>Thời gian giữ phòng (10 phút) đã hết!</strong> Phiên giữ chỗ của bạn đã được giải phóng để nhường cho khách hàng khác.
+                  ⏰ <strong>{t("booking.holdExpiredBold")}</strong> {t("booking.holdExpiredRest")}
                 </>
               ) : (
                 <>
-                  ⚠️ <strong>{formError}</strong> Vui lòng quay lại trang khách sạn để chọn hạng phòng hoặc ngày lưu trú khác.
+                  ⚠️ <strong>{formError}</strong> {t("booking.roomErrorSuffix")}
                 </>
               )}
             </span>
@@ -468,7 +510,7 @@ export default function BookingForm() {
               to={selection.hotelId ? `/hotels/${selection.hotelId}` : "/hotels"}
               className="shrink-0 rounded-lg bg-[#1677ff] px-3.5 py-2 text-center font-bold text-white hover:bg-blue-600 transition-colors"
             >
-              Quay lại chọn phòng khác
+              {t("booking.backToChooseRoom")}
             </Link>
           </div>
         )}
@@ -476,20 +518,20 @@ export default function BookingForm() {
           <div className="space-y-5">
             <BookingSection
               number="1"
-              title="Thông tin người đặt & liên hệ"
-              hint="BẮT BUỘC"
+              title={t("booking.section1Title")}
+              hint={t("booking.hintRequired")}
             >
               <div className="mb-4 rounded-lg border border-[#8adfd0] bg-[#e9fbf7] px-3 py-3 text-xs">
                 <p className="font-semibold text-[#176b61]">
-                  Đã liên kết tài khoản
+                  {t("booking.accountLinked")}
                 </p>
                 <p className="mt-1 text-[10px] text-[#43847d]">
-                  {email || "chưa cập nhật email"}
+                  {email || t("booking.noEmailYet")}
                 </p>
               </div>
               <TextField
                 size="small"
-                label="Họ và tên đầy đủ"
+                label={t("booking.fullNameLabel")}
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 required
@@ -498,7 +540,7 @@ export default function BookingForm() {
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <TextField
                   size="small"
-                  label="Email xác nhận"
+                  label={t("booking.emailLabel")}
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
@@ -507,7 +549,7 @@ export default function BookingForm() {
                 />
                 <TextField
                   size="small"
-                  label="Số điện thoại liên hệ"
+                  label={t("booking.phoneLabel")}
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   required
@@ -515,11 +557,11 @@ export default function BookingForm() {
                 />
                 <TextField
                   size="small"
-                  label="Số CCCD/Hộ chiếu"
+                  label={t("booking.cccdLabel")}
                   value={citizenId}
                   onChange={(event) => setCitizenId(event.target.value)}
                   slotProps={{ htmlInput: { inputMode: "numeric" } }}
-                  placeholder="Nhập 9 hoặc 12 chữ số"
+                  placeholder={t("booking.cccdPlaceholder")}
                   required
                   fullWidth
                 />
@@ -527,32 +569,39 @@ export default function BookingForm() {
             </BookingSection>
             <BookingSection
               number="2"
-              title="Thông tin khách lưu trú"
-              hint="BẮT BUỘC"
+              title={t("booking.section2Title")}
+              hint={t("booking.hintRequired")}
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 <ChoiceCard
                   active={guestType === "myself"}
                   onClick={() => setGuestType("myself")}
-                  title="Tôi là người lưu trú chính"
-                  description="Thông tin phòng sẽ gửi đến email của bạn"
+                  title={t("booking.forMyselfTitle")}
+                  description={t("booking.forMyselfDesc")}
                 />
                 <ChoiceCard
                   active={guestType === "other"}
-                  onClick={() => setGuestType("other")}
-                  title="Đặt phòng hộ người khác"
-                  description="Cần điền thêm thông tin khách"
+                  onClick={() => {
+                    if (guestType !== "other") {
+                      setAccompanyingGuest("");
+                      setAccompanyingPhone("");
+                      setAccompanyingCitizenId("");
+                    }
+                    setGuestType("other");
+                  }}
+                  title={t("booking.forOtherTitle")}
+                  description={t("booking.forOtherDesc")}
                 />
               </div>
               {guestType === "other" && (
                 <div className="mt-3 rounded-lg border border-[#d8e3f8] bg-[#f7f9ff] p-3">
                   <p className="mb-3 text-xs font-bold text-[#263b68]">
-                    Thông tin người lưu trú
+                    {t("booking.guestInfoTitle")}
                   </p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <TextField
                       size="small"
-                      label="Họ và tên"
+                      label={t("booking.guestNameLabel")}
                       value={accompanyingGuest}
                       onChange={(event) =>
                         setAccompanyingGuest(event.target.value)
@@ -562,7 +611,7 @@ export default function BookingForm() {
                     />
                     <TextField
                       size="small"
-                      label="Số điện thoại"
+                      label={t("booking.guestPhoneLabel")}
                       value={accompanyingPhone}
                       onChange={(event) =>
                         setAccompanyingPhone(event.target.value)
@@ -573,7 +622,7 @@ export default function BookingForm() {
                     <TextField
                       className="sm:col-span-2"
                       size="small"
-                      label="Số CCCD/Hộ chiếu"
+                      label={t("booking.guestCccdLabel")}
                       value={accompanyingCitizenId}
                       onChange={(event) =>
                         setAccompanyingCitizenId(event.target.value)
@@ -588,8 +637,8 @@ export default function BookingForm() {
             </BookingSection>
             <BookingSection
               number="3"
-              title="Yêu cầu đặc biệt cho chỗ nghỉ"
-              hint="Không bắt buộc"
+              title={t("booking.section3Title")}
+              hint={t("booking.hintOptional")}
             >
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
                 {requests.map((request) => (
@@ -615,16 +664,16 @@ export default function BookingForm() {
               </div>
               <button
                 type="button"
-                onClick={() => toggleRequest("Nhận phòng sớm")}
-                className={`mt-2 w-full rounded-lg px-3 py-2.5 text-left text-xs ${selectedRequests.includes("Nhận phòng sớm") ? "bg-[#eaf2ff] text-[#1677ff]" : "bg-[#eef2fc] text-[#56627c]"}`}
+                onClick={() => toggleRequest(t("booking.reqEarlyCheckInValue"))}
+                className={`mt-2 w-full rounded-lg px-3 py-2.5 text-left text-xs ${selectedRequests.includes(t("booking.reqEarlyCheckInValue")) ? "bg-[#eaf2ff] text-[#1677ff]" : "bg-[#eef2fc] text-[#56627c]"}`}
               >
                 <span className="mr-2 inline-block h-3.5 w-3.5 rounded-sm border border-[#b8c2d9] align-middle" />
-                Nhận phòng sớm (nếu khách sạn có phòng trống sẵn)
+                {t("booking.reqEarlyCheckIn")}
               </button>
               <TextField
                 sx={{ mt: "10px" }}
                 size="small"
-                label="Ghi chú hoặc lời nhắn đặc biệt cho quản gia"
+                label={t("booking.specialNoteLabel")}
                 value={specialRequest}
                 onChange={(event) => setSpecialRequest(event.target.value)}
                 multiline
@@ -634,14 +683,14 @@ export default function BookingForm() {
             </BookingSection>
             <BookingSection
               number="4"
-              title="Mã giảm giá & Điểm thưởng MeGo Points"
-              hint="Tiết kiệm hơn"
+              title={t("booking.section4Title")}
+              hint={t("booking.hintSavings")}
             >
               <label className="mb-1 mt-4 block text-xs font-semibold text-[#56627c]">
-                Mã ưu đãi đặc quyền
+                {t("booking.promoLabel")}
               </label>
               <p className="mb-2 text-[10px] text-slate-500">
-                Mã giảm giá phòng sẽ được kiểm tra theo ngày lưu trú và tính vào tổng thanh toán.
+                {t("booking.promoHelper")}
               </p>
               <div className="flex rounded-lg bg-[#eef2fc] p-1">
                 <LocalOfferOutlinedIcon
@@ -656,7 +705,7 @@ export default function BookingForm() {
                     setAppliedPromoCode("");
                     setFormError("");
                   }}
-                  placeholder="Nhập mã ưu đãi khách sạn/phòng"
+                  placeholder={t("booking.promoPlaceholder")}
                   className="min-w-0 flex-1 bg-transparent px-1 text-xs outline-none"
                 />
                 <button
@@ -664,23 +713,18 @@ export default function BookingForm() {
                   onClick={() => void applyPromo()}
                   className="rounded-md bg-[#1677ff] px-4 text-xs font-semibold text-white"
                 >
-                  Áp dụng
+                  {t("booking.apply")}
                 </button>
               </div>
               {discount > 0 && (
                 <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-[#dce9ff] px-3 py-2 text-[11px] text-[#5070ad]">
                   <span>
-                    Mã {appliedPromoCode} đã áp dụng - {formatVnd(discount)}
+                    {t("booking.promoApplied", { code: appliedPromoCode, amount: formatVnd(discount) })}
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setPromo("");
-                      setQuote(null);
-                      setAppliedPromoCode("");
-                      setFormError("");
-                    }}
-                    aria-label="Hủy áp dụng mã khuyến mãi"
+                    onClick={() => void removePromo()}
+                    aria-label={t("booking.promoRemoveAria")}
                     className="shrink-0 text-lg font-bold leading-none text-[#ed4d65] hover:text-[#c93650]"
                   >
                     ×
@@ -691,10 +735,10 @@ export default function BookingForm() {
                   <div className="mt-3 rounded-lg border border-[#e5eaf5] bg-[#fafbff] p-2.5">
                     <div className="mb-2 flex items-center justify-between">
                       <p className="text-[11px] font-semibold text-[#56627c]">
-                        Ưu đãi bạn đang có
+                        {t("booking.availablePromosTitle")}
                       </p>
                       <span className="text-[10px] text-slate-400">
-                        Chọn 1 mã
+                        {t("booking.chooseOne")}
                       </span>
                     </div>
                     <div className="flex gap-2 overflow-x-auto pb-0.5">
@@ -733,16 +777,16 @@ export default function BookingForm() {
               <div className="mt-3 flex items-center justify-between rounded-lg bg-[#e0f7f4] px-3 py-3">
                 <span>
                   <strong className="block text-xs text-[#3f596d]">
-                    MeGo Club Points{" "}
+                    {t("booking.megoClubTitle")}{" "}
                     {clubMember && (
                       <small className="rounded bg-white px-1 text-[9px] text-[#00a389]">
-                        Đang dùng
+                        {t("booking.usingBadge")}
                       </small>
                     )}
                   </strong>
                   <small className="text-[10px] text-[#527a7b]">
-                    Dùng 500 điểm để giảm trực tiếp{" "}
-                    <b className="text-[#00a389]">50.000 VND</b>
+                    {t("booking.megoClubDescPrefix")}{" "}
+                    <b className="text-[#00a389]">{formatVnd(50000)}</b>
                   </small>
                 </span>
                 <Switch
@@ -750,34 +794,30 @@ export default function BookingForm() {
                   onChange={(event) => {
                     const checked = event.target.checked;
                     setClubMember(checked);
-                    if (appliedPromoCode) {
-                      void requestQuote(appliedPromoCode, checked)
-                        .then((result) => {
-                          setQuote(result);
-                          setFormError("");
-                        })
-                        .catch((reason: unknown) => {
-                          setClubMember(!checked);
-                          setFormError(
-                            reason instanceof Error
-                              ? reason.message
-                              : "Không thể tính lại giá đặt phòng.",
-                          );
-                        });
-                    } else {
-                      setQuote(null);
-                    }
+                    void requestQuote(appliedPromoCode, checked)
+                      .then((result) => {
+                        setQuote(result);
+                        setFormError("");
+                      })
+                      .catch((reason: unknown) => {
+                        setClubMember(!checked);
+                        setFormError(
+                          reason instanceof Error
+                            ? reason.message
+                            : t("booking.recalcFailed"),
+                        );
+                      });
                   }}
                   disabled={availablePoints < 500}
                   slotProps={{
-                    input: { "aria-label": "Sử dụng 500 MeGo Club Points" },
+                    input: { "aria-label": t("booking.megoClubAria") },
                   }}
                   color="success"
                 />
               </div>
               {availablePoints < 500 && (
                 <p className="mt-1 text-[11px] text-slate-500">
-                  Bạn cần ít nhất 500 điểm để áp dụng.
+                  {t("booking.megoClubMinNote")}
                 </p>
               )}
             </BookingSection>
@@ -817,9 +857,11 @@ function BookingSection({
   hint: string;
   children: ReactNode;
 }) {
-  const isRequired = hint.toUpperCase() === "BẮT BUỘC";
-  const isOptional = hint.toLowerCase().includes("không bắt buộc");
-  const isSavings = hint.toLowerCase().includes("tiết kiệm hơn");
+  const upper = hint.toUpperCase();
+  const lower = hint.toLowerCase();
+  const isRequired = upper === "BẮT BUỘC" || upper === "REQUIRED";
+  const isOptional = lower.includes("không bắt buộc") || lower.includes("optional");
+  const isSavings = lower.includes("tiết kiệm hơn") || lower.includes("save more");
   const hintClassName = isRequired
     ? "bg-red-100 text-red-700"
     : isOptional

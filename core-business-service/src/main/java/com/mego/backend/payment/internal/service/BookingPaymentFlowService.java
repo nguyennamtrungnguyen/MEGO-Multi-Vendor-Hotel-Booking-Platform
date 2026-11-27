@@ -10,6 +10,7 @@ import com.mego.backend.customer.internal.entity.CustomerVoucher;
 import com.mego.backend.customer.internal.entity.PointHistory;
 import com.mego.backend.customer.internal.repository.CustomerVoucherRepository;
 import com.mego.backend.customer.internal.repository.PointHistoryRepository;
+import com.mego.backend.customer.internal.service.RedisBookingHoldService;
 import com.mego.backend.hotel.internal.domain.ApprovalStatus;
 import com.mego.backend.hotel.internal.entity.Hotel;
 import com.mego.backend.hotel.internal.entity.HotelPolicy;
@@ -182,14 +183,8 @@ public class BookingPaymentFlowService {
         long totalDiscount = discountAmount + pointsDiscount;
         long totalAmount = Math.max(0L, roomPrice + taxAmount - totalDiscount);
 
-        if (req.getTotal() != null && req.getTotal() >= 0 && req.getSubtotal() != null && req.getSubtotal() >= 0) {
-            roomPrice = req.getSubtotal();
-            taxAmount = req.getTaxes() != null && req.getTaxes() >= 0 ? req.getTaxes() : 0L;
-            totalDiscount = req.getDiscount() != null && req.getDiscount() >= 0 ? req.getDiscount() : 0L;
-            totalAmount = req.getTotal();
-        }
-
         inventoryReservationService.hold(roomType.getId(), req.getCheckIn(), req.getCheckOut(), req.getRooms());
+        redisBookingHoldService.releaseTemporaryHold(user.getId(), roomType.getId(), req.getCheckIn(), req.getCheckOut());
 
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime holdExpiresAt = now.plusMinutes(holdMinutes);
@@ -221,10 +216,21 @@ public class BookingPaymentFlowService {
                 .numberOfGuests(req.getAdults() + req.getChildren())
                 .adults(req.getAdults())
                 .children(req.getChildren())
-                .contactName(req.getGuestName().trim())
-                .contactPhone(req.getGuestPhone().trim())
+                .contactName(req.getBookerName() != null && !req.getBookerName().isBlank()
+                        ? req.getBookerName().trim()
+                        : (user.getFullName() != null && !user.getFullName().isBlank() ? user.getFullName() : req.getGuestName().trim()))
+                .contactPhone(req.getBookerPhone() != null && !req.getBookerPhone().isBlank()
+                        ? req.getBookerPhone().trim()
+                        : req.getGuestPhone().trim())
                 .contactEmail(req.getGuestEmail() != null ? req.getGuestEmail().trim() : user.getEmail())
+                .contactCitizenId(req.getBookerCitizenId() != null && !req.getBookerCitizenId().isBlank()
+                        ? req.getBookerCitizenId().trim()
+                        : null)
                 .guestName(req.getGuestName().trim())
+                .guestPhone(req.getGuestPhone().trim())
+                .guestCitizenId(req.getGuestCitizenId() != null && !req.getGuestCitizenId().isBlank()
+                        ? req.getGuestCitizenId().trim()
+                        : null)
                 .specialRequest(req.getSpecialRequest())
                 .expectedArrival(req.getExpectedArrival())
                 .voucherCode(appliedPromoCode)
@@ -452,6 +458,7 @@ public class BookingPaymentFlowService {
             booking.setCancelReason(cleanReason);
             booking.setCancellationReason(cleanReason);
             bookingInventoryService.release(booking);
+            restorePromoAndPointsOnCancel(booking, user);
             bookingRepository.save(booking);
             expirePendingRequests(booking.getId());
             return toFlowDto(booking);
@@ -567,6 +574,44 @@ public class BookingPaymentFlowService {
         long minOrder = discountVal >= 300_000 ? 3_500_000L : discountVal >= 150_000 ? 2_000_000L : discountVal >= 50_000 ? 1_000_000L : 0L;
         if (roomPrice > 0 && roomPrice < minOrder) {
             throw new BadRequestException("Mã ưu đãi này áp dụng cho đơn từ " + String.format("%,d", minOrder).replace(',', '.') + "₫.");
+        }
+    }
+
+    private void restorePromoAndPointsOnCancel(Booking booking, User user) {
+        if (booking.getVoucherCode() != null && !booking.getVoucherCode().isBlank()) {
+            String code = booking.getVoucherCode().trim().toUpperCase(Locale.ROOT);
+            Optional<CustomerVoucher> personalOpt = customerVoucherRepository.findByUserIdAndCode(user.getId(), code);
+            if (personalOpt.isPresent()) {
+                CustomerVoucher personal = personalOpt.get();
+                if ("USED".equalsIgnoreCase(personal.getStatus())) {
+                    personal.setStatus("ACTIVE");
+                    customerVoucherRepository.save(personal);
+                }
+            } else {
+                Long hotelId = parseHotelId(booking.getHotelId());
+                voucherRepository.findByCodeIgnoreCase(code).stream()
+                        .filter(v -> v.getScope() == VoucherScope.PLATFORM
+                                || (hotelId != null && hotelId.equals(v.getHotelId())))
+                        .findFirst()
+                        .ifPresent(v -> {
+                            if (v.getUsedCount() > 0) {
+                                v.setUsedCount(v.getUsedCount() - 1);
+                                voucherRepository.save(v);
+                            }
+                        });
+            }
+        }
+        Integer pointsUsed = booking.getPointsUsed();
+        if (pointsUsed != null && pointsUsed > 0) {
+            user.setLoyaltyPoints(user.getLoyaltyPoints() + pointsUsed);
+            userRepository.save(user);
+            pointHistoryRepository.save(PointHistory.builder()
+                    .userId(user.getId())
+                    .points(pointsUsed)
+                    .reason("Hoàn điểm do hủy đơn " + booking.getBookingCode())
+                    .bookingCode(booking.getBookingCode())
+                    .build());
+            booking.setPointsUsed(0);
         }
     }
 

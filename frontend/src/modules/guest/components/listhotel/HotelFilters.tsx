@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { SlidersHorizontal, MapPin } from "../../../../components/common/Icons";
 import type {
   HotelFilterState,
@@ -15,35 +16,35 @@ interface HotelFiltersProps {
 }
 
 const STAR_ITEMS = [
-  { stars: 5, label: "5 sao", count: 64 },
-  { stars: 4, label: "4 sao", count: 112 },
-  { stars: 3, label: "3 sao", count: 86 },
-  { stars: 2, label: "2 sao", count: 42 },
-  { stars: 1, label: "1 sao", count: 24 },
+  { stars: 5, count: 64 },
+  { stars: 4, count: 112 },
+  { stars: 3, count: 86 },
+  { stars: 2, count: 42 },
+  { stars: 1, count: 24 },
 ];
 
 const RATING_ITEMS = [
-  { threshold: 4.5, label: "9+ Xuất sắc", count: 78 },
-  { threshold: 4.0, label: "8+ Rất tốt", count: 145 },
-  { threshold: 3.5, label: "7+ Tốt", count: 210 },
+  { threshold: 4.5, labelKey: "hotels.filters.rating9", count: 78 },
+  { threshold: 4.0, labelKey: "hotels.filters.rating8", count: 145 },
+  { threshold: 3.5, labelKey: "hotels.filters.rating7", count: 210 },
 ];
 
 const AMENITY_ITEMS = [
-  { label: "Hồ bơi", icon: "🏊" },
-  { label: "Bữa sáng miễn phí", icon: "🍽️" },
-  { label: "Giáp biển", icon: "🏖️" },
-  { label: "Đưa đón sân bay", icon: "🚗" },
-  { label: "Cho phép hủy miễn phí", icon: "🛡️" },
-  { label: "Wifi 500Mbps", icon: "📶" },
-  { label: "Spa & Massage", icon: "💆" },
+  { value: "Hồ bơi", labelKey: "hotels.filters.amenityPool", icon: "🏊" },
+  { value: "Bữa sáng miễn phí", labelKey: "hotels.filters.amenityBreakfast", icon: "🍽️" },
+  { value: "Giáp biển", labelKey: "hotels.filters.amenityBeach", icon: "🏖️" },
+  { value: "Đưa đón sân bay", labelKey: "hotels.filters.amenityAirport", icon: "🚗" },
+  { value: "Cho phép hủy miễn phí", labelKey: "hotels.filters.amenityFreeCancel", icon: "🛡️" },
+  { value: "Wifi 500Mbps", labelKey: "hotels.filters.amenityWifi", icon: "📶" },
+  { value: "Spa & Massage", labelKey: "hotels.filters.amenitySpa", icon: "💆" },
 ];
 
-const PROPERTY_TYPES_ITEMS: { label: string; value: PropertyType; count: number }[] = [
-  { label: "Khách sạn", value: "hotel", count: 180 },
-  { label: "Resort & Villa", value: "resort", count: 45 },
-  { label: "Homestay", value: "homestay", count: 38 },
-  { label: "Căn hộ dịch vụ", value: "apartment", count: 35 },
-  { label: "Boutique Hotel", value: "villa", count: 30 },
+const PROPERTY_TYPES_ITEMS: { labelKey: string; value: PropertyType; count: number }[] = [
+  { labelKey: "hotels.filters.typeHotel", value: "hotel", count: 180 },
+  { labelKey: "hotels.filters.typeResort", value: "resort", count: 45 },
+  { labelKey: "hotels.filters.typeHomestay", value: "homestay", count: 38 },
+  { labelKey: "hotels.filters.typeApartment", value: "apartment", count: 35 },
+  { labelKey: "hotels.filters.typeVilla", value: "villa", count: 30 },
 ];
 
 const PRICE_MIN = 0;
@@ -51,10 +52,10 @@ const PRICE_MAX = 15000000;
 const PRICE_STEP = 50000;
 
 const LOCATION_AREAS = [
-  { label: "Bãi biển Mỹ Khê", count: 142 },
-  { label: "Trung tâm thành phố", count: 96 },
-  { label: "Bán đảo Sơn Trà", count: 48 },
-  { label: "Ngũ Hành Sơn", count: 42 },
+  { labelKey: "hotels.filters.areaMyKhe", count: 142 },
+  { labelKey: "hotels.filters.areaCenter", count: 96 },
+  { labelKey: "hotels.filters.areaSonTra", count: 48 },
+  { labelKey: "hotels.filters.areaNguHanhSon", count: 42 },
 ];
 
 export const HotelFilters: React.FC<HotelFiltersProps> = ({
@@ -64,6 +65,8 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
   className = "",
   totalActiveCount = 0,
 }) => {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language === "en" ? "en-US" : "vi-VN";
   const [minPriceInput, setMinPriceInput] = useState<number>(
     filters.minPrice ?? 1000000
   );
@@ -148,7 +151,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
       <div className="flex items-center justify-between pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="w-4 h-4 text-[#1677FF]" />
-          <h3 className="text-sm font-bold text-slate-900">Bộ lọc tìm kiếm</h3>
+          <h3 className="text-sm font-bold text-slate-900">{t("hotels.filters.title")}</h3>
           {totalActiveCount > 0 && (
             <span className="w-4.5 h-4.5 px-1 rounded-full bg-[#1677FF] text-white text-[10px] font-bold flex items-center justify-center">
               {totalActiveCount}
@@ -160,7 +163,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
           onClick={onReset}
           className="text-xs text-[#1677FF] hover:text-blue-700 font-semibold hover:underline"
         >
-          Xóa tất cả
+          {t("hotels.filters.clearAll")}
         </button>
       </div>
 
@@ -183,10 +186,10 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
               <MapPin className="w-4 h-4" />
             </div>
             <span className="text-xs font-bold text-slate-900">
-              Xem trên bản đồ
+              {t("hotels.filters.viewOnMap")}
             </span>
             <span className="text-[10px] text-slate-500 font-medium">
-              328 vị trí khách sạn
+              {t("hotels.filters.hotelLocations")}
             </span>
           </div>
         </div>
@@ -196,7 +199,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
       <div className="pt-2">
         <div className="flex items-center justify-between mb-3">
           <h4 className="text-xs font-bold text-slate-900">
-            Khoảng giá / đêm
+            {t("hotels.filters.pricePerNight")}
           </h4>
           <span className="text-[10px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
             VND
@@ -237,19 +240,19 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
           />
         </div>
         <div className="flex justify-between text-[10px] text-slate-400 mb-3">
-          <span>{PRICE_MIN.toLocaleString("vi-VN")} đ</span>
-          <span>{PRICE_MAX.toLocaleString("vi-VN")} đ</span>
+          <span>{PRICE_MIN.toLocaleString(locale)} ₫</span>
+          <span>{PRICE_MAX.toLocaleString(locale)} ₫</span>
         </div>
 
         {/* Min / Max Input Boxes */}
         <div className="grid grid-cols-2 gap-2">
           <div className="p-2 rounded-xl border border-slate-200 bg-slate-50/60">
             <span className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">
-              Tối thiểu
+              {t("hotels.filters.min")}
             </span>
             <input
               type="text"
-              value={minPriceInput.toLocaleString("vi-VN") + "đ"}
+              value={minPriceInput.toLocaleString(locale) + "đ"}
               onChange={(e) => {
                 const val = parseInt(e.target.value.replace(/\D/g, ""), 10) || 0;
                 handlePriceApply(val, maxPriceInput);
@@ -259,11 +262,11 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
           </div>
           <div className="p-2 rounded-xl border border-slate-200 bg-slate-50/60">
             <span className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">
-              Tối đa
+              {t("hotels.filters.max")}
             </span>
             <input
               type="text"
-              value={maxPriceInput.toLocaleString("vi-VN") + "đ"}
+              value={maxPriceInput.toLocaleString(locale) + "đ"}
               onChange={(e) => {
                 const val = parseInt(e.target.value.replace(/\D/g, ""), 10) || 10000000;
                 handlePriceApply(minPriceInput, val);
@@ -277,7 +280,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
       {/* ── 4. Hạng sao ────────────────────────────────────────────────── */}
       <div className="pt-4 border-t border-slate-100">
         <h4 className="text-xs font-bold text-slate-900 mb-2.5">
-          Hạng sao
+          {t("hotels.filters.starsTitle")}
         </h4>
         <div className="space-y-2">
           {STAR_ITEMS.map((item) => {
@@ -299,7 +302,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
                       <span key={i} className="text-xs">★</span>
                     ))}
                   </div>
-                  <span className="text-xs text-slate-800 font-medium">{item.label}</span>
+                  <span className="text-xs text-slate-800 font-medium">{t("hotels.filters.starLabel", { stars: item.stars })}</span>
                 </div>
                 <span className="text-[11px] text-slate-400">({item.count})</span>
               </label>
@@ -311,7 +314,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
       {/* ── 5. Điểm đánh giá ────────────────────────────────────────────── */}
       <div className="pt-4 border-t border-slate-100">
         <h4 className="text-xs font-bold text-slate-900 mb-2.5">
-          Điểm đánh giá
+          {t("hotels.filters.ratingTitle")}
         </h4>
         <div className="space-y-2">
           {RATING_ITEMS.map((item) => {
@@ -330,7 +333,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
                     className="w-4 h-4 text-[#1677FF] border-slate-300 focus:ring-blue-400 cursor-pointer"
                   />
                   <span className={`text-xs ${isChecked ? "font-bold text-[#1677FF]" : "text-slate-800"}`}>
-                    {item.label}
+                    {t(item.labelKey)}
                   </span>
                 </div>
                 <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
@@ -345,25 +348,25 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
       {/* ── 6. Tiện nghi phổ biến ───────────────────────────────────────── */}
       <div className="pt-4 border-t border-slate-100">
         <h4 className="text-xs font-bold text-slate-900 mb-2.5">
-          Tiện nghi phổ biến
+          {t("hotels.filters.amenitiesTitle")}
         </h4>
         <div className="space-y-2">
           {AMENITY_ITEMS.map((item) => {
-            const isChecked = filters.amenities.includes(item.label);
+            const isChecked = filters.amenities.includes(item.value);
             return (
               <label
-                key={item.label}
+                key={item.value}
                 className="flex items-center gap-2.5 text-xs text-slate-700 hover:text-slate-900 cursor-pointer select-none"
               >
                 <input
                   type="checkbox"
                   checked={isChecked}
-                  onChange={() => handleAmenityToggle(item.label)}
+                  onChange={() => handleAmenityToggle(item.value)}
                   className="w-4 h-4 rounded text-[#1677FF] border-slate-300 focus:ring-blue-400 cursor-pointer"
                 />
                 <span className="text-sm shrink-0">{item.icon}</span>
                 <span className={isChecked ? "font-semibold text-slate-900" : "text-slate-700"}>
-                  {item.label}
+                  {t(item.labelKey)}
                 </span>
               </label>
             );
@@ -374,7 +377,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
       {/* ── 7. Loại hình lưu trú ────────────────────────────────────────── */}
       <div className="pt-4 border-t border-slate-100">
         <h4 className="text-xs font-bold text-slate-900 mb-2.5">
-          Loại hình lưu trú
+          {t("hotels.filters.propertyTypeTitle")}
         </h4>
         <div className="space-y-2">
           {PROPERTY_TYPES_ITEMS.map((item) => {
@@ -392,7 +395,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
                     className="w-4 h-4 rounded text-[#1677FF] border-slate-300 focus:ring-blue-400 cursor-pointer"
                   />
                   <span className={isChecked ? "font-semibold text-slate-900" : "text-slate-700"}>
-                    {item.label}
+                    {t(item.labelKey)}
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-400">({item.count})</span>
@@ -405,7 +408,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
       {/* ── 8. Khu vực / Bãi biển ───────────────────────────────────────── */}
       <div className="pt-4 border-t border-slate-100">
         <h4 className="text-xs font-bold text-slate-900 mb-2.5">
-          Khu vực / Bãi biển
+          {t("hotels.filters.areaTitle")}
         </h4>
         <div className="space-y-2">
           {LOCATION_AREAS.map((item, idx) => (
@@ -419,7 +422,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
                   defaultChecked={idx === 0}
                   className="w-4 h-4 rounded text-[#1677FF] border-slate-300 focus:ring-blue-400 cursor-pointer"
                 />
-                <span className="text-slate-700">{item.label}</span>
+                <span className="text-slate-700">{t(item.labelKey)}</span>
               </div>
               <span className="text-[11px] text-slate-400">{item.count}</span>
             </label>
@@ -430,7 +433,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
       {/* ── 9. Chính sách thanh toán ────────────────────────────────────── */}
       <div className="pt-4 border-t border-slate-100">
         <h4 className="text-xs font-bold text-slate-900 mb-2.5">
-          Chính sách thanh toán
+          {t("hotels.filters.policyTitle")}
         </h4>
         <div className="space-y-2">
           <label className="flex items-center gap-2.5 text-xs text-slate-700 hover:text-slate-900 cursor-pointer select-none">
@@ -440,7 +443,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
               onChange={() => handlePolicyToggle("pay-at-hotel")}
               className="w-4 h-4 rounded text-[#1677FF] border-slate-300 focus:ring-blue-400 cursor-pointer"
             />
-            <span>Thanh toán khi nhận phòng</span>
+            <span>{t("hotels.filters.payAtHotel")}</span>
           </label>
           <label className="flex items-center gap-2.5 text-xs text-slate-700 hover:text-slate-900 cursor-pointer select-none">
             <input
@@ -449,7 +452,7 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
               onChange={() => handlePolicyToggle("free-cancellation")}
               className="w-4 h-4 rounded text-[#1677FF] border-slate-300 focus:ring-blue-400 cursor-pointer"
             />
-            <span>Hủy miễn phí</span>
+            <span>{t("hotels.filters.freeCancellation")}</span>
           </label>
         </div>
       </div>

@@ -10,6 +10,7 @@ interface RoomBookingBarProps {
   availableRooms: number;
   maxGuests?: number;
   guests?: number;
+  nightsCount?: number;
   quantity: number;
   onQuantityChange: (qty: number) => void;
   onBookNow: () => void;
@@ -24,6 +25,7 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
   availableRooms,
   maxGuests = 2,
   guests = 2,
+  nightsCount = 1,
   quantity,
   onQuantityChange,
   onBookNow,
@@ -53,9 +55,10 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
         ? `${promotionValue}%`
         : `${new Intl.NumberFormat("vi-VN").format(promotionValue)}₫`
       : null;
-  const totalPrice = effectivePricePerNight * quantity;
+  const totalPrice = effectivePricePerNight * quantity * Math.max(1, nightsCount);
   const maxPerRoom = Math.max(1, maxGuests || 2);
   const minRoomsNeeded = Math.ceil(guests / maxPerRoom);
+  const isSoldOut = availableRooms <= 0;
   const isOverCapacity = guests > maxPerRoom * quantity;
 
   return (
@@ -134,11 +137,11 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
 
         {/* Right: Booking Action */}
         <div className="flex items-center gap-3 w-full sm:w-auto">
-          {/* Total for quantity if > 1 */}
-          {quantity > 1 && (
+          {/* Total for quantity or multi-night */}
+          {(quantity > 1 || nightsCount > 1) && (
             <div className="text-right hidden sm:block">
               <span className="text-[10px] text-slate-400 block font-medium">
-                Tổng cho {quantity} phòng
+                Tạm tính ({quantity} phòng · {nightsCount} đêm)
               </span>
               <span className="text-sm font-extrabold text-slate-900">
                 {totalPrice.toLocaleString("vi-VN")}₫
@@ -148,7 +151,7 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
 
           <button
             type="button"
-            disabled={isOverCapacity}
+            disabled={isOverCapacity || isSoldOut}
             onClick={onBookNow}
             className="w-full sm:w-auto h-11 sm:h-12 px-6 sm:px-8 rounded-xl bg-[#1677FF] hover:bg-blue-600 active:scale-95 disabled:bg-slate-300 disabled:shadow-none disabled:cursor-not-allowed text-white font-bold text-sm shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 group"
           >

@@ -94,6 +94,7 @@ export default function CustomerProfilePage() {
             try {
               const updated = await customerApiMethods.updateProfile(values);
               setProfile(updated);
+              dispatch(updateAuthProfile({ name: updated.fullName, avatar: updated.avatarUrl }));
               setIsEditing(false);
               toast.success("Đã lưu hồ sơ.");
             } catch {
@@ -165,6 +166,9 @@ export default function CustomerProfilePage() {
                       <NationalityField />
                       <div className="sm:col-span-2">
                         <ProfileField name="address" label="Địa chỉ thường trú" />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <ProfileField name="avatarUrl" label="Đường dẫn ảnh đại diện (URL)" />
                       </div>
                     </div>
                     <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">

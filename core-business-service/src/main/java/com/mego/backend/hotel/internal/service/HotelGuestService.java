@@ -62,6 +62,7 @@ public class HotelGuestService {
             String priceRange,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            BigDecimal minRating,
             List<String> amenities,
             List<String> policies,
             String sort,
@@ -168,6 +169,13 @@ public class HotelGuestService {
                         .filter(d -> d.getPricePerNight() != null && d.getPricePerNight().compareTo(maxPrice) <= 0)
                         .collect(Collectors.toList());
             }
+        }
+
+        // 5b. Lọc theo Điểm đánh giá (minRating)
+        if (minRating != null && minRating.compareTo(BigDecimal.ZERO) > 0) {
+            dtoList = dtoList.stream()
+                    .filter(d -> d.getRating() != null && d.getRating().compareTo(minRating) >= 0)
+                    .collect(Collectors.toList());
         }
 
         // 6. Lọc theo Tiện nghi (Amenities)
