@@ -123,6 +123,17 @@ public class BookingPaymentFlowService {
             throw new BadRequestException("Số trẻ em vượt quá sức chứa của " + req.getRooms() + " phòng.");
         }
 
+        String bookerCccd = req.getBookerCitizenId() != null ? req.getBookerCitizenId().trim() : "";
+        String guestCccd = req.getGuestCitizenId() != null ? req.getGuestCitizenId().trim() : "";
+        boolean isThirdParty = req.isBookingForOther()
+                || (req.getBookerName() != null && req.getGuestName() != null
+                        && !req.getBookerName().trim().equalsIgnoreCase(req.getGuestName().trim()))
+                || (req.getBookerPhone() != null && req.getGuestPhone() != null
+                        && !req.getBookerPhone().trim().equals(req.getGuestPhone().trim()));
+        if (isThirdParty && !bookerCccd.isEmpty() && bookerCccd.equals(guestCccd)) {
+            throw new BadRequestException("Số CCCD của khách được đặt hộ không được trùng với số CCCD của người đặt.");
+        }
+
         List<String> hotelIds = hotel.getSlug() != null && !hotel.getSlug().isBlank()
                 ? List.of(String.valueOf(hotel.getId()), hotel.getSlug())
                 : List.of(String.valueOf(hotel.getId()));
@@ -134,16 +145,42 @@ public class BookingPaymentFlowService {
                 BookingStatus.CHECKED_IN,
                 BookingStatus.PAYMENT_DISPUTED
         );
-        if (bookingRepository.existsOverlappingActiveBooking(
+        if (!req.isConfirmDuplicateBooking() && bookingRepository.existsOverlappingActiveBooking(
                 user.getId(), hotelIds, roomTypeIds, activeStatuses, req.getCheckIn(), req.getCheckOut())) {
             throw new BadRequestException(
                     "Bạn đã có đơn đặt phòng " + roomType.getName() + " tại " + hotel.getName()
                             + " trong khoảng thời gian từ " + req.getCheckIn() + " đến " + req.getCheckOut()
-                            + ". Vui lòng kiểm tra Đơn đặt phòng của tôi hoặc chọn ngày/hạng phòng khác.");
+                            + ". Bạn có muốn tiếp tục đặt thêm đơn này không?");
         }
 
         int nights = (int) ChronoUnit.DAYS.between(req.getCheckIn(), req.getCheckOut());
         long roomPrice = calculateRoomPrice(roomType, req.getCheckIn(), req.getCheckOut(), req.getRooms());
+
+        List<RoomType> extraRoomTypes = new ArrayList<>();
+        List<Integer> extraRoomCounts = new ArrayList<>();
+        int totalRooms = req.getRooms();
+        int totalAdults = req.getAdults();
+        if (req.getExtraRooms() != null && !req.getExtraRooms().isEmpty()) {
+            for (CreateBankTransferBookingRequest.ExtraRoomItem extra : req.getExtraRooms()) {
+                int extraQty = Math.max(1, extra.getRooms());
+                int extraAdults = Math.max(1, extra.getAdults());
+                Long extraRtId = resolveRoomTypeId(extra.getRoomTypeId());
+                RoomType extraRt = roomTypeRepository.findById(extraRtId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy loại phòng bổ sung."));
+                if (!extraRt.isActive() || !extraRt.getHotelId().equals(hotel.getId())) {
+                    throw new BadRequestException("Loại phòng bổ sung không khả dụng tại khách sạn này.");
+                }
+                if (extraAdults > extraRt.getMaxAdults() * extraQty) {
+                    throw new BadRequestException("Số người lớn vượt quá sức chứa của phòng " + extraRt.getName() + ".");
+                }
+                roomPrice += calculateRoomPrice(extraRt, req.getCheckIn(), req.getCheckOut(), extraQty);
+                extraRoomTypes.add(extraRt);
+                extraRoomCounts.add(extraQty);
+                totalRooms += extraQty;
+                totalAdults += extraAdults;
+            }
+        }
+
         long taxAmount = Math.round(roomPrice * 0.10);
         long discountAmount = 0L;
         String appliedPromoCode = null;
@@ -185,6 +222,28 @@ public class BookingPaymentFlowService {
 
         inventoryReservationService.hold(roomType.getId(), req.getCheckIn(), req.getCheckOut(), req.getRooms());
         redisBookingHoldService.releaseTemporaryHold(user.getId(), roomType.getId(), req.getCheckIn(), req.getCheckOut());
+        for (int i = 0; i < extraRoomTypes.size(); i++) {
+            RoomType extraRt = extraRoomTypes.get(i);
+            int extraQty = extraRoomCounts.get(i);
+            inventoryReservationService.hold(extraRt.getId(), req.getCheckIn(), req.getCheckOut(), extraQty);
+            redisBookingHoldService.releaseTemporaryHold(user.getId(), extraRt.getId(), req.getCheckIn(), req.getCheckOut());
+        }
+
+        String encodedRoomTypeId;
+        String combinedRoomName;
+        if (extraRoomTypes.isEmpty()) {
+            encodedRoomTypeId = String.valueOf(roomType.getId());
+            combinedRoomName = roomType.getName();
+        } else {
+            StringBuilder idSb = new StringBuilder(roomType.getId() + ":" + req.getRooms());
+            StringBuilder nameSb = new StringBuilder(roomType.getName() + " × " + req.getRooms());
+            for (int i = 0; i < extraRoomTypes.size(); i++) {
+                idSb.append(",").append(extraRoomTypes.get(i).getId()).append(":").append(extraRoomCounts.get(i));
+                nameSb.append(", ").append(extraRoomTypes.get(i).getName()).append(" × ").append(extraRoomCounts.get(i));
+            }
+            encodedRoomTypeId = idSb.toString();
+            combinedRoomName = nameSb.toString();
+        }
 
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime holdExpiresAt = now.plusMinutes(holdMinutes);
@@ -204,17 +263,17 @@ public class BookingPaymentFlowService {
                 .hotelName(hotel.getName())
                 .hotelAddress(hotel.getAddress())
                 .hotelImageUrl(hotelImageUrl)
-                .roomTypeId(String.valueOf(roomType.getId()))
-                .roomName(roomType.getName())
+                .roomTypeId(encodedRoomTypeId)
+                .roomName(combinedRoomName)
                 .status(BookingStatus.PENDING_PAYMENT)
                 .paymentStatus("UNPAID")
                 .paymentMethod("BANK_TRANSFER")
                 .checkInDate(req.getCheckIn())
                 .checkOutDate(req.getCheckOut())
                 .numberOfNights(nights)
-                .numberOfRooms(req.getRooms())
-                .numberOfGuests(req.getAdults() + req.getChildren())
-                .adults(req.getAdults())
+                .numberOfRooms(totalRooms)
+                .numberOfGuests(totalAdults + req.getChildren())
+                .adults(totalAdults)
                 .children(req.getChildren())
                 .contactName(req.getBookerName() != null && !req.getBookerName().isBlank()
                         ? req.getBookerName().trim()
@@ -234,7 +293,7 @@ public class BookingPaymentFlowService {
                 .specialRequest(req.getSpecialRequest())
                 .expectedArrival(req.getExpectedArrival())
                 .voucherCode(appliedPromoCode)
-                .pricePerNight(BigDecimal.valueOf(roomPrice / Math.max(1, (long) nights * req.getRooms())))
+                .pricePerNight(BigDecimal.valueOf(roomPrice / Math.max(1, (long) nights * totalRooms)))
                 .subtotal(BigDecimal.valueOf(roomPrice))
                 .taxes(BigDecimal.valueOf(taxAmount))
                 .discount(BigDecimal.valueOf(totalDiscount))

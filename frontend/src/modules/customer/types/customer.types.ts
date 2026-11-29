@@ -39,7 +39,17 @@ export interface BookingQuote {
   total: number;
 }
 export interface WishlistHotel { id: string; hotelId: string; name: string; location: string; stars: number; rating: number; priceFrom: number; imageUrl: string; addedAt: string; }
-export interface PromoCode { code: string; description: string; discount: number; expiresAt: string; usesLeft: number; }
+export interface PromoCode {
+  code: string;
+  description: string;
+  discount: number;
+  discountType?: "PERCENT" | "FIXED";
+  minOrderAmount?: number;
+  maxDiscountAmount?: number;
+  scope?: string;
+  expiresAt: string;
+  usesLeft: number;
+}
 export interface SavedPaymentMethod { id: string; brand: string; last4: string; holderName: string; expiry: string; isDefault: boolean; pendingBookingId: string | null; }
 export interface RewardVoucher { id: string; name: string; condition: string; points: number; expiresAt: string; discount: number; }
 export interface MyVoucher { code: string; name: string; expiresAt: string; status: "ACTIVE" | "USED" | "EXPIRED"; }

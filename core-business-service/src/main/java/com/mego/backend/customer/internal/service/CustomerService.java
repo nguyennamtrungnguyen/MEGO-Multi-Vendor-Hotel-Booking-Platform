@@ -211,11 +211,16 @@ public class CustomerService {
         if (input.getAdults() > 0 && input.getAdults() > roomType.getMaxAdults() * rooms) {
             throw new BadRequestException("Hạng phòng " + roomType.getName() + " tối đa " + roomType.getMaxAdults() + " người lớn/phòng.");
         }
-        ensureNoDuplicateBooking(user.getId(), hotel, roomType, checkIn, checkOut);
+        String duplicateMsg = findDuplicateBookingMessage(user.getId(), hotel, roomType, checkIn, checkOut);
 
-        return redisBookingHoldService.acquireTemporaryHold(
-                user.getId(), roomType, checkIn, checkOut, rooms
+        Map<String, Object> holdResult = new LinkedHashMap<>(
+                redisBookingHoldService.acquireTemporaryHold(user.getId(), roomType, checkIn, checkOut, rooms)
         );
+        if (duplicateMsg != null) {
+            holdResult.put("duplicateBooking", true);
+            holdResult.put("duplicateMessage", duplicateMsg);
+        }
+        return holdResult;
     }
 
     /**
@@ -337,7 +342,7 @@ public class CustomerService {
         return new CheckoutContext(hotel, roomType, checkIn, checkOut, nights, rooms);
     }
 
-    private void ensureNoDuplicateBooking(Long userId, Hotel hotel, RoomType roomType, LocalDate checkIn, LocalDate checkOut) {
+    private String findDuplicateBookingMessage(Long userId, Hotel hotel, RoomType roomType, LocalDate checkIn, LocalDate checkOut) {
         List<String> hotelIds = hotel.getSlug() != null && !hotel.getSlug().isBlank()
                 ? List.of(String.valueOf(hotel.getId()), hotel.getSlug())
                 : List.of(String.valueOf(hotel.getId()));
@@ -351,16 +356,33 @@ public class CustomerService {
         );
         if (bookingRepository.existsOverlappingActiveBooking(
                 userId, hotelIds, roomTypeIds, activeStatuses, checkIn, checkOut)) {
-            throw new BadRequestException(
-                    "Bạn đã có đơn đặt phòng " + roomType.getName() + " tại " + hotel.getName()
-                            + " trong khoảng thời gian từ " + checkIn + " đến " + checkOut
-                            + ". Vui lòng kiểm tra Đơn đặt phòng của tôi hoặc chọn ngày/hạng phòng khác.");
+            return "Bạn đã có đơn đặt phòng " + roomType.getName() + " tại " + hotel.getName()
+                    + " trong khoảng thời gian từ " + checkIn + " đến " + checkOut
+                    + ". Bạn có muốn tiếp tục đặt thêm đơn này không?";
+        }
+        return null;
+    }
+
+    private void ensureNoDuplicateBooking(Long userId, Hotel hotel, RoomType roomType, LocalDate checkIn, LocalDate checkOut) {
+        String msg = findDuplicateBookingMessage(userId, hotel, roomType, checkIn, checkOut);
+        if (msg != null) {
+            throw new BadRequestException(msg);
         }
     }
 
     private BookingAmounts calculateBookingAmounts(User user, CheckoutInputDto input,
                                                     CheckoutContext context, BigDecimal stayPricePerRoom) {
         BigDecimal subtotal = stayPricePerRoom.multiply(BigDecimal.valueOf(context.rooms())).setScale(0, RoundingMode.HALF_UP);
+        if (input.getExtraRooms() != null && !input.getExtraRooms().isEmpty()) {
+            for (CheckoutInputDto.ExtraRoomItem extra : input.getExtraRooms()) {
+                int extraQty = Math.max(1, extra.getRooms());
+                RoomType extraRt = resolveBookingRoomType(extra.getRoomTypeId(), context.hotel());
+                BigDecimal extraStayPerRoom = inventoryReservationService.quote(
+                        extraRt.getId(), context.checkIn(), context.checkOut(), extraQty);
+                subtotal = subtotal.add(
+                        extraStayPerRoom.multiply(BigDecimal.valueOf(extraQty)).setScale(0, RoundingMode.HALF_UP));
+            }
+        }
         BigDecimal taxes = subtotal.multiply(TAX_RATE).setScale(0, RoundingMode.HALF_UP);
         AppliedPromotion promotion = resolvePromotion(user.getId(), input.getPromoCode(), context, subtotal);
 
@@ -902,7 +924,10 @@ public class CustomerService {
         }
 
         Long hotelNumericId = parseHotelId(booking.getHotelId());
-        int rating = req.getRating() != null ? Math.max(1, Math.min(10, req.getRating())) : 10;
+        if (req.getRating() != null && (req.getRating() < 1 || req.getRating() > 5)) {
+            throw new BadRequestException("Điểm đánh giá phải từ 1 đến 5 sao.");
+        }
+        int rating = req.getRating() != null ? req.getRating() : 5;
         String tier = user.getLoyaltyPoints() >= 3000 ? "DIAMOND" : (user.getLoyaltyPoints() >= 1500 ? "GOLD" : (user.getLoyaltyPoints() >= 500 ? "SILVER" : "BRONZE"));
 
         Review review = Review.builder()
@@ -937,7 +962,7 @@ public class CustomerService {
             if (hotelOpt.isPresent()) {
                 Hotel hotel = hotelOpt.get();
                 int currentCount = hotel.getReviewCount();
-                BigDecimal currentAvg = hotel.getAvgRating() != null ? hotel.getAvgRating() : BigDecimal.valueOf(9.0);
+                BigDecimal currentAvg = hotel.getAvgRating() != null ? hotel.getAvgRating() : BigDecimal.valueOf(5.0);
                 BigDecimal newAvg = currentAvg.multiply(BigDecimal.valueOf(currentCount))
                         .add(BigDecimal.valueOf(rating))
                         .divide(BigDecimal.valueOf(currentCount + 1), 2, RoundingMode.HALF_UP);
@@ -1202,25 +1227,33 @@ public class CustomerService {
         LocalDateTime nowDt = LocalDateTime.now();
         for (CustomerVoucher v : voucherRepository.findByUserIdOrderByCreatedAtDesc(user.getId())) {
             if ("ACTIVE".equalsIgnoreCase(v.getStatus()) && (v.getExpiresAt() == null || !v.getExpiresAt().isBefore(nowDt))) {
-                promoCodes.add(Map.of(
-                        "code", v.getCode(),
-                        "description", v.getName(),
-                        "discount", v.getDiscount() != null ? v.getDiscount().longValue() : 0L,
-                        "expiresAt", v.getExpiresAt() != null ? v.getExpiresAt().toLocalDate().toString() : "2026-12-31",
-                        "usesLeft", 1
-                ));
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("code", v.getCode());
+                item.put("description", v.getName());
+                item.put("discount", v.getDiscount() != null ? v.getDiscount().longValue() : 0L);
+                item.put("discountType", "FIXED");
+                item.put("minOrderAmount", 0L);
+                item.put("maxDiscountAmount", 0L);
+                item.put("scope", "PERSONAL");
+                item.put("expiresAt", v.getExpiresAt() != null ? v.getExpiresAt().toLocalDate().toString() : "2026-12-31");
+                item.put("usesLeft", 1);
+                promoCodes.add(item);
             }
         }
         for (PromotionVoucher pv : getActivePlatformVouchers()) {
             int left = pv.getUsageLimit() != null ? Math.max(0, pv.getUsageLimit() - pv.getUsedCount()) : 99;
             long discountVal = pv.getValue() != null ? pv.getValue().longValue() : 0L;
-            promoCodes.add(Map.of(
-                    "code", pv.getCode(),
-                    "description", pv.getName(),
-                    "discount", discountVal,
-                    "expiresAt", pv.getEndDate() != null ? pv.getEndDate().toString() : "2026-12-31",
-                    "usesLeft", left
-            ));
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("code", pv.getCode());
+            item.put("description", pv.getName());
+            item.put("discount", discountVal);
+            item.put("discountType", pv.getType() != null ? pv.getType().name() : "FIXED");
+            item.put("minOrderAmount", pv.getMinOrderAmount() != null ? pv.getMinOrderAmount().longValue() : 0L);
+            item.put("maxDiscountAmount", pv.getMaxDiscount() != null ? pv.getMaxDiscount().longValue() : 0L);
+            item.put("scope", pv.getScope() != null ? pv.getScope().name() : "PLATFORM");
+            item.put("expiresAt", pv.getEndDate() != null ? pv.getEndDate().toString() : "2026-12-31");
+            item.put("usesLeft", left);
+            promoCodes.add(item);
         }
 
         Map<String, String> bankTransferInfo = Map.of(

@@ -68,15 +68,15 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
   const { t, i18n } = useTranslation();
   const locale = i18n.language === "en" ? "en-US" : "vi-VN";
   const [minPriceInput, setMinPriceInput] = useState<number>(
-    filters.minPrice ?? 1000000
+    filters.minPrice ?? PRICE_MIN
   );
   const [maxPriceInput, setMaxPriceInput] = useState<number>(
-    filters.maxPrice ?? 6500000
+    filters.maxPrice ?? PRICE_MAX
   );
 
   useEffect(() => {
-    setMinPriceInput(filters.minPrice ?? 1000000);
-    setMaxPriceInput(filters.maxPrice ?? 6500000);
+    setMinPriceInput(filters.minPrice ?? PRICE_MIN);
+    setMaxPriceInput(filters.maxPrice ?? PRICE_MAX);
   }, [filters.minPrice, filters.maxPrice]);
 
   const handleStarToggle = (star: number) => {
@@ -106,14 +106,6 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
       ? filters.amenities.filter((a) => a !== amenity)
       : [...filters.amenities, amenity];
     onChange({ ...filters, amenities: updated });
-  };
-
-  const handlePolicyToggle = (policy: string) => {
-    const exists = filters.policies.includes(policy);
-    const updated = exists
-      ? filters.policies.filter((p) => p !== policy)
-      : [...filters.policies, policy];
-    onChange({ ...filters, policies: updated });
   };
 
   const handlePriceApply = (min: number, max: number) => {
@@ -225,8 +217,10 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
             step={PRICE_STEP}
             value={minPriceInput}
             onChange={(e) => handleMinPriceSlider(Number(e.target.value))}
-            className="absolute inset-x-0 top-1/2 -translate-y-1/2 w-full appearance-none bg-transparent accent-[#1677FF] [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-runnable-track]:pointer-events-none"
-            aria-label="Giá tối thiểu"
+            className={`pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 w-full appearance-none bg-transparent accent-[#1677FF] [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:cursor-pointer [&::-webkit-slider-runnable-track]:pointer-events-none ${
+              minPriceInput > PRICE_MAX - 1000000 ? "z-20" : "z-10"
+            }`}
+            aria-label={t("hotels.filters.minPriceAria")}
           />
           <input
             type="range"
@@ -235,8 +229,8 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
             step={PRICE_STEP}
             value={maxPriceInput}
             onChange={(e) => handleMaxPriceSlider(Number(e.target.value))}
-            className="absolute inset-x-0 top-1/2 -translate-y-1/2 w-full appearance-none bg-transparent accent-[#1677FF] [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-runnable-track]:pointer-events-none"
-            aria-label="Giá tối đa"
+            className="pointer-events-none absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 w-full appearance-none bg-transparent accent-[#1677FF] [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:cursor-pointer [&::-webkit-slider-runnable-track]:pointer-events-none"
+            aria-label={t("hotels.filters.maxPriceAria")}
           />
         </div>
         <div className="flex justify-between text-[10px] text-slate-400 mb-3">
@@ -250,29 +244,41 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
             <span className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">
               {t("hotels.filters.min")}
             </span>
-            <input
-              type="text"
-              value={minPriceInput.toLocaleString(locale) + "đ"}
-              onChange={(e) => {
-                const val = parseInt(e.target.value.replace(/\D/g, ""), 10) || 0;
-                handlePriceApply(val, maxPriceInput);
-              }}
-              className="w-full text-xs font-bold text-slate-900 bg-transparent focus:outline-none"
-            />
+            <div className="flex items-center gap-1">
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-label={t("hotels.filters.minPriceAria")}
+                value={minPriceInput.toLocaleString(locale)}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "");
+                  const val = raw ? parseInt(raw, 10) : 0;
+                  handlePriceApply(val, maxPriceInput);
+                }}
+                className="w-full min-w-0 text-xs font-bold text-slate-900 bg-transparent focus:outline-none"
+              />
+              <span className="text-xs font-bold text-slate-500 shrink-0">₫</span>
+            </div>
           </div>
           <div className="p-2 rounded-xl border border-slate-200 bg-slate-50/60">
             <span className="text-[9px] uppercase font-bold text-slate-400 block mb-0.5">
               {t("hotels.filters.max")}
             </span>
-            <input
-              type="text"
-              value={maxPriceInput.toLocaleString(locale) + "đ"}
-              onChange={(e) => {
-                const val = parseInt(e.target.value.replace(/\D/g, ""), 10) || 10000000;
-                handlePriceApply(minPriceInput, val);
-              }}
-              className="w-full text-xs font-bold text-slate-900 bg-transparent focus:outline-none"
-            />
+            <div className="flex items-center gap-1">
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-label={t("hotels.filters.maxPriceAria")}
+                value={maxPriceInput.toLocaleString(locale)}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "");
+                  const val = raw ? parseInt(raw, 10) : PRICE_MAX;
+                  handlePriceApply(minPriceInput, val);
+                }}
+                className="w-full min-w-0 text-xs font-bold text-slate-900 bg-transparent focus:outline-none"
+              />
+              <span className="text-xs font-bold text-slate-500 shrink-0">₫</span>
+            </div>
           </div>
         </div>
       </div>
@@ -427,33 +433,6 @@ export const HotelFilters: React.FC<HotelFiltersProps> = ({
               <span className="text-[11px] text-slate-400">{item.count}</span>
             </label>
           ))}
-        </div>
-      </div>
-
-      {/* ── 9. Chính sách thanh toán ────────────────────────────────────── */}
-      <div className="pt-4 border-t border-slate-100">
-        <h4 className="text-xs font-bold text-slate-900 mb-2.5">
-          {t("hotels.filters.policyTitle")}
-        </h4>
-        <div className="space-y-2">
-          <label className="flex items-center gap-2.5 text-xs text-slate-700 hover:text-slate-900 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={filters.policies.includes("pay-at-hotel")}
-              onChange={() => handlePolicyToggle("pay-at-hotel")}
-              className="w-4 h-4 rounded text-[#1677FF] border-slate-300 focus:ring-blue-400 cursor-pointer"
-            />
-            <span>{t("hotels.filters.payAtHotel")}</span>
-          </label>
-          <label className="flex items-center gap-2.5 text-xs text-slate-700 hover:text-slate-900 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={filters.policies.includes("free-cancellation")}
-              onChange={() => handlePolicyToggle("free-cancellation")}
-              className="w-4 h-4 rounded text-[#1677FF] border-slate-300 focus:ring-blue-400 cursor-pointer"
-            />
-            <span>{t("hotels.filters.freeCancellation")}</span>
-          </label>
         </div>
       </div>
     </div>

@@ -22,6 +22,10 @@ export const RoomDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const [duplicateWarningModal, setDuplicateWarningModal] = useState<{
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   // Search parameters for dates and occupancy
   const today = new Date();
@@ -149,7 +153,7 @@ export const RoomDetailPage: React.FC = () => {
     }
 
     try {
-      await customerApiMethods.holdRoomTemporarily({
+      const holdRes = await customerApiMethods.holdRoomTemporarily({
         hotelId: data.hotel.id,
         roomTypeId: data.room.id,
         checkIn,
@@ -158,7 +162,10 @@ export const RoomDetailPage: React.FC = () => {
         adults: guests,
       });
 
-      const holdUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      const holdUntil =
+        holdRes.holdUntil ??
+        holdRes.redisHoldUntil ??
+        new Date(Date.now() + 10 * 60 * 1000).toISOString();
       const params = new URLSearchParams({
         hotelId: data.hotel.id,
         roomTypeId: data.room.id,
@@ -170,24 +177,39 @@ export const RoomDetailPage: React.FC = () => {
         children: String(childrenCount),
       });
 
-      navigate(`/customer/bookingform?${params.toString()}`, {
-        state: {
-          hotelId: data.hotel.id,
-          hotelName: data.hotel.name,
-          hotelImageUrl: data.hotel.coverImage,
-          roomTypeId: data.room.id,
-          roomName: data.room.name,
-          roomPricePerNight: data.room.pricePerNight,
-          promotionCode: data.room.promotionCode ?? undefined,
-          checkIn,
-          checkOut,
-          rooms: quantity,
-          adults: guests,
-          children: childrenCount,
-          guests,
-          holdUntil,
-        },
-      });
+      const proceed = (confirmDuplicateBooking = false) =>
+        navigate(`/customer/bookingform?${params.toString()}`, {
+          state: {
+            hotelId: data.hotel.id,
+            hotelName: data.hotel.name,
+            hotelImageUrl: data.hotel.coverImage,
+            roomTypeId: data.room.id,
+            roomName: data.room.name,
+            roomPricePerNight: data.room.pricePerNight,
+            promotionCode: data.room.promotionCode ?? undefined,
+            checkIn,
+            checkOut,
+            rooms: quantity,
+            adults: guests,
+            children: childrenCount,
+            guests,
+            holdUntil,
+            confirmDuplicateBooking,
+          },
+        });
+
+      if (holdRes.duplicateBooking && holdRes.duplicateMessage) {
+        setDuplicateWarningModal({
+          message: holdRes.duplicateMessage,
+          onConfirm: () => {
+            setDuplicateWarningModal(null);
+            proceed(true);
+          },
+        });
+        return;
+      }
+
+      proceed(false);
     } catch (err) {
       const message =
         err instanceof Error
@@ -436,6 +458,41 @@ export const RoomDetailPage: React.FC = () => {
         onQuantityChange={setQuantity}
         onBookNow={handleBookingClick}
       />
+
+      {duplicateWarningModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setDuplicateWarningModal(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-amber-700">
+              Cảnh báo trùng đơn đặt phòng
+            </h3>
+            <p className="text-xs leading-relaxed text-slate-700">
+              {duplicateWarningModal.message}
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDuplicateWarningModal(null)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={duplicateWarningModal.onConfirm}
+                className="rounded-lg bg-[#1677FF] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                Xác nhận
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

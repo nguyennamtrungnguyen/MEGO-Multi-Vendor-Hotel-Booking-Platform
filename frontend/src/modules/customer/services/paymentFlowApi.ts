@@ -70,6 +70,13 @@ export interface CreateBankTransferBookingRequest {
   expectedArrival?: string;
   promoCode?: string;
   useMeGoPoints?: boolean;
+  bookingForOther?: boolean;
+  confirmDuplicateBooking?: boolean;
+  extraRooms?: Array<{
+    roomTypeId: string;
+    rooms: number;
+    adults: number;
+  }>;
   subtotal?: number;
   taxes?: number;
   discount?: number;
