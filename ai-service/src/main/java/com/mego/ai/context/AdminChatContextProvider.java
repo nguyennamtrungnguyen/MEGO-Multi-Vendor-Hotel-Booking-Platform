@@ -201,6 +201,20 @@ public class AdminChatContextProvider implements ChatContextProvider {
                     ov.getConfirmedBookingsInRange(), ov.getDisputedBookingsCount(),
                     formatVnd(ov.getTotalRevenueInRange())));
         }
+        if (resp.getPendingPartners() != null && !resp.getPendingPartners().isEmpty()) {
+            sb.append("Hồ sơ Partner chờ duyệt:\n");
+            for (var p : resp.getPendingPartners()) {
+                sb.append(String.format("- Mã hồ sơ %s (%s): đại diện %s, trạng thái %s, giấy tờ %s.\n",
+                        p.getApplicationCode(), p.getPropertyName(), p.getRepresentativeName(), p.getStatus(), p.getDocumentSummary()));
+            }
+        }
+        if (resp.getPaymentDisputeReports() != null && !resp.getPaymentDisputeReports().isEmpty()) {
+            sb.append("Báo cáo khiếu nại thanh toán:\n");
+            for (var d : resp.getPaymentDisputeReports()) {
+                sb.append(String.format("- Khiếu nại #%s cho đơn %s (%s): khách %s, số tiền %s VNĐ, quá hạn %d phút.\n",
+                        d.getReportId(), d.getBookingCode(), d.getHotelName(), d.getCustomerName(), formatVnd(d.getAmount()), d.getOverdueMinutes()));
+            }
+        }
         return sb.toString();
     }
 

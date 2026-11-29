@@ -52,8 +52,8 @@ public class AiChatService {
     @Value("${ai.gemini.api-key:}")
     private String configuredGeminiKey;
 
-    @Value("${ai.gemini.chat-model:gemini-2.5-flash}")
-    private String geminiChatModel = "gemini-2.5-flash";
+    @Value("${ai.gemini.chat-model:gemini-flash-lite-latest}")
+    private String geminiChatModel = "gemini-flash-lite-latest";
 
     public AiChatService(
             ConversationService conversationService,
@@ -207,10 +207,9 @@ public class AiChatService {
             String baseSystemPrompt,
             String verifiedContextBlock
     ) throws Exception {
-        String model = (geminiChatModel != null && !geminiChatModel.isBlank())
-                ? geminiChatModel
-                : "gemini-2.5-flash";
-        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + apiKey;
+        String primaryModel = (geminiChatModel != null && !geminiChatModel.isBlank())
+                ? geminiChatModel.trim()
+                : "gemini-flash-lite-latest";
 
         String systemInstruction = baseSystemPrompt + "\n\n" + (verifiedContextBlock != null ? verifiedContextBlock : "");
 
@@ -239,26 +238,47 @@ public class AiChatService {
         payload.put("contents", contents);
         payload.put("generationConfig", Map.of(
                 "temperature", 0.2,
-                "maxOutputTokens", 450
+                "maxOutputTokens", 650
         ));
 
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(3000);
-        factory.setReadTimeout(8000);
+        factory.setConnectTimeout(4000);
+        factory.setReadTimeout(15000);
         RestTemplate geminiRest = new RestTemplate(factory);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-
         HttpEntity<String> entity = new HttpEntity<>(objectMapper.writeValueAsString(payload), headers);
-        ResponseEntity<String> response = geminiRest.postForEntity(url, entity, String.class);
 
-        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
-            JsonNode root = objectMapper.readTree(response.getBody());
-            JsonNode textNode = root.path("candidates").path(0).path("content").path("parts").path(0).path("text");
-            if (!textNode.isMissingNode()) {
-                return textNode.asText();
+        List<String> candidateModels = new ArrayList<>();
+        candidateModels.add(primaryModel);
+        if (!"gemini-flash-lite-latest".equalsIgnoreCase(primaryModel)) {
+            candidateModels.add("gemini-flash-lite-latest");
+        }
+        if (!"gemini-3.5-flash-lite".equalsIgnoreCase(primaryModel)) {
+            candidateModels.add("gemini-3.5-flash-lite");
+        }
+
+        Exception lastError = null;
+        for (String model : candidateModels) {
+            try {
+                String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + apiKey;
+                ResponseEntity<String> response = geminiRest.postForEntity(url, entity, String.class);
+                if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+                    JsonNode root = objectMapper.readTree(response.getBody());
+                    JsonNode textNode = root.path("candidates").path(0).path("content").path("parts").path(0).path("text");
+                    if (!textNode.isMissingNode() && !textNode.asText().isBlank()) {
+                        return textNode.asText();
+                    }
+                }
+            } catch (Exception ex) {
+                lastError = ex;
+                log.warn("[AiChatService] Thử model Gemini '{}' thất bại ({}), chuyển sang model dự phòng tiếp theo nếu có.",
+                        model, ex.getMessage());
             }
+        }
+        if (lastError != null) {
+            throw lastError;
         }
         return null;
     }
@@ -277,6 +297,9 @@ public class AiChatService {
     }
 
     private String resolveGeminiApiKey() {
+        if ("DISABLED_IN_UNIT_TEST".equalsIgnoreCase(configuredGeminiKey)) {
+            return null;
+        }
         if (configuredGeminiKey != null && !configuredGeminiKey.isBlank()) {
             return configuredGeminiKey.trim();
         }

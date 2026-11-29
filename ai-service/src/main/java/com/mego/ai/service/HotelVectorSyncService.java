@@ -50,22 +50,48 @@ public class HotelVectorSyncService {
         if (!backfillOnStartup) {
             return;
         }
-        try {
-            long existingCount = pgHotelVectorDao.count();
-            if (existingCount == 0) {
-                log.info("[HotelVectorSyncService] Bảng `hotel_vector_chunks` trống, tiến hành backfill có throttle từ core-business-service...");
-                int synced = backfillAllHotelsFromCore();
-                log.info("[HotelVectorSyncService] Backfill khởi động hoàn tất: {} khách sạn.", synced);
-            } else {
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            try {
+                long existingCount = pgHotelVectorDao.count();
+                if (existingCount == 0) {
+                    log.info("[HotelVectorSyncService] Bảng `hotel_vector_chunks` trống, tiến hành backfill từ core-business-service...");
+                    int synced = backfillAllHotelsFromCore();
+                    log.info("[HotelVectorSyncService] Backfill khởi động hoàn tất: {} khách sạn.", synced);
+                    return;
+                }
+
+                // Kiểm tra xem dữ liệu trong pgvector có bị lệch với danh sách khách sạn thực tế trong MariaDB không
+                List<CoreHotelDto> coreHotels = coreBusinessClient.fetchAllHotels();
+                if (!coreHotels.isEmpty()) {
+                    Map<Long, String> storedSlugMap = pgHotelVectorDao.findHotelSlugMap();
+                    boolean outOfSync = storedSlugMap.size() != coreHotels.size();
+                    if (!outOfSync) {
+                        for (CoreHotelDto h : coreHotels) {
+                            String storedSlug = storedSlugMap.get(h.getId());
+                            if (storedSlug == null || (h.getSlug() != null && !h.getSlug().equals(storedSlug))) {
+                                outOfSync = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (outOfSync) {
+                        log.info("[HotelVectorSyncService] Phát hiện dữ liệu pgvector ({} KS) chưa khớp với Core MariaDB ({} KS), tự động đồng bộ lại...",
+                                storedSlugMap.size(), coreHotels.size());
+                        int synced = syncHotelListBatch(coreHotels);
+                        log.info("[HotelVectorSyncService] Đã đồng bộ lại thành công {} khách sạn với MariaDB.", synced);
+                        return;
+                    }
+                }
                 log.info("[HotelVectorSyncService] PostgreSQL pgvector sẵn sàng với {} vector chunks.", existingCount);
+            } catch (Exception ex) {
+                log.warn("[HotelVectorSyncService] Không thể chạy kiểm tra đồng bộ lúc khởi động: {}", ex.getMessage());
             }
-        } catch (Exception ex) {
-            log.warn("[HotelVectorSyncService] Không thể chạy backfill lúc khởi động (sẽ đồng bộ qua sự kiện hoặc API): {}", ex.getMessage());
-        }
+        });
     }
 
     /**
-     * Backfill toàn bộ khách sạn đang hoạt động từ `core-business-service` có Throttle chống Rate Limit Gemini.
+     * Backfill toàn bộ khách sạn đang hoạt động từ `core-business-service` bằng Batch Embedding tốc độ cao
+     * và tự động dọn dẹp các vector cũ không còn trong Core.
      */
     public int backfillAllHotelsFromCore() {
         List<CoreHotelDto> hotels = coreBusinessClient.fetchAllHotels();
@@ -73,20 +99,44 @@ public class HotelVectorSyncService {
             log.warn("[HotelVectorSyncService] Không lấy được khách sạn nào từ Core để backfill.");
             return 0;
         }
+        return syncHotelListBatch(hotels);
+    }
 
-        int syncedHotels = 0;
+    private int syncHotelListBatch(List<CoreHotelDto> hotels) {
+        java.util.Set<Long> activeIds = new java.util.HashSet<>();
+        List<HotelChunkBuilder.HotelChunkPayload> pendingPayloads = new java.util.ArrayList<>();
+
         for (CoreHotelDto hotel : hotels) {
-            try {
-                int embeddedChunks = syncHotelDto(hotel, true);
-                syncedHotels++;
-                log.debug("[HotelVectorSyncService] Đã đồng bộ hotelId={} ({} chunks mới gọi embedding)", hotel.getId(), embeddedChunks);
-            } catch (Exception ex) {
-                log.error("[HotelVectorSyncService] Lỗi backfill hotelId={}: {}", hotel.getId(), ex.getMessage());
+            if (hotel.getId() != null) {
+                activeIds.add(hotel.getId());
+            }
+            Map<String, HotelChunkBuilder.HotelChunkPayload> chunks = hotelChunkBuilder.buildFourChunks(hotel);
+            for (HotelChunkBuilder.HotelChunkPayload chunk : chunks.values()) {
+                Optional<String> existingHash = pgHotelVectorDao.findContentHash(chunk.hotelId(), chunk.chunkType());
+                if (existingHash.isPresent() && existingHash.get().equals(chunk.contentHash())) {
+                    continue;
+                }
+                pendingPayloads.add(chunk);
             }
         }
-        log.info("[HotelVectorSyncService] Đã backfill thành công {}/{} khách sạn vào PostgreSQL pgvector.",
-                syncedHotels, hotels.size());
-        return syncedHotels;
+
+        if (!pendingPayloads.isEmpty()) {
+            List<String> textsToEmbed = pendingPayloads.stream()
+                    .map(HotelChunkBuilder.HotelChunkPayload::contentText)
+                    .toList();
+            List<List<Double>> vectors = geminiEmbeddingClient.embedDocumentsBatch(textsToEmbed);
+            for (int i = 0; i < pendingPayloads.size() && i < vectors.size(); i++) {
+                List<Double> vec = vectors.get(i);
+                if (geminiEmbeddingClient.validateDimensions(vec)) {
+                    pgHotelVectorDao.upsertChunk(pendingPayloads.get(i), vec);
+                }
+            }
+        }
+
+        int pruned = pgHotelVectorDao.deleteStaleHotelsNotIn(activeIds);
+        log.info("[HotelVectorSyncService] Đồng bộ hoàn tất {} khách sạn ({} chunks nhúng mới, xóa {} khách sạn cũ).",
+                hotels.size(), pendingPayloads.size(), pruned);
+        return hotels.size();
     }
 
     /**
