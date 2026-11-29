@@ -1,0 +1,777 @@
+-- ============================================================================
+-- V1: schema gốc của core-business-service (baseline).
+--
+-- Sinh từ schema Hibernate tạo trên MariaDB 11.7 trống ở thời điểm chuyển sang Flyway.
+-- CSDL đã có sẵn (do ddl-auto=update tạo trước đây) được Flyway nhận là phiên bản 1
+-- (baseline-on-migrate, baseline-version=1) nên file này KHÔNG chạy lại trên đó.
+--
+-- KHÔNG SỬA file này sau khi đã dùng. Mọi thay đổi schema mới thêm file V2__..., V3__... (xem db/migration/README.md).
+-- ============================================================================
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE TABLE `admin_audit_logs` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `action` varchar(255) NOT NULL,
+  `admin_name` varchar(150) NOT NULL,
+  `details` text DEFAULT NULL,
+  `ip_address` varchar(50) DEFAULT NULL,
+  `log_time` datetime(6) NOT NULL,
+  `status` varchar(20) NOT NULL,
+  `target_id` varchar(100) DEFAULT NULL,
+  `target_type` varchar(50) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_audit_admin` (`admin_name`),
+  KEY `idx_audit_target` (`target_type`,`target_id`),
+  KEY `idx_audit_time` (`log_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `admin_role_permissions` (
+  `role_id` bigint(20) NOT NULL,
+  `permission_code` varchar(100) DEFAULT NULL,
+  KEY `FKc32vjrcfwvtoc4ftajfud5rb3` (`role_id`),
+  CONSTRAINT `FKc32vjrcfwvtoc4ftajfud5rb3` FOREIGN KEY (`role_id`) REFERENCES `admin_roles` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `admin_roles` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `access_level` varchar(50) DEFAULT NULL,
+  `is_active` bit(1) NOT NULL,
+  `code` varchar(50) NOT NULL,
+  `description` varchar(500) DEFAULT NULL,
+  `name` varchar(100) NOT NULL,
+  `is_system_root` bit(1) NOT NULL,
+  `user_count` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_admin_role_code` (`code`),
+  KEY `idx_admin_role_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `auth_email_otp_codes` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `expired_at` datetime(6) NOT NULL,
+  `otp_code` varchar(10) NOT NULL,
+  `used` bit(1) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_otp_email` (`email`),
+  KEY `idx_otp_expires` (`expired_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `auth_password_reset_tokens` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `expired_at` datetime(6) NOT NULL,
+  `token` varchar(255) NOT NULL,
+  `used` bit(1) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKditwn84cq5lvv6d3mbclg5qfn` (`token`),
+  KEY `idx_reset_token` (`token`),
+  KEY `idx_reset_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `auth_users` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `address` varchar(500) DEFAULT NULL,
+  `avatar_url` varchar(1000) DEFAULT NULL,
+  `date_of_birth` date DEFAULT NULL,
+  `email` varchar(255) NOT NULL,
+  `email_verified` bit(1) NOT NULL,
+  `full_name` varchar(150) NOT NULL,
+  `gender` varchar(10) DEFAULT NULL,
+  `last_login_at` datetime(6) DEFAULT NULL,
+  `loyalty_points` int(11) NOT NULL,
+  `member_tier_id` bigint(20) DEFAULT NULL,
+  `nationality` varchar(100) DEFAULT NULL,
+  `password_hash` varchar(255) NOT NULL,
+  `phone` varchar(20) DEFAULT NULL,
+  `role` enum('ADMIN','CUSTOMER','PARTNER','PARTNER_STAFF') NOT NULL,
+  `status` enum('ACTIVE','LOCKED','PENDING_VERIFICATION') NOT NULL,
+  `suspended_at` datetime(6) DEFAULT NULL,
+  `suspended_by` varchar(150) DEFAULT NULL,
+  `suspension_duration` varchar(50) DEFAULT NULL,
+  `suspension_note` varchar(1000) DEFAULT NULL,
+  `suspension_reason` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_user_email` (`email`),
+  KEY `idx_user_email` (`email`),
+  KEY `idx_user_role` (`role`),
+  KEY `idx_user_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `booking_bookings` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `account_name` varchar(150) DEFAULT NULL,
+  `account_no` varchar(50) DEFAULT NULL,
+  `adults` int(11) DEFAULT NULL,
+  `bank_code` varchar(30) DEFAULT NULL,
+  `bank_name` varchar(120) DEFAULT NULL,
+  `booking_code` varchar(64) NOT NULL,
+  `cancel_reason` varchar(500) DEFAULT NULL,
+  `cancellation_decided_at` datetime(6) DEFAULT NULL,
+  `cancellation_note` varchar(1000) DEFAULT NULL,
+  `cancellation_penalty` decimal(15,2) DEFAULT NULL,
+  `cancellation_policy` varchar(500) DEFAULT NULL,
+  `cancellation_reason` varchar(500) DEFAULT NULL,
+  `cancellation_refund` decimal(15,2) DEFAULT NULL,
+  `cancellation_requested_at` datetime(6) DEFAULT NULL,
+  `cancellation_status` varchar(30) DEFAULT NULL,
+  `channel` varchar(50) DEFAULT NULL,
+  `check_in_date` date DEFAULT NULL,
+  `check_out_date` date DEFAULT NULL,
+  `checked_in_at` datetime(6) DEFAULT NULL,
+  `checked_out_at` datetime(6) DEFAULT NULL,
+  `children` int(11) DEFAULT NULL,
+  `claimed_at` datetime(6) DEFAULT NULL,
+  `confirmed_at` datetime(6) DEFAULT NULL,
+  `contact_email` varchar(255) DEFAULT NULL,
+  `contact_name` varchar(150) DEFAULT NULL,
+  `contact_phone` varchar(30) DEFAULT NULL,
+  `discount` decimal(15,2) DEFAULT NULL,
+  `expected_arrival` varchar(20) DEFAULT NULL,
+  `guest_name` varchar(150) DEFAULT NULL,
+  `hold_expires_at` datetime(6) DEFAULT NULL,
+  `hold_until` datetime(6) DEFAULT NULL,
+  `hotel_address` varchar(500) DEFAULT NULL,
+  `hotel_id` varchar(100) DEFAULT NULL,
+  `hotel_image_url` varchar(1000) DEFAULT NULL,
+  `hotel_name` varchar(255) DEFAULT NULL,
+  `inventory_state` varchar(20) DEFAULT NULL,
+  `member_tier` varchar(50) DEFAULT NULL,
+  `no_show_at` datetime(6) DEFAULT NULL,
+  `number_of_guests` int(11) DEFAULT NULL,
+  `number_of_nights` int(11) DEFAULT NULL,
+  `number_of_rooms` int(11) DEFAULT NULL,
+  `paid_amount` decimal(15,2) DEFAULT NULL,
+  `partner_overdue_notified` bit(1) DEFAULT NULL,
+  `partner_respond_by` datetime(6) DEFAULT NULL,
+  `pay_at_hotel` bit(1) DEFAULT NULL,
+  `payment_method` varchar(100) DEFAULT NULL,
+  `payment_note` varchar(500) DEFAULT NULL,
+  `payment_proof_at` datetime(6) DEFAULT NULL,
+  `payment_proof_url` varchar(1000) DEFAULT NULL,
+  `payment_status` varchar(30) DEFAULT NULL,
+  `points_used` int(11) DEFAULT NULL,
+  `price_per_night` decimal(15,2) DEFAULT NULL,
+  `qr_image_url` varchar(1000) DEFAULT NULL,
+  `refund_completed_at` datetime(6) DEFAULT NULL,
+  `refund_reference` varchar(100) DEFAULT NULL,
+  `rejected_reason` varchar(500) DEFAULT NULL,
+  `request_reply` text DEFAULT NULL,
+  `reviewed` bit(1) DEFAULT NULL,
+  `room_id` bigint(20) DEFAULT NULL,
+  `room_name` varchar(255) DEFAULT NULL,
+  `room_number` varchar(50) DEFAULT NULL,
+  `room_type_id` varchar(100) DEFAULT NULL,
+  `special_request` text DEFAULT NULL,
+  `status` enum('AWAITING_PARTNER_CONFIRM','CANCELLED','CHECKED_IN','COMPLETED','CONFIRMED','NO_SHOW','PAYMENT_DISPUTED','PENDING_PAYMENT','REJECTED') NOT NULL,
+  `subtotal` decimal(15,2) DEFAULT NULL,
+  `taxes` decimal(15,2) DEFAULT NULL,
+  `total` decimal(15,2) DEFAULT NULL,
+  `user_id` bigint(20) NOT NULL,
+  `version` bigint(20) NOT NULL,
+  `voucher_code` varchar(50) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_booking_code` (`booking_code`),
+  KEY `idx_booking_code` (`booking_code`),
+  KEY `idx_booking_user` (`user_id`),
+  KEY `idx_booking_status` (`status`),
+  KEY `idx_booking_hotel` (`hotel_id`),
+  KEY `idx_booking_hotel_status_created` (`hotel_id`,`status`,`created_at`),
+  KEY `idx_booking_status_hold_exp` (`status`,`hold_expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `booking_events` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `actor` varchar(150) NOT NULL,
+  `booking_id` bigint(20) NOT NULL,
+  `event_time` datetime(6) DEFAULT NULL,
+  `message` varchar(500) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_be_booking` (`booking_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `booking_surcharges` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `amount` decimal(15,2) NOT NULL,
+  `booking_id` bigint(20) NOT NULL,
+  `description` varchar(255) DEFAULT NULL,
+  `type` varchar(50) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_bs_booking` (`booking_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `customer_notifications` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `content` text DEFAULT NULL,
+  `is_read` bit(1) NOT NULL,
+  `time_label` varchar(50) DEFAULT NULL,
+  `title` varchar(255) NOT NULL,
+  `to_url` varchar(255) DEFAULT NULL,
+  `type` varchar(50) DEFAULT NULL,
+  `user_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_cn_user` (`user_id`),
+  KEY `idx_cn_read` (`is_read`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `customer_point_histories` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `booking_code` varchar(64) DEFAULT NULL,
+  `points` int(11) NOT NULL,
+  `reason` varchar(255) NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_point_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `customer_saved_payment_methods` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `brand` varchar(50) NOT NULL,
+  `expiry` varchar(10) NOT NULL,
+  `holder_name` varchar(150) NOT NULL,
+  `is_default` bit(1) NOT NULL,
+  `last4` varchar(10) NOT NULL,
+  `pending_booking_id` varchar(100) DEFAULT NULL,
+  `user_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_spm_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `customer_vouchers` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `code` varchar(50) NOT NULL,
+  `discount` decimal(15,2) DEFAULT NULL,
+  `expires_at` datetime(6) DEFAULT NULL,
+  `name` varchar(255) NOT NULL,
+  `status` varchar(30) NOT NULL,
+  `user_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_cv_user` (`user_id`),
+  KEY `idx_cv_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `customer_wishlists` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `hotel_id` varchar(100) NOT NULL,
+  `image_url` varchar(1000) DEFAULT NULL,
+  `location` varchar(255) DEFAULT NULL,
+  `name` varchar(255) NOT NULL,
+  `price_from` decimal(15,2) DEFAULT NULL,
+  `rating` decimal(3,2) DEFAULT NULL,
+  `stars` int(11) DEFAULT NULL,
+  `user_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_user_hotel_wishlist` (`user_id`,`hotel_id`),
+  KEY `idx_wishlist_user` (`user_id`),
+  KEY `idx_wishlist_hotel` (`hotel_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `hotel_catalog_amenities` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `category` varchar(100) DEFAULT NULL,
+  `icon` varchar(100) DEFAULT NULL,
+  `name` varchar(100) NOT NULL,
+  `scope` enum('HOTEL','ROOM') NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_amenity_name_scope` (`name`,`scope`),
+  KEY `idx_amenity_scope` (`scope`),
+  KEY `idx_amenity_category` (`category`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `hotel_destinations` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `country` varchar(100) DEFAULT NULL,
+  `description` text DEFAULT NULL,
+  `image_url` varchar(1000) DEFAULT NULL,
+  `latitude` decimal(10,7) DEFAULT NULL,
+  `longitude` decimal(10,7) DEFAULT NULL,
+  `name` varchar(150) NOT NULL,
+  `province` varchar(100) DEFAULT NULL,
+  `slug` varchar(150) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_dest_slug` (`slug`),
+  KEY `idx_dest_slug` (`slug`),
+  KEY `idx_dest_province` (`province`),
+  KEY `idx_dest_country` (`country`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `hotel_hotel_amenities` (
+  `hotel_id` bigint(20) NOT NULL,
+  `amenity_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`hotel_id`,`amenity_id`),
+  KEY `FKt29a97xx2v8ne9nbhu6mheaop` (`amenity_id`),
+  CONSTRAINT `FK6p7qyfb68216vk082gmmd1u4c` FOREIGN KEY (`hotel_id`) REFERENCES `hotel_hotels` (`id`),
+  CONSTRAINT `FKt29a97xx2v8ne9nbhu6mheaop` FOREIGN KEY (`amenity_id`) REFERENCES `hotel_catalog_amenities` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `hotel_hotels` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `active` bit(1) NOT NULL,
+  `address` varchar(500) DEFAULT NULL,
+  `approval_status` enum('APPROVED','PENDING','REJECTED','SUSPENDED') NOT NULL,
+  `avg_rating` decimal(3,2) DEFAULT NULL,
+  `check_in_time` varchar(10) DEFAULT NULL,
+  `check_out_time` varchar(10) DEFAULT NULL,
+  `description` text DEFAULT NULL,
+  `distance_to_center_km` decimal(6,2) DEFAULT NULL,
+  `latitude` decimal(10,7) DEFAULT NULL,
+  `longitude` decimal(10,7) DEFAULT NULL,
+  `name` varchar(200) NOT NULL,
+  `partner_profile_id` bigint(20) NOT NULL,
+  `property_type` varchar(50) DEFAULT NULL,
+  `reject_reason` varchar(1000) DEFAULT NULL,
+  `review_count` int(11) NOT NULL,
+  `slug` varchar(200) NOT NULL,
+  `star_rating` int(11) NOT NULL CHECK (`star_rating` <= 5 and `star_rating` >= 1),
+  `destination_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_hotel_slug` (`slug`),
+  KEY `idx_hotel_destination` (`destination_id`),
+  KEY `idx_hotel_partner` (`partner_profile_id`),
+  KEY `idx_hotel_approval` (`approval_status`),
+  KEY `idx_hotel_star` (`star_rating`),
+  KEY `idx_hotel_slug` (`slug`),
+  KEY `idx_hotel_active` (`active`),
+  CONSTRAINT `FKigchv6wrk9l9dtsrhdicmmt1v` FOREIGN KEY (`destination_id`) REFERENCES `hotel_destinations` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `hotel_images` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `caption` varchar(255) DEFAULT NULL,
+  `is_primary` bit(1) NOT NULL,
+  `sort_order` int(11) NOT NULL,
+  `url` varchar(1000) NOT NULL,
+  `hotel_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_hotel_img_hotel` (`hotel_id`),
+  KEY `idx_hotel_img_primary` (`hotel_id`,`is_primary`),
+  CONSTRAINT `FKrcy3oxhrit2w7rkuib0kga7b4` FOREIGN KEY (`hotel_id`) REFERENCES `hotel_hotels` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `hotel_policies` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `allow_pay_at_hotel` bit(1) NOT NULL,
+  `cancellation_fee_percent` decimal(5,2) DEFAULT NULL,
+  `check_in_from` time DEFAULT NULL,
+  `check_in_until` time DEFAULT NULL,
+  `check_out_until` time DEFAULT NULL,
+  `child_policy` varchar(500) DEFAULT NULL,
+  `free_cancel_before_hours` int(11) DEFAULT NULL CHECK (`free_cancel_before_hours` >= 0),
+  `other_rules` text DEFAULT NULL,
+  `pet_policy` varchar(500) DEFAULT NULL,
+  `refundable` bit(1) NOT NULL,
+  `require_manual_cancel_approval` bit(1) NOT NULL,
+  `hotel_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_policy_hotel` (`hotel_id`),
+  CONSTRAINT `FKlkk85um7n6pe8q8qubkqnjnao` FOREIGN KEY (`hotel_id`) REFERENCES `hotel_hotels` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `inventory_room_inventories` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `available_rooms` int(11) NOT NULL CHECK (`available_rooms` >= 0),
+  `closed` bit(1) NOT NULL,
+  `date` date NOT NULL,
+  `held_rooms` int(11) NOT NULL CHECK (`held_rooms` >= 0),
+  `price` decimal(15,2) DEFAULT NULL,
+  `total_rooms` int(11) NOT NULL CHECK (`total_rooms` >= 0),
+  `version` bigint(20) NOT NULL,
+  `room_type_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_inv_room_type_date` (`room_type_id`,`date`),
+  KEY `idx_inv_room_type_date` (`room_type_id`,`date`),
+  CONSTRAINT `FKn8x7v4j7ume6pyfiwcovt86w2` FOREIGN KEY (`room_type_id`) REFERENCES `inventory_room_types` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `inventory_room_type_amenity_ids` (
+  `room_type_id` bigint(20) NOT NULL,
+  `amenity_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`room_type_id`,`amenity_id`),
+  CONSTRAINT `FKeypea5mc36yejw726sp57k61l` FOREIGN KEY (`room_type_id`) REFERENCES `inventory_room_types` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `inventory_room_type_images` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `sort_order` int(11) NOT NULL,
+  `url` varchar(1000) NOT NULL,
+  `room_type_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_rt_img_room_type` (`room_type_id`),
+  CONSTRAINT `FKdhnjp3gl0qj7yrh46e0d78k7u` FOREIGN KEY (`room_type_id`) REFERENCES `inventory_room_types` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `inventory_room_types` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `active` bit(1) NOT NULL,
+  `area_m2` decimal(6,2) DEFAULT NULL,
+  `base_price` decimal(15,2) NOT NULL,
+  `bed_type` varchar(100) DEFAULT NULL,
+  `description` text DEFAULT NULL,
+  `hotel_id` bigint(20) NOT NULL,
+  `max_adults` int(11) NOT NULL CHECK (`max_adults` >= 1),
+  `max_children` int(11) NOT NULL CHECK (`max_children` >= 0),
+  `name` varchar(150) NOT NULL,
+  `total_rooms` int(11) NOT NULL CHECK (`total_rooms` >= 0),
+  PRIMARY KEY (`id`),
+  KEY `idx_room_type_hotel` (`hotel_id`),
+  KEY `idx_room_type_active` (`hotel_id`,`active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `inventory_rooms` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `floor` int(11) DEFAULT NULL,
+  `room_number` varchar(20) NOT NULL,
+  `status` enum('AVAILABLE','CLEANING','MAINTENANCE','OCCUPIED') NOT NULL,
+  `room_type_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_room_type_number` (`room_type_id`,`room_number`),
+  KEY `idx_room_room_type` (`room_type_id`),
+  KEY `idx_room_status` (`status`),
+  CONSTRAINT `FKgx8jd0mbwp3bmyhle78pyrdy8` FOREIGN KEY (`room_type_id`) REFERENCES `inventory_room_types` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `outbox_events` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `aggregate_id` varchar(64) NOT NULL,
+  `created_at` datetime(6) NOT NULL,
+  `event_id` varchar(64) NOT NULL,
+  `event_type` varchar(64) NOT NULL,
+  `last_error` varchar(500) DEFAULT NULL,
+  `next_retry_at` datetime(6) DEFAULT NULL,
+  `payload` longtext NOT NULL,
+  `published_at` datetime(6) DEFAULT NULL,
+  `retry_count` int(11) NOT NULL,
+  `status` enum('FAILED','PENDING','PUBLISHED') NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UK7ba1uqwbn85u1g6jg4ja1tk6k` (`event_id`),
+  KEY `idx_outbox_status_next_retry` (`status`,`next_retry_at`,`created_at`),
+  KEY `idx_outbox_event_type` (`event_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `partner_applications` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `code` varchar(50) NOT NULL,
+  `documents_json` text DEFAULT NULL,
+  `email` varchar(255) NOT NULL,
+  `form_snapshot` text DEFAULT NULL,
+  `hotel_category` varchar(50) DEFAULT NULL,
+  `property_name` varchar(255) NOT NULL,
+  `reject_reason` varchar(1000) DEFAULT NULL,
+  `representative_name` varchar(150) NOT NULL,
+  `sla_due_at` datetime(6) DEFAULT NULL,
+  `status` enum('APPROVED','PENDING','REJECTED','SUSPENDED') NOT NULL,
+  `submitted_at` datetime(6) DEFAULT NULL,
+  `total_rooms` int(11) DEFAULT NULL,
+  `user_id` bigint(20) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UK8d9unhtmcyhsmp1uiqpl32uju` (`code`),
+  KEY `idx_papp_code` (`code`),
+  KEY `idx_papp_email` (`email`),
+  KEY `idx_papp_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `partner_documents` (
+  `partner_profile_id` bigint(20) NOT NULL,
+  `document_url` varchar(1000) DEFAULT NULL,
+  KEY `FKl4717nc1ad961gu53quwmsso7` (`partner_profile_id`),
+  CONSTRAINT `FKl4717nc1ad961gu53quwmsso7` FOREIGN KEY (`partner_profile_id`) REFERENCES `partner_profiles` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `partner_notifications` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `description` text DEFAULT NULL,
+  `hotel_id` bigint(20) DEFAULT NULL,
+  `partner_profile_id` bigint(20) NOT NULL,
+  `is_read` bit(1) NOT NULL,
+  `time_label` varchar(50) DEFAULT NULL,
+  `title` varchar(255) NOT NULL,
+  `to_url` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_pn_partner` (`partner_profile_id`),
+  KEY `idx_pn_hotel` (`hotel_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `partner_profiles` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `address` varchar(500) DEFAULT NULL,
+  `approval_status` enum('APPROVED','PENDING','REJECTED','SUSPENDED') NOT NULL,
+  `bank_account_holder` varchar(150) DEFAULT NULL,
+  `bank_account_number` varchar(50) DEFAULT NULL,
+  `bank_name` varchar(100) DEFAULT NULL,
+  `business_name` varchar(200) NOT NULL,
+  `commission_rate` decimal(5,2) NOT NULL,
+  `contact_phone` varchar(20) DEFAULT NULL,
+  `reject_reason` varchar(1000) DEFAULT NULL,
+  `tax_code` varchar(20) DEFAULT NULL,
+  `user_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_partner_user` (`user_id`),
+  KEY `idx_partner_approval` (`approval_status`),
+  KEY `idx_partner_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `partner_staff_permissions` (
+  `staff_id` bigint(20) NOT NULL,
+  `permission` varchar(50) DEFAULT NULL,
+  KEY `FK7pgiwx2xuvakqbhvfk0khi12u` (`staff_id`),
+  CONSTRAINT `FK7pgiwx2xuvakqbhvfk0khi12u` FOREIGN KEY (`staff_id`) REFERENCES `partner_staffs` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `partner_staffs` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `hotel_id` bigint(20) DEFAULT NULL,
+  `position` varchar(100) DEFAULT NULL,
+  `user_id` bigint(20) NOT NULL,
+  `partner_profile_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_pstaff_user` (`user_id`),
+  KEY `idx_pstaff_partner` (`partner_profile_id`),
+  KEY `idx_pstaff_user` (`user_id`),
+  KEY `idx_pstaff_hotel` (`hotel_id`),
+  CONSTRAINT `FKkcg1r7vovj2ij80mtq1ydcvww` FOREIGN KEY (`partner_profile_id`) REFERENCES `partner_profiles` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `payment_hotel_accounts` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `account_name` varchar(150) NOT NULL,
+  `account_no` varchar(50) NOT NULL,
+  `bank_code` varchar(30) NOT NULL,
+  `bank_name` varchar(120) NOT NULL,
+  `hotel_id` bigint(20) NOT NULL,
+  `qr_image_url` varchar(1000) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_payment_account_hotel` (`hotel_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `payment_notifications` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `body` varchar(1000) NOT NULL,
+  `booking_id` bigint(20) DEFAULT NULL,
+  `is_read` bit(1) NOT NULL,
+  `role` enum('ADMIN','CUSTOMER','PARTNER') NOT NULL,
+  `target_id` bigint(20) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `type` varchar(50) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_pay_notif_role_target_read_created` (`role`,`target_id`,`is_read`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `payment_payouts` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `account_holder` varchar(150) DEFAULT NULL,
+  `amount` decimal(15,2) NOT NULL,
+  `bank_account_masked` varchar(50) DEFAULT NULL,
+  `bank_name` varchar(100) DEFAULT NULL,
+  `code` varchar(50) NOT NULL,
+  `note` varchar(500) DEFAULT NULL,
+  `partner_profile_id` bigint(20) NOT NULL,
+  `processed_at` datetime(6) DEFAULT NULL,
+  `reference_code` varchar(100) DEFAULT NULL,
+  `reject_reason` varchar(500) DEFAULT NULL,
+  `requested_at` datetime(6) DEFAULT NULL,
+  `status` enum('APPROVED','PAID','PENDING','REJECTED') NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKagm6m9ipo12huymynbj8jsbix` (`code`),
+  KEY `idx_payout_partner` (`partner_profile_id`),
+  KEY `idx_payout_code` (`code`),
+  KEY `idx_payout_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `payment_report_notes` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `admin_id` bigint(20) NOT NULL,
+  `note` text NOT NULL,
+  `report_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_pay_rep_note_report_created` (`report_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `payment_reports` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `booking_id` bigint(20) NOT NULL,
+  `conclusion` varchar(1000) DEFAULT NULL,
+  `customer_id` bigint(20) NOT NULL,
+  `description` text NOT NULL,
+  `evidence_url` varchar(1000) DEFAULT NULL,
+  `hotel_id` bigint(20) NOT NULL,
+  `resolution` enum('CANCEL_AND_REFUND','CONFIRM_BOOKING') DEFAULT NULL,
+  `resolved_at` datetime(6) DEFAULT NULL,
+  `resolved_by` bigint(20) DEFAULT NULL,
+  `status` enum('IN_PROGRESS','OPEN','RESOLVED') NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_pay_rep_hotel_status_created` (`hotel_id`,`status`,`created_at`),
+  KEY `idx_pay_rep_booking_status` (`booking_id`,`status`),
+  KEY `idx_pay_rep_customer` (`customer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `payment_requests` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `amount` bigint(20) NOT NULL,
+  `booking_id` bigint(20) NOT NULL,
+  `hotel_id` bigint(20) NOT NULL,
+  `reject_reason` varchar(500) DEFAULT NULL,
+  `respond_by` datetime(6) NOT NULL,
+  `responded_at` datetime(6) DEFAULT NULL,
+  `responded_by` bigint(20) DEFAULT NULL,
+  `status` enum('CONFIRMED','EXPIRED','PENDING','REJECTED') NOT NULL,
+  `transfer_content` varchar(64) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_pay_req_hotel_status_created` (`hotel_id`,`status`,`created_at`),
+  KEY `idx_pay_req_booking` (`booking_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `promotion_member_tiers` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `benefits` text DEFAULT NULL,
+  `discount_percent` decimal(5,2) DEFAULT NULL,
+  `min_points` int(11) NOT NULL,
+  `name` varchar(50) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_member_tier_name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `promotion_voucher_room_types` (
+  `voucher_id` bigint(20) NOT NULL,
+  `room_type_id` bigint(20) DEFAULT NULL,
+  KEY `FKd7f226viqj7ohfha9fwdfnxci` (`voucher_id`),
+  CONSTRAINT `FKd7f226viqj7ohfha9fwdfnxci` FOREIGN KEY (`voucher_id`) REFERENCES `promotion_vouchers` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `promotion_voucher_weekdays` (
+  `voucher_id` bigint(20) NOT NULL,
+  `weekday` int(11) DEFAULT NULL,
+  KEY `FKdyi03c5et3ujrwnymcvtjicr8` (`voucher_id`),
+  CONSTRAINT `FKdyi03c5et3ujrwnymcvtjicr8` FOREIGN KEY (`voucher_id`) REFERENCES `promotion_vouchers` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `promotion_vouchers` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `active` bit(1) NOT NULL,
+  `code` varchar(50) NOT NULL,
+  `end_date` date NOT NULL,
+  `hotel_id` bigint(20) DEFAULT NULL,
+  `max_discount` decimal(15,2) DEFAULT NULL,
+  `min_nights` int(11) DEFAULT NULL,
+  `min_order_amount` decimal(15,2) DEFAULT NULL,
+  `name` varchar(150) NOT NULL,
+  `scope` enum('PARTNER','PLATFORM') NOT NULL,
+  `start_date` date NOT NULL,
+  `type` enum('FIXED_AMOUNT','PERCENT') NOT NULL,
+  `usage_limit` int(11) DEFAULT NULL,
+  `used_count` int(11) NOT NULL,
+  `discount_value` decimal(15,2) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_voucher_hotel` (`hotel_id`),
+  KEY `idx_voucher_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `review_photos` (
+  `review_id` bigint(20) NOT NULL,
+  `photo_url` varchar(1000) DEFAULT NULL,
+  KEY `FKrafe4d4ojduo9rmoatbsa5kcg` (`review_id`),
+  CONSTRAINT `FKrafe4d4ojduo9rmoatbsa5kcg` FOREIGN KEY (`review_id`) REFERENCES `review_reviews` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `review_reviews` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `criteria_amenities` int(11) NOT NULL,
+  `booking_code` varchar(64) DEFAULT NULL,
+  `booking_id` bigint(20) DEFAULT NULL,
+  `criteria_cleanliness` int(11) NOT NULL,
+  `content` text DEFAULT NULL,
+  `guest_name` varchar(150) DEFAULT NULL,
+  `hotel_id` bigint(20) NOT NULL,
+  `language` varchar(10) DEFAULT NULL,
+  `criteria_location` int(11) NOT NULL,
+  `member_tier` varchar(50) DEFAULT NULL,
+  `rating` int(11) NOT NULL,
+  `replied_at` datetime(6) DEFAULT NULL,
+  `replied_by` varchar(150) DEFAULT NULL,
+  `reply_content` text DEFAULT NULL,
+  `report_note` text DEFAULT NULL,
+  `report_reason` varchar(50) DEFAULT NULL,
+  `reported_at` datetime(6) DEFAULT NULL,
+  `room_type_id` bigint(20) DEFAULT NULL,
+  `room_type_name` varchar(150) DEFAULT NULL,
+  `criteria_service` int(11) NOT NULL,
+  `status` enum('HIDDEN','REPORTED','VISIBLE') NOT NULL,
+  `stay_from` date DEFAULT NULL,
+  `stay_to` date DEFAULT NULL,
+  `title` varchar(255) DEFAULT NULL,
+  `travel_type` varchar(50) DEFAULT NULL,
+  `criteria_value` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_rev_hotel` (`hotel_id`),
+  KEY `idx_rev_booking` (`booking_id`),
+  KEY `idx_rev_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `support_ticket_messages` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `attachments_json` text DEFAULT NULL,
+  `author` varchar(20) NOT NULL,
+  `author_name` varchar(150) NOT NULL,
+  `content` text NOT NULL,
+  `ticket_id` bigint(20) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_stm_ticket` (`ticket_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `support_ticket_related_bookings` (
+  `ticket_id` bigint(20) NOT NULL,
+  `booking_code` varchar(50) DEFAULT NULL,
+  KEY `FKi5e86mdvxxjef0fmct1p82m9x` (`ticket_id`),
+  CONSTRAINT `FKi5e86mdvxxjef0fmct1p82m9x` FOREIGN KEY (`ticket_id`) REFERENCES `support_tickets` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE `support_tickets` (
+  `id` bigint(20) NOT NULL AUTO_INCREMENT,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  `assignee_name` varchar(100) DEFAULT NULL,
+  `assignee_team` varchar(100) DEFAULT NULL,
+  `category` varchar(50) NOT NULL,
+  `closed_at` datetime(6) DEFAULT NULL,
+  `code` varchar(50) NOT NULL,
+  `first_response_at` datetime(6) DEFAULT NULL,
+  `hotel_id` bigint(20) DEFAULT NULL,
+  `partner_profile_id` bigint(20) NOT NULL,
+  `priority` varchar(20) NOT NULL,
+  `sla_due_at` datetime(6) DEFAULT NULL,
+  `status` varchar(30) NOT NULL,
+  `subject` varchar(255) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UKgje7e44b8p2kc7w8nqeldvmmj` (`code`),
+  KEY `idx_st_partner` (`partner_profile_id`),
+  KEY `idx_st_hotel` (`hotel_id`),
+  KEY `idx_st_code` (`code`),
+  KEY `idx_st_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+SET FOREIGN_KEY_CHECKS = 1;

@@ -1,0 +1,173 @@
+name: Deploy production
+
+# Đưa lên production đúng các image ĐÃ CHẠY Ở STAGING (không dựng lại), qua các cổng kiểm soát:
+#   1. Chỉ nhận tag phiên bản dạng vX.Y.Z, trỏ tới commit nằm trên main và đã qua CI.
+#   2. Image của commit đó phải có sẵn trong GHCR (do workflow Deploy staging dựng).
+#   3. Job cập nhật máy chủ dùng Environment "production" có người duyệt bắt buộc.
+#   4. Sao lưu cơ sở dữ liệu trước khi cập nhật; sao lưu lỗi thì dừng, không đụng hệ thống đang chạy.
+#   5. Cập nhật lỗi thì tự quay về bản trước.
+#
+# Cách phát hành:   git tag v1.2.0 <mã-commit-đã-chạy-tốt-ở-staging> && git push origin v1.2.0
+# Cách quay lui:    Actions → Deploy production → Run workflow, nhập phiên bản cũ (ví dụ v1.1.0).
+#
+# Bước cập nhật máy chủ chỉ chạy khi biến REPO PRODUCTION_ENABLED=true (Settings → Secrets and variables → Actions → Variables).
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Phiên bản đã tồn tại để triển khai hoặc quay lui, ví dụ v1.2.0'
+        required: true
+        type: string
+
+# Một lần deploy production tại một thời điểm; lần sau xếp hàng chứ không hủy lần đang chạy
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Kiểm tra phiên bản
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      sha: ${{ steps.v.outputs.sha }}
+      srctag: ${{ steps.v.outputs.srctag }}
+      prefix: ${{ steps.v.outputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
+          OWNER: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="$INPUT_VERSION"
+          if [ "$EVENT" = push ]; then version="$REF_NAME"; fi
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Phiên bản phải có dạng vX.Y.Z, nhận được: $version"; exit 1; }
+
+          git rev-parse -q --verify "refs/tags/$version" >/dev/null \
+            || { echo "::error::Chưa có tag $version"; exit 1; }
+          sha="$(git rev-list -n 1 "refs/tags/$version")"
+
+          git merge-base --is-ancestor "$sha" origin/main \
+            || { echo "::error::Commit $sha của $version không nằm trên main"; exit 1; }
+
+          ok="$(gh run list --repo "$REPO" --workflow ci.yml --commit "$sha" --status success --json databaseId --jq 'length')"
+          [ "${ok:-0}" -ge 1 ] || { echo "::error::Commit $sha chưa có lần chạy CI đạt"; exit 1; }
+
+          owner="${OWNER,,}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "srctag=sha-${sha:0:12}" >> "$GITHUB_OUTPUT"
+          echo "prefix=ghcr.io/${owner}/mego-" >> "$GITHUB_OUTPUT"
+          echo "Phiên bản $version = commit $sha (CI đạt, nằm trên main)"
+
+  promote:
+    name: Gắn tag phiên bản cho image
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Gắn tag, không dựng lại
+        env:
+          PREFIX: ${{ needs.verify.outputs.prefix }}
+          SRC: ${{ needs.verify.outputs.srctag }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          for svc in core-business-service api-gateway ai-service tracking-service frontend; do
+            docker buildx imagetools inspect "${PREFIX}${svc}:${SRC}" >/dev/null \
+              || { echo "::error::Chưa có image ${PREFIX}${svc}:${SRC}. Hãy để workflow Deploy staging chạy xong cho commit này trước."; exit 1; }
+          done
+          for svc in core-business-service api-gateway ai-service tracking-service frontend; do
+            docker buildx imagetools create -t "${PREFIX}${svc}:${VERSION}" "${PREFIX}${svc}:${SRC}"
+          done
+          echo "Đã gắn ${VERSION} cho 5 image từ ${SRC}"
+
+  deploy:
+    name: Cập nhật máy chủ production
+    needs: [verify, promote]
+    if: vars.PRODUCTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Người duyệt bắt buộc cấu hình ở Settings → Environments → production → Required reviewers
+    environment: production
+    env:
+      DEPLOY_DIR: ${{ vars.PRODUCTION_DEPLOY_DIR || '/opt/mego/production' }}
+      SSH_TARGET: ${{ secrets.PRODUCTION_SSH_USER }}@${{ secrets.PRODUCTION_SSH_HOST }}
+      SSH_PORT: ${{ vars.PRODUCTION_SSH_PORT || '22' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+
+      - name: Chuẩn bị SSH
+        env:
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Chép compose và script lên máy chủ
+        run: |
+          scp -i ~/.ssh/id_deploy -P "$SSH_PORT" -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            infrastructure/docker-compose.prod.yml scripts/deploy.sh scripts/backup.sh scripts/backup-offsite.sh scripts/restore.sh scripts/monitor.sh \
+            "$SSH_TARGET:$DEPLOY_DIR/"
+
+      - name: Sao lưu, cập nhật và chờ khỏe (tự quay lui nếu lỗi)
+        env:
+          PREFIX: ${{ needs.verify.outputs.prefix }}
+          TAG: ${{ needs.verify.outputs.version }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Token đi qua stdin, không nằm trên dòng lệnh của máy chủ
+          printf '%s\n' "$GHCR_TOKEN" | ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" -o StrictHostKeyChecking=yes -o BatchMode=yes "$SSH_TARGET" \
+            "read -r GHCR_TOKEN; export GHCR_TOKEN GHCR_USER='$GHCR_USER'; cd '$DEPLOY_DIR' && DEPLOY_ENV=production IMAGE_PREFIX='$PREFIX' IMAGE_TAG='$TAG' BACKUP_BEFORE_DEPLOY=true bash deploy.sh"
+
+      - name: Kiểm tra từ bên ngoài
+        env:
+          URL: ${{ vars.PRODUCTION_URL }}
+        run: |
+          test -n "$URL" || { echo "Chưa đặt biến PRODUCTION_URL, bỏ qua kiểm tra từ bên ngoài"; exit 0; }
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors "$URL/" -o /dev/null
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors "$URL/api/destinations" -o /dev/null
+          echo "Production trả lời đúng tại $URL"
+
+      - name: Tóm tắt
+        if: always()
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          SHA: ${{ needs.verify.outputs.sha }}
+          STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Production: ${STATUS}"
+            echo "Phiên bản: \`${VERSION}\` (commit \`${SHA:0:12}\`)"
+          } >> "$GITHUB_STEP_SUMMARY"

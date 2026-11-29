@@ -129,22 +129,19 @@ public class InventoryReservationService {
         if (checkIn == null || checkOut == null || !checkOut.isAfter(checkIn)) {
             throw new BadRequestException("Ngày trả phòng phải sau ngày nhận phòng.");
         }
-        RoomType roomType = roomTypeRepository.findById(roomTypeId)
+        // Khóa hạng phòng trước (xem RoomTypeRepository.findByIdForUpdate) rồi mới tạo/khóa các đêm
+        RoomType roomType = roomTypeRepository.findByIdForUpdate(roomTypeId)
                 .orElseThrow(() -> new BadRequestException("Không tìm thấy hạng phòng."));
 
         Set<LocalDate> existing = new HashSet<>();
         inventoryRepository.findByRoomTypeIdAndDateBetween(roomTypeId, checkIn, checkOut)
                 .forEach(n -> existing.add(n.getDate()));
+        // Chèn kiểu "bỏ qua nếu đã có": nhiều đơn đặt cùng hạng phòng, cùng ngày chưa có dòng tồn kho chạy song song
+        // không được dính lỗi trùng khóa. Thời điểm ghi theo UTC như các cột thời gian khác (hibernate.jdbc.time_zone=UTC).
+        java.time.LocalDateTime now = java.time.LocalDateTime.now(java.time.ZoneOffset.UTC);
         for (LocalDate d = checkIn; d.isBefore(checkOut); d = d.plusDays(1)) {
             if (!existing.contains(d)) {
-                inventoryRepository.saveAndFlush(RoomInventory.builder()
-                        .roomType(roomType)
-                        .date(d)
-                        .totalRooms(roomType.getTotalRooms())
-                        .availableRooms(roomType.getTotalRooms())
-                        .heldRooms(0)
-                        .closed(false)
-                        .build());
+                inventoryRepository.insertDefaultIfAbsent(roomTypeId, d, roomType.getTotalRooms(), now);
             }
         }
         return inventoryRepository.findAndLockByRoomTypeIdAndDateRange(roomTypeId, checkIn, checkOut);

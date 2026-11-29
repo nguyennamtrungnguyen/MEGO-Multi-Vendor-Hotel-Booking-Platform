@@ -1,0 +1,268 @@
+# ==============================================================================
+# MEGO: compose cho staging / production (chạy trên máy chủ, KHÔNG build tại chỗ).
+# ------------------------------------------------------------------------------
+# Khác docker-compose.yml (dùng cho máy dev):
+#   - Dùng image dựng sẵn từ GHCR (IMAGE_PREFIX + IMAGE_TAG), đúng bản đã qua CI.
+#   - Không mở cổng DB, RabbitMQ, Redis ra ngoài; không có Mailpit.
+#   - Chỉ frontend nghe trên 127.0.0.1 (Caddy trên máy chủ bọc HTTPS phía trước);
+#     API gateway chỉ nhận qua nginx của frontend.
+#   - Chạy với SPRING_PROFILES_ACTIVE=prod: thiếu khóa bí mật thì dịch vụ không khởi động.
+#   - Giới hạn bộ nhớ và xoay vòng log.
+#
+# Cách dùng (xem .github/DEPLOY.md), thường do scripts/deploy.sh gọi:
+#   docker compose -p mego-staging --env-file .env -f docker-compose.prod.yml up -d
+# File .env cùng thư mục phải có IMAGE_PREFIX, IMAGE_TAG và các bí mật (mẫu: infrastructure/.env.prod.example).
+# ==============================================================================
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-app-env-file: &app-env-file
+  - path: .env
+    required: true
+
+services:
+  # ── Cơ sở dữ liệu và hạ tầng (chỉ mạng nội bộ) ────────────────────────────
+  mariadb:
+    image: mariadb:11.7
+    restart: unless-stopped
+    # MariaDB 11.6.2+ mặc định bật innodb_snapshot_isolation: hai người cùng sửa một dòng gần nhau bị lỗi 1020
+    # "Record has changed since last read" (HTTP 500). Tắt để về hành vi InnoDB quen thuộc (ứng dụng được viết cho kiểu này).
+    command: ["--innodb-snapshot-isolation=0"]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:?Thiếu DB_PASSWORD}
+      MARIADB_DATABASE: ${DB_NAME:-mego_hotel_system}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    networks: [mego_internal_net]
+    mem_limit: 1g
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  postgres-ai:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${AI_DB_NAME:-mego_ai_db}
+      POSTGRES_USER: ${AI_DB_USER:-mego_ai}
+      POSTGRES_PASSWORD: ${AI_DB_PASSWORD:?Thiếu AI_DB_PASSWORD}
+    volumes:
+      - postgres_ai_data:/var/lib/postgresql/data
+    networks: [mego_internal_net]
+    mem_limit: 512m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AI_DB_USER:-mego_ai} -d ${AI_DB_NAME:-mego_ai_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks: [mego_internal_net]
+    mem_limit: 128m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mongodb:
+    image: mongo:7.0
+    restart: unless-stopped
+    command: ["mongod", "--quiet", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - mongodb_data:/data/db
+    networks: [mego_internal_net]
+    mem_limit: 512m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?Thiếu RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Thiếu RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks: [mego_internal_net]
+    mem_limit: 512m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ── Dịch vụ ứng dụng (image dựng sẵn) ────────────────────────────────────
+  core-business-service:
+    image: ${IMAGE_PREFIX:?Thiếu IMAGE_PREFIX}core-business-service:${IMAGE_TAG:?Thiếu IMAGE_TAG}
+    restart: unless-stopped
+    env_file: *app-env-file
+    depends_on:
+      mariadb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SERVER_PORT=8081
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - SPRING_DATASOURCE_URL=jdbc:mariadb://mariadb:3306/${DB_NAME:-mego_hotel_system}?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=${DB_USERNAME:-root}
+      - SPRING_DATASOURCE_PASSWORD=${DB_PASSWORD}
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      - TZ=${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=70 -Duser.timezone=${APP_TIMEZONE:-Asia/Ho_Chi_Minh}
+    volumes:
+      - uploads_data:/app/uploads
+    expose: ["8081"]
+    networks: [mego_internal_net]
+    mem_limit: 1280m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8081/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  tracking-service:
+    image: ${IMAGE_PREFIX:?Thiếu IMAGE_PREFIX}tracking-service:${IMAGE_TAG:?Thiếu IMAGE_TAG}
+    restart: unless-stopped
+    env_file: *app-env-file
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SERVER_PORT=8083
+      - MONGODB_URI=${MONGODB_URI:-mongodb://mongodb:27017/mego_tracking}
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USERNAME=${RABBITMQ_USERNAME}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=70
+    expose: ["8083"]
+    networks: [mego_internal_net]
+    mem_limit: 512m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8083/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  ai-service:
+    image: ${IMAGE_PREFIX:?Thiếu IMAGE_PREFIX}ai-service:${IMAGE_TAG:?Thiếu IMAGE_TAG}
+    restart: unless-stopped
+    env_file: *app-env-file
+    depends_on:
+      postgres-ai: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      core-business-service: { condition: service_healthy }
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SERVER_PORT=8082
+      - AI_DB_URL=jdbc:postgresql://postgres-ai:5432/${AI_DB_NAME:-mego_ai_db}
+      - AI_DB_USER=${AI_DB_USER:-mego_ai}
+      - AI_DB_PASSWORD=${AI_DB_PASSWORD}
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - RABBITMQ_USER=${RABBITMQ_USERNAME}
+      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      - CORE_SERVICE_URI=http://core-business-service:8081
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=70
+    expose: ["8082"]
+    networks: [mego_internal_net]
+    mem_limit: 768m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8082/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  api-gateway:
+    image: ${IMAGE_PREFIX:?Thiếu IMAGE_PREFIX}api-gateway:${IMAGE_TAG:?Thiếu IMAGE_TAG}
+    restart: unless-stopped
+    env_file: *app-env-file
+    depends_on:
+      core-business-service: { condition: service_healthy }
+      ai-service: { condition: service_healthy }
+      tracking-service: { condition: service_healthy }
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SERVER_PORT=8080
+      - CORE_SERVICE_URI=http://core-business-service:8081
+      - AI_SERVICE_URI=http://ai-service:8082
+      - TRACKING_SERVICE_URI=http://tracking-service:8083
+      - JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=70
+    expose: ["8080"]
+    networks:
+      mego_internal_net:
+        aliases: [api-gateway, backend]
+    mem_limit: 512m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  frontend:
+    image: ${IMAGE_PREFIX:?Thiếu IMAGE_PREFIX}frontend:${IMAGE_TAG:?Thiếu IMAGE_TAG}
+    restart: unless-stopped
+    depends_on:
+      api-gateway: { condition: service_healthy }
+    # Chỉ nghe trên máy chủ (127.0.0.1); Caddy bọc HTTPS phía trước. Staging và production dùng cổng khác nhau.
+    ports:
+      - "${FRONTEND_BIND:-127.0.0.1:5173}:80"
+    networks: [mego_internal_net]
+    mem_limit: 64m
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:80/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+networks:
+  mego_internal_net:
+    driver: bridge
+
+volumes:
+  mariadb_data:
+  postgres_ai_data:
+  redis_data:
+  mongodb_data:
+  rabbitmq_data:
+  uploads_data:

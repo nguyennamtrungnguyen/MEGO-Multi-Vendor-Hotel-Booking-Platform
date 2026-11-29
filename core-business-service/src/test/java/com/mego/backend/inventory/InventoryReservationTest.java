@@ -48,6 +48,8 @@ class InventoryReservationTest {
         roomType.setTotalRooms(5);
         roomType.setBasePrice(new BigDecimal("1000000"));
         when(roomTypeRepository.findById(7L)).thenReturn(Optional.of(roomType));
+        // Đặt phòng khóa dòng hạng phòng trước khi tạo/khóa các đêm (xem RoomTypeRepository.findByIdForUpdate)
+        when(roomTypeRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(roomType));
     }
 
     private RoomInventory night(LocalDate date, int available, BigDecimal price) {
@@ -82,7 +84,7 @@ class InventoryReservationTest {
         assertThat(stay).isEqualByComparingTo("2500000");
         assertThat(n1.getAvailableRooms()).isEqualTo(5);
         assertThat(n2.getAvailableRooms()).isEqualTo(5);
-        verify(inventoryRepository, never()).saveAndFlush(any());
+        verify(inventoryRepository, never()).insertDefaultIfAbsent(any(), any(), anyInt(), any());
         verify(inventoryRepository, never()).saveAll(any());
         verify(inventoryRepository, never()).findAndLockByRoomTypeIdAndDateRange(any(), any(), any());
     }
@@ -110,7 +112,8 @@ class InventoryReservationTest {
 
         service.hold(7L, IN, OUT, 1);
 
-        verify(inventoryRepository).saveAndFlush(any(RoomInventory.class));
+        // Chỉ đêm thứ hai chưa có dòng tồn kho: chèn đúng một lần, theo kiểu bỏ qua nếu đã có
+        verify(inventoryRepository).insertDefaultIfAbsent(eq(7L), eq(IN.plusDays(1)), anyInt(), any());
     }
 
     @Test
