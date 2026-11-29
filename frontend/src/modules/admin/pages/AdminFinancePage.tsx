@@ -777,6 +777,52 @@ export const AdminFinancePage: React.FC = () => {
     setIsInvoiceModalOpen(true);
   };
 
+  // Xem hóa đơn điện tử cho đơn trong Drawer đối soát
+  const handleOpenDrawerBookingInvoice = (
+    bookingCode: string,
+    customerName: string,
+    nights: number,
+    total: number
+  ) => {
+    if (!selectedPartner) return;
+    const rawCode = bookingCode.replace(/^#/, "");
+    const invoiceData: BookingDetailItem = {
+      id: rawCode,
+      bookingCode: rawCode,
+      customerName,
+      customerPhone: "0912888999",
+      customerEmail: "customer@mego.vn",
+      guestName: customerName,
+      hotelName: selectedPartner.name,
+      hotelAddress: selectedPartner.location.includes("Phú Quốc")
+        ? "Bãi Trường, Dương Tơ, TP. Phú Quốc, Kiên Giang"
+        : selectedPartner.location.includes("Đà Nẵng")
+        ? "115 Võ Nguyên Giáp, Ngũ Hành Sơn, Đà Nẵng"
+        : "Khu du lịch & Nghỉ dưỡng Biển, Việt Nam",
+      roomType: "Phòng Suite Hướng Biển Cao Cấp (Ocean View)",
+      checkIn: "15/11/2026",
+      checkOut: `${15 + nights}/11/2026`,
+      numberOfNights: nights,
+      numberOfRooms: 1,
+      numberOfGuests: 2,
+      adults: 2,
+      children: 0,
+      pricePerNight: Math.round((total * 0.9) / nights),
+      taxes: Math.round(total * 0.1),
+      discount: 0,
+      totalAmount: total,
+      paidAmount: total,
+      refundAmount: 0,
+      paymentMethod: "VNPay QR Gateway",
+      paymentStatus: "PAID",
+      bookingStatus: "COMPLETED",
+      transactionCode: `TXN-${rawCode}`,
+      createdAt: "18/11/2026 10:15:00",
+    };
+    setSelectedInvoiceBooking(invoiceData);
+    setIsInvoiceModalOpen(true);
+  };
+
   /**
    * XUẤT EXCEL (.xlsx định dạng Microsoft Excel chuẩn có Styles & AutoFit)
    */
@@ -2002,12 +2048,31 @@ export const AdminFinancePage: React.FC = () => {
 
               {/* Danh sách mẫu đơn phòng kỳ đối soát */}
               <div className="space-y-2">
-                <div className="font-bold text-slate-900 text-xs">Mẫu Đơn Đặt Phòng Cấu Thành Kỳ Này</div>
+                <div className="flex items-center justify-between">
+                  <div className="font-bold text-slate-900 text-xs">Mẫu Đơn Đặt Phòng Cấu Thành Kỳ Này</div>
+                  <span className="text-[11px] text-slate-400">Bấm để xem hóa đơn VAT</span>
+                </div>
                 <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100 text-[11px]">
-                  <div className="p-2.5 flex justify-between items-center bg-slate-50">
+                  <div className="p-2.5 flex justify-between items-center bg-slate-50 hover:bg-blue-50/50 transition-colors">
                     <div>
-                      <span className="font-mono font-bold text-blue-700">#BK-2026-9042</span>
-                      <div className="text-slate-500">Khách: Trần Hoàng Nam • 2 đêm</div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-blue-700">#BK-2026-9042</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleOpenDrawerBookingInvoice(
+                              "BK-2026-9042",
+                              "Trần Hoàng Nam",
+                              2,
+                              Math.round(selectedPartner.totalGmv * 0.4)
+                            )
+                          }
+                          className="px-1.5 py-0.5 rounded bg-blue-100 hover:bg-blue-200 text-blue-700 font-bold text-[10px] cursor-pointer"
+                        >
+                          Xem hóa đơn
+                        </button>
+                      </div>
+                      <div className="text-slate-500 mt-0.5">Khách: Trần Hoàng Nam • 2 đêm</div>
                     </div>
                     <div className="text-right">
                       <div className="font-bold text-slate-900">{formatMoney(Math.round(selectedPartner.totalGmv * 0.4))}</div>
@@ -2015,10 +2080,26 @@ export const AdminFinancePage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="p-2.5 flex justify-between items-center bg-slate-50">
+                  <div className="p-2.5 flex justify-between items-center bg-slate-50 hover:bg-blue-50/50 transition-colors">
                     <div>
-                      <span className="font-mono font-bold text-blue-700">#BK-2026-9038</span>
-                      <div className="text-slate-500">Khách: Lê Phương Thảo • 3 đêm</div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-blue-700">#BK-2026-9038</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleOpenDrawerBookingInvoice(
+                              "BK-2026-9038",
+                              "Lê Phương Thảo",
+                              3,
+                              Math.round(selectedPartner.totalGmv * 0.6)
+                            )
+                          }
+                          className="px-1.5 py-0.5 rounded bg-blue-100 hover:bg-blue-200 text-blue-700 font-bold text-[10px] cursor-pointer"
+                        >
+                          Xem hóa đơn
+                        </button>
+                      </div>
+                      <div className="text-slate-500 mt-0.5">Khách: Lê Phương Thảo • 3 đêm</div>
                     </div>
                     <div className="text-right">
                       <div className="font-bold text-slate-900">{formatMoney(Math.round(selectedPartner.totalGmv * 0.6))}</div>

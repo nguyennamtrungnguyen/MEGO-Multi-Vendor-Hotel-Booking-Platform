@@ -40,12 +40,13 @@ export const AdminLoginPage: React.FC = () => {
             </span>
 
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-[#1677FF] to-indigo-600 text-white font-black text-xs flex items-center justify-center shadow-xs">
-                M
-              </div>
-              <span className="text-base font-black tracking-tight">
-                <span className="text-[#1677FF]">Me</span>
-                <span className="text-slate-900">Go</span>
+              <img
+                src="/assets/logo.png"
+                alt="MeGo"
+                className="w-8 h-8 rounded-lg object-contain"
+              />
+              <span className="text-base font-black tracking-tight text-slate-900">
+                MeGo
               </span>
             </div>
           </div>
