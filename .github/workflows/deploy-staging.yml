@@ -1,0 +1,192 @@
+name: Deploy staging
+
+# Chạy sau khi CI trên main đạt: dựng 5 image, đẩy lên GHCR gắn mã commit, rồi cập nhật máy chủ staging.
+# Có thể chạy tay (Actions → Deploy staging → Run workflow) để triển khai lại một nhánh/commit.
+#
+# Bước đẩy image luôn chạy. Bước cập nhật máy chủ chỉ chạy khi đã bật biến STAGING_ENABLED=true
+# ở cấp REPO (Settings → Secrets and variables → Actions → Variables; biến của riêng Environment chưa dùng được
+# trong điều kiện `if` của job). Xem .github/DEPLOY.md. Nhờ vậy merge trước khi có máy chủ không bị đỏ.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# Chỉ một lần deploy staging tại một thời điểm; lần sau xếp hàng chờ chứ không hủy lần đang chạy
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  meta:
+    name: Xác định phiên bản
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.v.outputs.sha }}
+      tag: ${{ steps.v.outputs.tag }}
+      prefix: ${{ steps.v.outputs.prefix }}
+    steps:
+      - id: v
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          owner="${OWNER,,}"
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${SHA:0:12}" >> "$GITHUB_OUTPUT"
+          echo "prefix=ghcr.io/${owner}/mego-" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: Image (${{ matrix.service }})
+    needs: meta
+    runs-on: ubuntu-latest
+    # Dựng ARM64 bằng giả lập (QEMU) chậm hơn nhiều; lần đầu có thể mất 20 đến 40 phút, các lần sau nhờ cache nhanh hơn.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        service: [core-business-service, api-gateway, ai-service, tracking-service, frontend]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+      # Máy chủ Oracle Always Free dùng chip ARM: cần image linux/arm64 bên cạnh linux/amd64.
+      # Biến repo IMAGE_PLATFORMS đổi được danh sách, vd chỉ "linux/arm64" để dựng nhanh gấp đôi khi máy chủ duy nhất là ARM.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service }}
+          platforms: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64,linux/arm64' }}
+          push: true
+          tags: ${{ needs.meta.outputs.prefix }}${{ matrix.service }}:${{ needs.meta.outputs.tag }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+  deploy:
+    name: Cập nhật máy chủ staging
+    needs: [meta, images]
+    if: vars.STAGING_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    env:
+      DEPLOY_DIR: ${{ vars.STAGING_DEPLOY_DIR || '/opt/mego/staging' }}
+      SSH_TARGET: ${{ secrets.STAGING_SSH_USER }}@${{ secrets.STAGING_SSH_HOST }}
+      SSH_PORT: ${{ vars.STAGING_SSH_PORT || '22' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+
+      - name: Chuẩn bị SSH
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Chép compose và script lên máy chủ
+        run: |
+          scp -i ~/.ssh/id_deploy -P "$SSH_PORT" -o StrictHostKeyChecking=yes -o BatchMode=yes \
+            infrastructure/docker-compose.prod.yml scripts/deploy.sh scripts/backup.sh scripts/backup-offsite.sh scripts/restore.sh scripts/monitor.sh \
+            "$SSH_TARGET:$DEPLOY_DIR/"
+
+      - name: Cập nhật và chờ khỏe (tự quay lui nếu lỗi)
+        env:
+          PREFIX: ${{ needs.meta.outputs.prefix }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Token đi qua stdin, không nằm trên dòng lệnh của máy chủ
+          printf '%s\n' "$GHCR_TOKEN" | ssh -i ~/.ssh/id_deploy -p "$SSH_PORT" -o StrictHostKeyChecking=yes -o BatchMode=yes "$SSH_TARGET" \
+            "read -r GHCR_TOKEN; export GHCR_TOKEN GHCR_USER='$GHCR_USER'; cd '$DEPLOY_DIR' && DEPLOY_ENV=staging IMAGE_PREFIX='$PREFIX' IMAGE_TAG='$TAG' BACKUP_BEFORE_DEPLOY=true bash deploy.sh"
+
+      - name: Kiểm tra từ bên ngoài
+        env:
+          URL: ${{ vars.STAGING_URL }}
+        run: |
+          test -n "$URL" || { echo "Chưa đặt biến STAGING_URL, bỏ qua kiểm tra từ bên ngoài"; exit 0; }
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors "$URL/" -o /dev/null
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors "$URL/api/destinations" -o /dev/null
+          echo "Staging trả lời đúng tại $URL"
+
+      - name: Tóm tắt
+        if: always()
+        env:
+          TAG: ${{ needs.meta.outputs.tag }}
+          STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Staging: ${STATUS}"
+            echo "Phiên bản: \`${TAG}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Giao diện trên Vercel: dựng lại cùng commit, /api và /uploads chuyển về máy chủ staging (STAGING_URL).
+  # Bật bằng biến repo VERCEL_ENABLED=true; cần secret VERCEL_TOKEN và biến VERCEL_ORG_ID, VERCEL_PROJECT_ID, VERCEL_URL.
+  vercel:
+    name: Cập nhật giao diện trên Vercel
+    needs: [meta, deploy]
+    if: vars.VERCEL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      BACKEND: ${{ vars.STAGING_URL }}
+      SITE: ${{ vars.VERCEL_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Sinh vercel.json trỏ về máy chủ
+        working-directory: frontend
+        run: |
+          [[ "$BACKEND" =~ ^https://[A-Za-z0-9.-]+$ ]] || { echo "::error::Biến STAGING_URL phải là https://ten-mien (không có / ở cuối)"; exit 1; }
+          cat > vercel.json <<EOF
+          {
+            "rewrites": [
+              { "source": "/api/:path*", "destination": "$BACKEND/api/:path*" },
+              { "source": "/uploads/:path*", "destination": "$BACKEND/uploads/:path*" },
+              { "source": "/(.*)", "destination": "/index.html" }
+            ]
+          }
+          EOF
+      - name: Triển khai lên Vercel
+        working-directory: frontend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          npm install -g vercel@53 >/dev/null
+          vercel deploy --prod --yes --token "$VERCEL_TOKEN" \
+            --build-env VITE_API_BASE_URL=/api \
+            --build-env VITE_PARTNER_USE_MOCK=false
+      - name: Kiểm tra qua địa chỉ Vercel
+        run: |
+          test -n "$SITE" || { echo "Chưa đặt biến VERCEL_URL, bỏ qua kiểm tra"; exit 0; }
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors "$SITE/" -o /dev/null
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors "$SITE/api/destinations" -o /dev/null
+          echo "Giao diện trên Vercel gọi được backend: $SITE"

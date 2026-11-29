@@ -1,4 +1,7 @@
-# Environment files (Cho phép commit .env để clone về chạy ngay; chỉ ignore file override cá nhân .env.local)
+# Environment files: KHÔNG commit bí mật. Sao chép .env.example thành .env để chạy local.
+# Compose và các service đều có giá trị mặc định cho máy dev nên thiếu .env vẫn chạy được.
+/.env
+/infrastructure/.env
 .env.local
 .env.*.local
 **/.env.local
@@ -43,3 +46,8 @@ logs/
 *.iml
 *.iws
 *.ipr
+
+# Vercel: file sinh bởi scripts/deploy-vercel.sh (chứa link tunnel tạm) và liên kết dự án
+/frontend/vercel.json
+/frontend/.vercel
+/.tunnel_url

@@ -1,0 +1,249 @@
+name: CI
+
+# Chạy trên mọi Pull Request vào main và mỗi lần main có commit mới.
+# PR chỉ chạy phần liên quan tới file đã đổi; push vào main luôn chạy đủ.
+# Job "ci-ok" ở cuối là kiểm tra DUY NHẤT cần đặt làm bắt buộc trong bảo vệ nhánh main
+# (các job bị bỏ qua do không đổi file thì không chặn merge).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Cùng múi giờ nghiệp vụ với môi trường chạy thật: các test dùng "hôm nay" không lệch ngày.
+  TZ: Asia/Ho_Chi_Minh
+  JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Ho_Chi_Minh
+
+jobs:
+  # ── Xác định phần nào cần chạy ────────────────────────────────────────────
+  changes:
+    name: Xác định phần đã đổi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      modules: ${{ steps.plan.outputs.modules }}
+      frontend: ${{ steps.plan.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            core-business-service:
+              - 'core-business-service/**'
+              - '.github/workflows/ci.yml'
+            api-gateway:
+              - 'api-gateway/**'
+              - '.github/workflows/ci.yml'
+            ai-service:
+              - 'ai-service/**'
+              - '.github/workflows/ci.yml'
+            tracking-service:
+              - 'tracking-service/**'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          CORE: ${{ steps.filter.outputs.core-business-service }}
+          GATEWAY: ${{ steps.filter.outputs.api-gateway }}
+          AI: ${{ steps.filter.outputs.ai-service }}
+          TRACKING: ${{ steps.filter.outputs.tracking-service }}
+          FRONTEND: ${{ steps.filter.outputs.frontend }}
+        run: |
+          all=false
+          if [ "$EVENT" != "pull_request" ]; then all=true; fi
+          modules=()
+          if [ "$all" = true ] || [ "$CORE" = true ]; then modules+=('"core-business-service"'); fi
+          if [ "$all" = true ] || [ "$GATEWAY" = true ]; then modules+=('"api-gateway"'); fi
+          if [ "$all" = true ] || [ "$AI" = true ]; then modules+=('"ai-service"'); fi
+          if [ "$all" = true ] || [ "$TRACKING" = true ]; then modules+=('"tracking-service"'); fi
+          list=$(IFS=,; echo "${modules[*]}")
+          echo "modules=[${list}]" >> "$GITHUB_OUTPUT"
+          if [ "$all" = true ] || [ "$FRONTEND" = true ]; then
+            echo "frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Backend cần chạy: [${list}]"
+
+  # ── Backend: build + test từng dịch vụ ────────────────────────────────────
+  backend:
+    name: Backend (${{ matrix.module }})
+    needs: changes
+    if: needs.changes.outputs.modules != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJson(needs.changes.outputs.modules) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: ${{ matrix.module }}/pom.xml
+      - name: Build và chạy test
+        run: mvn -B -ntp verify
+      - name: Lưu báo cáo test khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-${{ matrix.module }}
+          path: ${{ matrix.module }}/target/surefire-reports
+          retention-days: 7
+
+  # ── Frontend: kiểm kiểu, lint, build ──────────────────────────────────────
+  frontend:
+    name: Frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Kiểm tra kiểu TypeScript
+        run: npx tsc -b
+      - name: "ESLint (chỉ cảnh báo, còn lỗi có sẵn từ trước, chưa chặn merge)"
+        continue-on-error: true
+        run: npm run lint
+      - name: Build production
+        run: npm run build
+
+  # ── Image Docker build được (chưa đẩy đi đâu) ─────────────────────────────
+  docker-build:
+    name: Docker build (${{ matrix.service }})
+    needs: [changes, backend, frontend]
+    # Chạy khi phần test/build liên quan đã đạt hoặc bị bỏ qua (không đổi file)
+    if: >-
+      always() && needs.changes.result == 'success'
+      && needs.backend.result != 'failure' && needs.backend.result != 'cancelled'
+      && needs.frontend.result != 'failure' && needs.frontend.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [core-business-service, api-gateway, ai-service, tracking-service, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Có cần build image này không
+        id: need
+        env:
+          MODULES: ${{ needs.changes.outputs.modules }}
+          FRONTEND: ${{ needs.changes.outputs.frontend }}
+          SERVICE: ${{ matrix.service }}
+        run: |
+          if [ "$SERVICE" = frontend ]; then
+            [ "$FRONTEND" = true ] && echo "run=true" >> "$GITHUB_OUTPUT" || echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            case "$MODULES" in *"\"$SERVICE\""*) echo "run=true" >> "$GITHUB_OUTPUT" ;; *) echo "run=false" >> "$GITHUB_OUTPUT" ;; esac
+          fi
+      - uses: docker/setup-buildx-action@v3
+        if: steps.need.outputs.run == 'true'
+      - uses: docker/build-push-action@v6
+        if: steps.need.outputs.run == 'true'
+        with:
+          context: ${{ matrix.service }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }},mode=max
+
+  # ── Cấu hình compose hợp lệ ───────────────────────────────────────────────
+  compose:
+    name: Kiểm tra docker-compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cấu hình compose (máy dev) đọc được với .env.example
+        run: |
+          cp .env.example .env
+          docker compose -f infrastructure/docker-compose.yml config --quiet
+      - name: Cấu hình compose production đọc được với .env.prod.example
+        run: |
+          cp infrastructure/.env.prod.example infrastructure/.env
+          IMAGE_PREFIX=ghcr.io/example/mego- IMAGE_TAG=ci             docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.prod.yml config --quiet
+      - name: Script deploy không có lỗi cú pháp hay lỗi thường gặp
+        run: |
+          bash -n scripts/deploy.sh scripts/backup.sh scripts/backup-offsite.sh scripts/restore.sh scripts/monitor.sh scripts/quickstart.sh
+          shellcheck scripts/deploy.sh scripts/backup.sh scripts/backup-offsite.sh scripts/restore.sh scripts/monitor.sh scripts/quickstart.sh
+
+  # ── Migration schema khớp entity (trên MariaDB thật) ──────────────────────
+  # Thêm hoặc sửa entity mà quên viết migration (core-business-service/src/main/resources/db/migration) thì job này đỏ.
+  schema-check:
+    name: Migration khớp entity (MariaDB)
+    needs: changes
+    if: contains(needs.changes.outputs.modules, 'core-business-service')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:11.7
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root-password
+          MARIADB_DATABASE: mego_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: core-business-service/pom.xml
+      - name: Chạy migration trên CSDL trống rồi để Hibernate kiểm tra
+        working-directory: core-business-service
+        env:
+          MEGO_TEST_MARIADB_URL: jdbc:mariadb://localhost:3306/mego_ci
+          MEGO_TEST_MARIADB_USER: root
+          MEGO_TEST_MARIADB_PASSWORD: ci-root-password
+        run: mvn -B -ntp test -Dtest=SchemaMigrationTest
+
+  # ── Điểm kiểm tra bắt buộc cho bảo vệ nhánh main ──────────────────────────
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, backend, frontend, docker-build, compose, schema-check]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tất cả phần đã chạy phải đạt
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "Có phần CI thất bại hoặc bị hủy."
+          exit 1
+      - run: echo "CI đạt."

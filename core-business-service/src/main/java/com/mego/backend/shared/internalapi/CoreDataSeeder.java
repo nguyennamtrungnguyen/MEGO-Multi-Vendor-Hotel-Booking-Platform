@@ -4,6 +4,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -22,14 +25,42 @@ public class CoreDataSeeder implements ApplicationRunner {
 
     private final JdbcTemplate jdbcTemplate;
     private final PasswordEncoder passwordEncoder;
+    private final Environment environment;
+
+    /**
+     * false: KHÔNG tạo tài khoản và dữ liệu mẫu (đặt ở production). Dữ liệu tham chiếu mà ứng dụng cần để chạy
+     * (hạng thành viên, tiện ích, điểm đến) luôn được tạo nếu chưa có. Mặc định true để máy dev chạy như trước.
+     */
+    @Value("${app.seed.enabled:true}")
+    private boolean seedEnabled;
+
+    /**
+     * Tùy chọn: nếu đặt thì dùng làm mật khẩu của MỌI tài khoản mẫu được tạo mới, thay cho mật khẩu viết cứng
+     * (công khai) trong mã nguồn. Để trống thì giữ các mật khẩu mẫu quen thuộc.
+     */
+    @Value("${app.seed.demo-password:}")
+    private String demoPassword;
 
     @Override
     public void run(ApplicationArguments args) {
+        // Dữ liệu tham chiếu ứng dụng cần để chạy: luôn tạo nếu chưa có
+        runStep("xóa bảng vector cũ", this::dropLegacyHotelEmbeddingsTable);
+        runStep("tạo hạng thành viên", this::seedMemberTiersIfEmpty);
+        runStep("tạo tiện ích", this::seedAmenitiesIfEmpty);
+        runStep("tạo điểm đến", this::seedDestinations);
+
+        if (!seedEnabled) {
+            log.info("[CoreDataSeeder] app.seed.enabled=false: không tạo tài khoản và dữ liệu mẫu");
+            return;
+        }
+        if (environment.acceptsProfiles(Profiles.of("prod")) && (demoPassword == null || demoPassword.isBlank())) {
+            // Không chặn: bản test công khai cần các tài khoản mẫu quen thuộc. Chỉ nhắc để không quên tắt khi dùng dữ liệu thật.
+            log.warn("[CoreDataSeeder] Đang chạy production với tài khoản mẫu dùng MẬT KHẨU CÔNG KHAI trong mã nguồn "
+                    + "(admin@mego.vn, partner@mego.vn, customer@mego.vn...). Dùng cho bản test; trước khi nhập dữ liệu thật "
+                    + "hãy đặt SEED_DEMO_DATA=false (hoặc SEED_DEMO_PASSWORD để đổi mật khẩu chung).");
+        }
         try {
-            dropLegacyHotelEmbeddingsTable();
-            seedMemberTiersIfEmpty();
             seedTestUsersAndPartners();
-            seedAmenitiesIfEmpty();
             syncWebHotelsAndRooms();
         } catch (Exception ex) {
             log.warn("[CoreDataSeeder] Bỏ qua đồng bộ dữ liệu mẫu: {}", ex.getMessage());
@@ -338,7 +369,7 @@ public class CoreDataSeeder implements ApplicationRunner {
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
                     """,
                     email,
-                    passwordEncoder.encode(rawPassword),
+                    passwordEncoder.encode(demoPassword != null && !demoPassword.isBlank() ? demoPassword.trim() : rawPassword),
                     fullName,
                     phone,
                     role,
@@ -433,6 +464,16 @@ public class CoreDataSeeder implements ApplicationRunner {
                 """);
     }
 
+    /** Điểm đến: dữ liệu tham chiếu, luôn có sẵn để đối tác chọn khi tạo khách sạn. Chạy lại nhiều lần không sao. */
+    private void seedDestinations() {
+        upsertDestination("Đà Nẵng", "da-nang", "Đà Nẵng", "Thành phố biển đáng sống với bãi biển Mỹ Khê, bán đảo Sơn Trà và cầu Rồng.", 16.0544070, 108.2021670);
+        upsertDestination("Phú Quốc", "phu-quoc", "Kiên Giang", "Đảo Ngọc thiên đường nghỉ dưỡng nhiệt đới với bãi Khem và hoàng hôn tuyệt đẹp.", 10.2898790, 103.9840200);
+        upsertDestination("Nha Trang", "nha-trang", "Khánh Hòa", "Vịnh biển xanh trong nằm trong top vịnh đẹp nhất thế giới.", 12.2387910, 109.1967490);
+        upsertDestination("Đà Lạt", "da-lat", "Lâm Đồng", "Thành phố ngàn hoa với khí hậu se lạnh quanh năm và hồ Tuyền Lâm lãng mạn.", 11.9404190, 108.4583130);
+        upsertDestination("Vũng Tàu", "vung-tau", "Bà Rịa - Vũng Tàu", "Thành phố biển sôi động gần TP.HCM với Bãi Sau cát trắng.", 10.3459900, 107.0842600);
+        upsertDestination("Hồ Chí Minh", "ho-chi-minh", "TP. Hồ Chí Minh", "Trung tâm kinh tế - giải trí sầm uất với phố đi bộ Nguyễn Huệ và Quận 1.", 10.7768890, 106.7008060);
+    }
+
     private void syncWebHotelsAndRooms() {
         Integer hotelCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM hotel_hotels", Integer.class);
@@ -440,12 +481,6 @@ public class CoreDataSeeder implements ApplicationRunner {
             return;
         }
 
-        upsertDestination("Đà Nẵng", "da-nang", "Đà Nẵng", "Thành phố biển đáng sống với bãi biển Mỹ Khê, bán đảo Sơn Trà và cầu Rồng.", 16.0544070, 108.2021670);
-        upsertDestination("Phú Quốc", "phu-quoc", "Kiên Giang", "Đảo Ngọc thiên đường nghỉ dưỡng nhiệt đới với bãi Khem và hoàng hôn tuyệt đẹp.", 10.2898790, 103.9840200);
-        upsertDestination("Nha Trang", "nha-trang", "Khánh Hòa", "Vịnh biển xanh trong nằm trong top vịnh đẹp nhất thế giới.", 12.2387910, 109.1967490);
-        upsertDestination("Đà Lạt", "da-lat", "Lâm Đồng", "Thành phố ngàn hoa với khí hậu se lạnh quanh năm và hồ Tuyền Lâm lãng mạn.", 11.9404190, 108.4583130);
-        upsertDestination("Vũng Tàu", "vung-tau", "Bà Rịa - Vũng Tàu", "Thành phố biển sôi động gần TP.HCM với Bãi Sau cát trắng.", 10.3459900, 107.0842600);
-        upsertDestination("Hồ Chí Minh", "ho-chi-minh", "TP. Hồ Chí Minh", "Trung tâm kinh tế - giải trí sầm uất với phố đi bộ Nguyễn Huệ và Quận 1.", 10.7768890, 106.7008060);
 
         Long daNangId = getDestId("da-nang");
         Long phuQuocId = getDestId("phu-quoc");

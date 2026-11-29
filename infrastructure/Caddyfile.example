@@ -1,0 +1,20 @@
+# Caddy trên MÁY CHỦ (không nằm trong compose): tự cấp và gia hạn chứng chỉ HTTPS.
+# Chép thành /etc/caddy/Caddyfile, thay tên miền, rồi `sudo systemctl reload caddy`.
+# DNS của mỗi tên miền phải trỏ về IP máy chủ trước khi nạp cấu hình.
+#
+# Cổng sau reverse_proxy phải khớp FRONTEND_BIND trong .env của từng môi trường.
+# Upload tối đa 130 MB (khớp frontend/nginx.conf).
+
+staging.example.com {
+	request_body {
+		max_size 130MB
+	}
+	reverse_proxy 127.0.0.1:5173
+}
+
+mego.example.com {
+	request_body {
+		max_size 130MB
+	}
+	reverse_proxy 127.0.0.1:5174
+}

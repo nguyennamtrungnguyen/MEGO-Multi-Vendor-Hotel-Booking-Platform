@@ -229,8 +229,12 @@ public class AuthService {
 
         // 4. Sinh JWT (nhúng userId và role cho API Gateway)
         String jwt = jwtProvider.generateToken(authentication, user.getId(), user.getRole().name());
-        user.setLastLoginAt(LocalDateTime.now());
-        userRepository.save(user);
+        try {
+            // Chỉ là thông tin phụ: không để việc ghi giờ đăng nhập làm hỏng một lần đăng nhập đã xác thực đúng
+            userRepository.touchLastLogin(user.getId(), LocalDateTime.now());
+        } catch (Exception e) {
+            log.warn("[AuthService] Không ghi được giờ đăng nhập của {}: {}", req.getEmail(), e.getMessage());
+        }
         log.info("[AuthService] Đăng nhập thành công: {}", req.getEmail());
 
         String approvalStatus = partnerApprovalStatus(user);
