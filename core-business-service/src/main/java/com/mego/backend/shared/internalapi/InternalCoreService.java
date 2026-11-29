@@ -76,7 +76,8 @@ public class InternalCoreService {
             BigDecimal basePrice,
             int totalRooms,
             int availableRooms,
-            int heldRooms
+            int heldRooms,
+            String primaryImageUrl
     ) {
         public String frontendRoomId() {
             if (description != null && description.contains("|")) {
@@ -86,9 +87,12 @@ public class InternalCoreService {
         }
 
         public String imageUrl() {
+            if (primaryImageUrl != null && !primaryImageUrl.isBlank()) {
+                return primaryImageUrl.trim();
+            }
             if (description != null && description.contains("|")) {
                 String url = description.split("\\|", 2)[1].trim();
-                if (url.startsWith("http")) return url;
+                if (url.startsWith("http") || url.startsWith("/")) return url;
             }
             return DEFAULT_ROOM_IMAGE;
         }
@@ -115,7 +119,7 @@ public class InternalCoreService {
 
     @Transactional(readOnly = true)
     public List<InternalHotelDetailDto> getInternalHotels() {
-        List<HotelRow> hotels = queryHotelsFromDb(List.of());
+        List<HotelRow> hotels = queryHotelsFromDb(List.of(), 500);
         Map<Long, List<RoomRow>> roomsByHotel = queryRoomsByHotelFromDb();
         List<String> amenities = queryAmenitiesFromDb();
         return hotels.stream()
@@ -1259,6 +1263,10 @@ public class InternalCoreService {
     }
 
     private List<HotelRow> queryHotelsFromDb(List<Long> matchedHotelIds) {
+        return queryHotelsFromDb(matchedHotelIds, 20);
+    }
+
+    private List<HotelRow> queryHotelsFromDb(List<Long> matchedHotelIds, int emptyFilterLimit) {
         try {
             if (matchedHotelIds == null || matchedHotelIds.isEmpty()) {
                 return jdbcTemplate.query("""
@@ -1273,7 +1281,7 @@ public class InternalCoreService {
                         LEFT JOIN hotel_policies p ON p.hotel_id = h.id
                         WHERE h.active = true AND h.approval_status = 'APPROVED'
                         ORDER BY h.star_rating DESC, h.avg_rating DESC
-                        LIMIT 20
+                        LIMIT ?
                         """,
                         (rs, rowNum) -> new HotelRow(
                                 rs.getLong("id"),
@@ -1295,7 +1303,7 @@ public class InternalCoreService {
                                 (Boolean) rs.getObject("allow_pay_at_hotel"),
                                 rs.getString("child_policy"),
                                 rs.getString("pet_policy")
-                        ));
+                        ), Math.max(1, emptyFilterLimit));
             }
 
             String inSql = String.join(",", Collections.nCopies(matchedHotelIds.size(), "?"));
@@ -1347,7 +1355,15 @@ public class InternalCoreService {
                            COALESCE(ri.price, rt.base_price) AS effective_price,
                            rt.total_rooms,
                            COALESCE(ri.available_rooms, rt.total_rooms) AS available_rooms,
-                           COALESCE(ri.held_rooms, 0) AS held_rooms
+                           COALESCE(ri.held_rooms, 0) AS held_rooms,
+                           COALESCE(
+                               (SELECT rti.url FROM inventory_room_type_images rti
+                                WHERE rti.room_type_id = rt.id
+                                ORDER BY rti.sort_order ASC, rti.id ASC LIMIT 1),
+                               (SELECT hi.url FROM hotel_images hi
+                                WHERE hi.hotel_id = rt.hotel_id
+                                ORDER BY hi.is_primary DESC, hi.sort_order ASC, hi.id ASC LIMIT 1)
+                           ) AS primary_image_url
                     FROM inventory_room_types rt
                     LEFT JOIN inventory_room_inventories ri
                            ON ri.room_type_id = rt.id AND ri.date = CURDATE()
@@ -1366,7 +1382,8 @@ public class InternalCoreService {
                             rs.getBigDecimal("effective_price"),
                             rs.getInt("total_rooms"),
                             rs.getInt("available_rooms"),
-                            rs.getInt("held_rooms")
+                            rs.getInt("held_rooms"),
+                            rs.getString("primary_image_url")
                     ));
             return rows.stream().collect(Collectors.groupingBy(RoomRow::hotelId));
         } catch (Exception ex) {

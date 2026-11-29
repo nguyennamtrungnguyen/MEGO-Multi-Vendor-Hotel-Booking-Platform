@@ -2,6 +2,8 @@ package com.mego.ai.client;
 
 
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mego.ai.service.*;
@@ -75,6 +77,8 @@ public class CoreBusinessClient {
     private long waitOpenSeconds = 15;
 
     private RestTemplate restTemplate;
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     private CircuitBreaker circuitBreaker;
     private Retry retry;
     private TimeLimiter timeLimiter;
@@ -190,13 +194,17 @@ public class CoreBusinessClient {
         try {
             return executeWithResilience(() -> {
                 HttpEntity<Void> entity = new HttpEntity<>(buildInternalHeaders());
-                ResponseEntity<List<CoreHotelDto>> response = restTemplate.exchange(
+                ResponseEntity<String> response = restTemplate.exchange(
                         url,
                         HttpMethod.GET,
                         entity,
-                        new ParameterizedTypeReference<>() {}
+                        String.class
                 );
-                return response.getBody() != null ? response.getBody() : List.of();
+                String body = response.getBody();
+                if (body == null || body.isBlank()) {
+                    return List.of();
+                }
+                return objectMapper.readValue(body, new TypeReference<List<CoreHotelDto>>() {});
             });
         } catch (Exception ex) {
             log.warn("[CoreBusinessClient] Resilience4j fallback cho GET {} (cbState={}): {}",
@@ -210,13 +218,17 @@ public class CoreBusinessClient {
         try {
             return executeWithResilience(() -> {
                 HttpEntity<Void> entity = new HttpEntity<>(buildInternalHeaders());
-                ResponseEntity<CoreHotelDto> response = restTemplate.exchange(
+                ResponseEntity<String> response = restTemplate.exchange(
                         url,
                         HttpMethod.GET,
                         entity,
-                        CoreHotelDto.class
+                        String.class
                 );
-                return Optional.ofNullable(response.getBody());
+                String body = response.getBody();
+                if (body == null || body.isBlank()) {
+                    return Optional.empty();
+                }
+                return Optional.ofNullable(objectMapper.readValue(body, CoreHotelDto.class));
             });
         } catch (Exception ex) {
             if (hasCause(ex, HttpClientErrorException.NotFound.class)) {
@@ -232,15 +244,17 @@ public class CoreBusinessClient {
         String url = coreBaseUrl + "/internal/api/hotels/realtime-context";
         try {
             return executeWithResilience(() -> {
-                HttpEntity<CoreRealtimeContextRequest> entity = new HttpEntity<>(request, buildInternalHeaders());
-                ResponseEntity<CoreRealtimeContextResponse> response = restTemplate.exchange(
+                String reqJson = objectMapper.writeValueAsString(request != null ? request : new CoreRealtimeContextRequest());
+                HttpEntity<String> entity = new HttpEntity<>(reqJson, buildInternalHeaders());
+                ResponseEntity<String> response = restTemplate.exchange(
                         url,
                         HttpMethod.POST,
                         entity,
-                        CoreRealtimeContextResponse.class
+                        String.class
                 );
-                if (response.getBody() != null) {
-                    return response.getBody();
+                String body = response.getBody();
+                if (body != null && !body.isBlank()) {
+                    return objectMapper.readValue(body, CoreRealtimeContextResponse.class);
                 }
                 return CoreRealtimeContextResponse.builder()
                         .verifiedContext("")
@@ -278,15 +292,17 @@ public class CoreBusinessClient {
         CoreChatContextFilterRequest effectiveReq = request != null ? request : new CoreChatContextFilterRequest();
         try {
             return executeWithResilience(() -> {
-                HttpEntity<CoreChatContextFilterRequest> entity = new HttpEntity<>(effectiveReq, buildInternalHeaders());
-                ResponseEntity<CorePartnerChatContextResponse> response = restTemplate.exchange(
+                String reqJson = objectMapper.writeValueAsString(effectiveReq);
+                HttpEntity<String> entity = new HttpEntity<>(reqJson, buildInternalHeaders());
+                ResponseEntity<String> response = restTemplate.exchange(
                         url,
                         HttpMethod.POST,
                         entity,
-                        CorePartnerChatContextResponse.class
+                        String.class
                 );
-                if (response.getBody() != null) {
-                    return response.getBody();
+                String body = response.getBody();
+                if (body != null && !body.isBlank()) {
+                    return objectMapper.readValue(body, CorePartnerChatContextResponse.class);
                 }
                 return CorePartnerChatContextResponse.builder()
                         .partnerId(partnerId)
@@ -314,15 +330,17 @@ public class CoreBusinessClient {
         CoreChatContextFilterRequest effectiveReq = request != null ? request : new CoreChatContextFilterRequest();
         try {
             return executeWithResilience(() -> {
-                HttpEntity<CoreChatContextFilterRequest> entity = new HttpEntity<>(effectiveReq, buildInternalHeaders());
-                ResponseEntity<CoreAdminChatContextResponse> response = restTemplate.exchange(
+                String reqJson = objectMapper.writeValueAsString(effectiveReq);
+                HttpEntity<String> entity = new HttpEntity<>(reqJson, buildInternalHeaders());
+                ResponseEntity<String> response = restTemplate.exchange(
                         url,
                         HttpMethod.POST,
                         entity,
-                        CoreAdminChatContextResponse.class
+                        String.class
                 );
-                if (response.getBody() != null) {
-                    return response.getBody();
+                String body = response.getBody();
+                if (body != null && !body.isBlank()) {
+                    return objectMapper.readValue(body, CoreAdminChatContextResponse.class);
                 }
                 return CoreAdminChatContextResponse.builder()
                         .verifiedContext("")
@@ -347,14 +365,18 @@ public class CoreBusinessClient {
                 if (userIdFromGatewayHeader != null) {
                     headers.set(USER_ID_HEADER, String.valueOf(userIdFromGatewayHeader));
                 }
-                HttpEntity<ChatBookingRequestDto> entity = new HttpEntity<>(request, headers);
-                ResponseEntity<ChatBookingResponseDto> response = restTemplate.exchange(
+                String reqJson = objectMapper.writeValueAsString(request);
+                HttpEntity<String> entity = new HttpEntity<>(reqJson, headers);
+                ResponseEntity<String> response = restTemplate.exchange(
                         url,
                         HttpMethod.POST,
                         entity,
-                        ChatBookingResponseDto.class
+                        String.class
                 );
-                return response.getBody();
+                String body = response.getBody();
+                return (body != null && !body.isBlank())
+                        ? objectMapper.readValue(body, ChatBookingResponseDto.class)
+                        : null;
             });
         } catch (Exception ex) {
             HttpClientErrorException clientErr = findCause(ex, HttpClientErrorException.class);

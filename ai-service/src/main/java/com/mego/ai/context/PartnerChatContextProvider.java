@@ -217,6 +217,13 @@ public class PartnerChatContextProvider implements ChatContextProvider {
                 resp.getApprovalStatus() != null ? resp.getApprovalStatus() : "APPROVED"));
         sb.append(String.format("Doanh thu từ %s đến %s: %s VNĐ (%d đơn đã xác nhận).\n",
                 resp.getFromDate(), resp.getToDate(), formatVnd(resp.getTotalRevenue()), resp.getConfirmedBookingCountInRange()));
+        if (resp.getPendingConfirmBookings() != null && !resp.getPendingConfirmBookings().isEmpty()) {
+            sb.append("Danh sách đơn đang chờ xác nhận thanh toán:\n");
+            for (var b : resp.getPendingConfirmBookings()) {
+                sb.append(String.format("- Mã đơn %s: khách %s, phòng %s, tổng %s VNĐ, gửi lúc %s.\n",
+                        b.getBookingCode(), b.getGuestName(), b.getRoomName(), formatVnd(b.getTotalAmount()), b.getSubmittedAt()));
+            }
+        }
         return sb.toString();
     }
 

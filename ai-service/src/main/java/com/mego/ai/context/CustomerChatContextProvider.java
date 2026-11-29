@@ -237,8 +237,9 @@ public class CustomerChatContextProvider implements ChatContextProvider {
         for (String keyword : List.of(
                 "danang", "da nang", "phu quoc", "nha trang", "vinpearl",
                 "da lat", "dalat", "edensee", "vung tau", "imperial",
+                "ha noi", "hanoi", "hoi an", "hoian",
                 "sai gon", "saigon", "ho chi minh", "furama", "sunrise",
-                "intercontinental", "marriott", "emerald")) {
+                "intercontinental", "marriott", "emerald", "bamboo", "ivory", "horizon")) {
             if (normalizedQuery.contains(keyword)
                     && (name.contains(keyword.replace(" ", "")) || name.contains(keyword) || dest.contains(keyword))) {
                 return true;

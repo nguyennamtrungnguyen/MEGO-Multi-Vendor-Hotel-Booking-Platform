@@ -45,14 +45,25 @@ public class HotelVectorSearchService {
         // 1. Tạo vector 768 chiều cho truy vấn (ưu tiên đọc từ Redis cache)
         List<Double> queryVector = embeddingClient.embedQueryWithCache(query);
 
-        // 2. Tìm kiếm Cosine Similarity trên bảng `hotel_vector_chunks` (pgvector)
-        List<PgHotelVectorDao.VectorChunkSearchResult> searchResults =
-                pgHotelVectorDao.searchSimilar(queryVector, maxResults * 4, threshold);
+        // 2. Tìm kiếm Cosine Similarity trên bảng `hotel_vector_chunks` (pgvector), ưu tiên địa danh nếu có trong câu hỏi
+        String targetCity = RagContextService.detectCityFromQuery(query);
+        List<PgHotelVectorDao.VectorChunkSearchResult> searchResults = List.of();
+        if (targetCity != null) {
+            searchResults = pgHotelVectorDao.searchSimilarByCity(queryVector, targetCity, maxResults * 4, Math.min(threshold, 0.02));
+        }
+        if (searchResults.isEmpty()) {
+            searchResults = pgHotelVectorDao.searchSimilar(queryVector, maxResults * 4, threshold);
+        }
 
         if (searchResults.isEmpty() && pgHotelVectorDao.count() == 0) {
-            log.info("[HotelVectorSearchService] Bảng `hotel_vector_chunks` rỗng, tiến hành đồng bộ có throttle từ Core...");
+            log.info("[HotelVectorSearchService] Bảng `hotel_vector_chunks` rỗng, tiến hành đồng bộ từ Core...");
             hotelVectorSyncService.backfillAllHotelsFromCore();
-            searchResults = pgHotelVectorDao.searchSimilar(queryVector, maxResults * 4, threshold);
+            if (targetCity != null) {
+                searchResults = pgHotelVectorDao.searchSimilarByCity(queryVector, targetCity, maxResults * 4, Math.min(threshold, 0.02));
+            }
+            if (searchResults.isEmpty()) {
+                searchResults = pgHotelVectorDao.searchSimilar(queryVector, maxResults * 4, threshold);
+            }
         }
 
         if (searchResults.isEmpty()) {
