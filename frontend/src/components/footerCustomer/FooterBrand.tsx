@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import HeaderLogo from "../headerCustomer/HeaderLogo";
 import { BRAND_DATA } from "./footerData";
 
 interface FooterBrandProps {
@@ -10,42 +10,7 @@ export const FooterBrand: React.FC<FooterBrandProps> = ({ className = "" }) => {
   return (
     <div className={`space-y-4 ${className}`}>
       {/* Brand Logo */}
-      <Link
-        to="/"
-        aria-label="MeGo - Về trang chủ"
-        className="inline-flex items-center gap-2 group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg py-0.5"
-      >
-        <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-tr from-[#1677FF] to-[#4096ff] text-white shadow-xs">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-4 h-4 text-white"
-            aria-hidden="true"
-          >
-            <path d="M3 21h18" />
-            <path d="M5 21V7l8-4v18" />
-            <path d="M19 21V11l-6-4" />
-            <path d="M9 9h1" />
-            <path d="M9 13h1" />
-            <path d="M9 17h1" />
-            <path d="M15 13h1" />
-            <path d="M15 17h1" />
-          </svg>
-        </div>
-        <div className="flex items-baseline">
-          <span className="text-xl font-extrabold tracking-tight text-[#1677FF] leading-none">
-            Me
-          </span>
-          <span className="text-xl font-black tracking-tight text-gray-900 leading-none">
-            Go
-          </span>
-          <span className="w-1.5 h-1.5 rounded-full bg-[#1677FF] ml-0.5" aria-hidden="true" />
-        </div>
-      </Link>
+      <HeaderLogo />
 
       {/* Brand Description */}
       <p className="text-[12.5px] leading-relaxed text-[#64748B] max-w-sm">
