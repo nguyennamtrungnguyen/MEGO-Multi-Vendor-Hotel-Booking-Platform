@@ -1,0 +1,9 @@
+# Profile production (SPRING_PROFILES_ACTIVE=prod).
+# Không có giá trị mặc định: thiếu biến môi trường thì gateway không khởi động,
+# thay vì chạy với khóa JWT công khai trong mã nguồn.
+jwt:
+  secret: ${JWT_SECRET}
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS}

@@ -28,6 +28,9 @@ services:
     restart: unless-stopped
     ports:
       - "${MARIADB_PORT_HOST:-3307}:3306"
+    # MariaDB 11.6.2+ mặc định bật innodb_snapshot_isolation: hai người cùng sửa một dòng gần nhau bị lỗi 1020
+    # "Record has changed since last read" (HTTP 500). Tắt để về hành vi InnoDB quen thuộc (ứng dụng được viết cho kiểu này).
+    command: ["--innodb-snapshot-isolation=0"]
     environment:
       MARIADB_ROOT_PASSWORD: ${DB_PASSWORD:-sapassword}
       MARIADB_DATABASE: ${DB_NAME:-mego_hotel_system}

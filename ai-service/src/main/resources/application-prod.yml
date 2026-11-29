@@ -1,0 +1,6 @@
+# Profile production (SPRING_PROFILES_ACTIVE=prod).
+# Token nội bộ không có giá trị mặc định: thiếu biến môi trường thì dịch vụ không khởi động,
+# thay vì chạy với token công khai trong mã nguồn.
+ai:
+  core:
+    internal-token: ${INTERNAL_API_TOKEN}
