@@ -5,8 +5,10 @@ import com.mego.backend.hotel.internal.domain.AmenityScope;
 import com.mego.backend.hotel.internal.dto.*;
 import com.mego.backend.hotel.internal.entity.*;
 import com.mego.backend.hotel.internal.repository.*;
+import com.mego.backend.inventory.internal.entity.RoomInventory;
 import com.mego.backend.inventory.internal.entity.RoomType;
 import com.mego.backend.inventory.internal.entity.RoomTypeImage;
+import com.mego.backend.inventory.internal.repository.RoomInventoryRepository;
 import com.mego.backend.inventory.internal.repository.RoomTypeRepository;
 import com.mego.backend.inventory.internal.repository.RoomTypeImageRepository;
 import com.mego.backend.promotion.internal.domain.VoucherType;
@@ -42,6 +44,8 @@ public class HotelGuestService {
     private final AmenityRepository amenityRepository;
     private final RoomTypeRepository roomTypeRepository;
     private final RoomTypeImageRepository roomTypeImageRepository;
+    private final RoomInventoryRepository roomInventoryRepository;
+    private final org.springframework.data.redis.core.StringRedisTemplate redisTemplate;
     private final PromotionVoucherRepository promotionVoucherRepository;
     private final ReviewRepository reviewRepository;
 
@@ -58,6 +62,7 @@ public class HotelGuestService {
             String priceRange,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            BigDecimal minRating,
             List<String> amenities,
             List<String> policies,
             String sort,
@@ -70,6 +75,16 @@ public class HotelGuestService {
         List<Hotel> filtered = allHotels.stream()
                 .filter(h -> h.isActive() && h.getApprovalStatus() == ApprovalStatus.APPROVED)
                 .collect(Collectors.toList());
+
+        LocalDate searchIn = parseDateQuietly(checkIn);
+        LocalDate searchOut = parseDateQuietly(checkOut);
+        int reqRooms = (rooms != null && rooms > 0) ? rooms : 1;
+        if (searchIn != null && searchOut != null && searchOut.isAfter(searchIn)) {
+            filtered = filtered.stream().filter(h -> {
+                List<RoomType> rts = roomTypeRepository.findByHotelIdAndActiveTrue(h.getId());
+                return rts.stream().anyMatch(rt -> calculateEffectiveAvailableRooms(rt, searchIn, searchOut) >= reqRooms);
+            }).collect(Collectors.toList());
+        }
 
         // 2. Lọc theo từ khóa / điểm đến
         String query = (destination != null && !destination.isBlank()) ? destination.trim().toLowerCase() :
@@ -154,6 +169,13 @@ public class HotelGuestService {
                         .filter(d -> d.getPricePerNight() != null && d.getPricePerNight().compareTo(maxPrice) <= 0)
                         .collect(Collectors.toList());
             }
+        }
+
+        // 5b. Lọc theo Điểm đánh giá (minRating)
+        if (minRating != null && minRating.compareTo(BigDecimal.ZERO) > 0) {
+            dtoList = dtoList.stream()
+                    .filter(d -> d.getRating() != null && d.getRating().compareTo(minRating) >= 0)
+                    .collect(Collectors.toList());
         }
 
         // 6. Lọc theo Tiện nghi (Amenities)
@@ -243,21 +265,35 @@ public class HotelGuestService {
 
     @Transactional(readOnly = true)
     public HotelSummaryDto getHotelDetail(String idOrSlug) {
+        return getHotelDetail(idOrSlug, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public HotelSummaryDto getHotelDetail(String idOrSlug, String checkIn, String checkOut) {
         Hotel hotel = findHotelByIdOrSlug(idOrSlug);
         List<PromotionVoucher> validPromotions = findValidPromotions(List.of(hotel.getId()));
         HotelSummaryDto dto = mapToSummaryDtos(List.of(hotel), validPromotions).get(0);
+
+        LocalDate inDate = parseDateQuietly(checkIn);
+        LocalDate outDate = parseDateQuietly(checkOut);
+        if (inDate == null) inDate = LocalDate.now();
+        if (outDate == null || !outDate.isAfter(inDate)) outDate = inDate.plusDays(1);
 
         // Nạp chi tiết các loại phòng (rooms)
         List<RoomType> roomTypes = roomTypeRepository.findByHotelIdAndActiveTrue(hotel.getId());
         Map<Long, List<HotelRoomDto.RoomImageItemDto>> imagesByRoomTypeId = getRoomImagesByTypeId(roomTypes);
         Map<Long, List<Amenity>> amenitiesByRoomTypeId = getRoomAmenitiesByTypeId(roomTypes);
+        final LocalDate finalIn = inDate;
+        final LocalDate finalOut = outDate;
         List<HotelRoomDto> roomDtos = roomTypes.stream()
                 .map(rt -> mapRoomTypeToDto(
                         hotel,
                         rt,
                         imagesByRoomTypeId.getOrDefault(rt.getId(), List.of()),
                         amenitiesByRoomTypeId.getOrDefault(rt.getId(), List.of()),
-                        validPromotions
+                        validPromotions,
+                        finalIn,
+                        finalOut
                 ))
                 .collect(Collectors.toList());
 
@@ -267,20 +303,34 @@ public class HotelGuestService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> getRoomDetail(String hotelIdOrSlug, String roomId) {
+        return getRoomDetail(hotelIdOrSlug, roomId, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getRoomDetail(String hotelIdOrSlug, String roomId, String checkIn, String checkOut) {
         Hotel hotel = findHotelByIdOrSlug(hotelIdOrSlug);
         List<PromotionVoucher> validPromotions = findValidPromotions(List.of(hotel.getId()));
         HotelSummaryDto hotelDto = mapToSummaryDtos(List.of(hotel), validPromotions).get(0);
+
+        LocalDate inDate = parseDateQuietly(checkIn);
+        LocalDate outDate = parseDateQuietly(checkOut);
+        if (inDate == null) inDate = LocalDate.now();
+        if (outDate == null || !outDate.isAfter(inDate)) outDate = inDate.plusDays(1);
 
         List<RoomType> roomTypes = roomTypeRepository.findByHotelIdAndActiveTrue(hotel.getId());
         if (roomTypes.isEmpty()) {
             throw new ResourceNotFoundException("Khách sạn hiện chưa có phòng khả dụng.");
         }
 
-        // Nhận "5", "room-5" và mã kiểu cũ (link cũ, thẻ phòng trong chat AI)
+        // Nhận "5", "room-5", mã kiểu cũ, hoặc fallback sang hạng phòng đầu tiên của khách sạn nếu thẻ phòng từ AI fallback lệch ID
         RoomType matchedRoom = roomTypes.stream()
                 .filter(rt -> rt.matchesPublicId(roomId))
                 .findFirst()
-                .orElseThrow(() -> new ResourceNotFoundException("Loại phòng", "id", roomId));
+                .orElseGet(() -> roomTypes.stream()
+                        .min(Comparator.comparing(
+                                rt -> rt.getBasePrice() != null ? rt.getBasePrice() : BigDecimal.ZERO
+                        ))
+                        .orElse(roomTypes.get(0)));
 
         Map<Long, List<HotelRoomDto.RoomImageItemDto>> roomImages =
                 getRoomImagesByTypeId(List.of(matchedRoom));
@@ -290,7 +340,9 @@ public class HotelGuestService {
                 matchedRoom,
                 roomImages.getOrDefault(matchedRoom.getId(), List.of()),
                 roomAmenities.getOrDefault(matchedRoom.getId(), List.of()),
-                validPromotions
+                validPromotions,
+                inDate,
+                outDate
         );
 
         Map<String, Object> result = new HashMap<>();
@@ -658,6 +710,18 @@ public class HotelGuestService {
             List<Amenity> roomAmenities,
             List<PromotionVoucher> validPromotions
     ) {
+        return mapRoomTypeToDto(hotel, rt, roomImages, roomAmenities, validPromotions, null, null);
+    }
+
+    private HotelRoomDto mapRoomTypeToDto(
+            Hotel hotel,
+            RoomType rt,
+            List<HotelRoomDto.RoomImageItemDto> roomImages,
+            List<Amenity> roomAmenities,
+            List<PromotionVoucher> validPromotions,
+            LocalDate checkInDate,
+            LocalDate checkOutDate
+    ) {
         List<HotelRoomDto.RoomImageItemDto> safeRoomImages = roomImages == null
                 ? List.of()
                 : roomImages.stream()
@@ -730,7 +794,7 @@ public class HotelGuestService {
                 .amenities(amenities)
                 .freeCancellation(false)
                 .breakfastIncluded(false)
-                .availableRooms(rt.getTotalRooms())
+                .availableRooms(calculateEffectiveAvailableRooms(rt, checkInDate, checkOutDate))
                 .badge(promotion != null ? "Mã " + promotion.getCode() : null)
                 .view(null)
                 .rating(hotel.getAvgRating() != null ? hotel.getAvgRating().doubleValue() : null)
@@ -740,4 +804,70 @@ public class HotelGuestService {
                 .build();
     }
 
+    public int calculateEffectiveAvailableRooms(RoomType rt, LocalDate checkIn, LocalDate checkOut) {
+        if (rt == null || !rt.isActive()) return 0;
+        int totalRooms = rt.getTotalRooms();
+        if (totalRooms <= 0) return 0;
+
+        LocalDate start = checkIn != null ? checkIn : LocalDate.now();
+        LocalDate end = (checkOut != null && checkOut.isAfter(start)) ? checkOut : start.plusDays(1);
+
+        List<RoomInventory> nights = roomInventoryRepository.findByRoomTypeIdAndDateBetween(rt.getId(), start, end);
+        Map<LocalDate, RoomInventory> inventoryByDate = new HashMap<>();
+        for (RoomInventory night : nights) {
+            inventoryByDate.put(night.getDate(), night);
+        }
+
+        int minAvailable = totalRooms;
+        for (LocalDate d = start; d.isBefore(end); d = d.plusDays(1)) {
+            RoomInventory inv = inventoryByDate.get(d);
+            int availableForNight;
+            if (inv != null) {
+                if (inv.isClosed()) {
+                    return 0;
+                }
+                availableForNight = inv.getAvailableRooms();
+            } else {
+                availableForNight = totalRooms;
+            }
+
+            int redisHeld = getRedisHeldRooms(rt.getId(), d);
+            availableForNight = Math.max(0, availableForNight - redisHeld);
+
+            if (availableForNight < minAvailable) {
+                minAvailable = availableForNight;
+            }
+        }
+        return Math.max(0, minAvailable);
+    }
+
+    private int getRedisHeldRooms(Long roomTypeId, LocalDate date) {
+        try {
+            if (redisTemplate == null) return 0;
+            String pattern = "hold:room:%d:date:%s:user:*".formatted(roomTypeId, date);
+            Set<String> keys = redisTemplate.keys(pattern);
+            if (keys == null || keys.isEmpty()) return 0;
+            int held = 0;
+            for (String k : keys) {
+                String val = redisTemplate.opsForValue().get(k);
+                if (val != null) {
+                    try {
+                        held += Integer.parseInt(val.trim());
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+            return held;
+        } catch (Exception ex) {
+            return 0;
+        }
+    }
+
+    private LocalDate parseDateQuietly(String text) {
+        if (text == null || text.isBlank()) return null;
+        try {
+            return LocalDate.parse(text.trim());
+        } catch (Exception ex) {
+            return null;
+        }
+    }
 }

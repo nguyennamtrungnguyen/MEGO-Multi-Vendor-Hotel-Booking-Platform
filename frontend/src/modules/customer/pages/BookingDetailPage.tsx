@@ -35,6 +35,9 @@ export default function BookingDetailPage() {
   const [error, setError] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("Thay đổi kế hoạch");
+  const [cancelBankName, setCancelBankName] = useState("");
+  const [cancelAccountNo, setCancelAccountNo] = useState("");
+  const [cancelAccountName, setCancelAccountName] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewRating, setReviewRating] = useState<number>(5);
   const [reviewComment, setReviewComment] = useState<string>("");
@@ -104,7 +107,7 @@ export default function BookingDetailPage() {
       errorCorrectionLevel: "M",
       color: { dark: "#0F172A", light: "#FFFFFF" },
     })
-      .then((url) => {
+      .then((url: string) => {
         if (active) setQrDataUrl(url);
       })
       .catch(() => {
@@ -378,6 +381,38 @@ export default function BookingDetailPage() {
             <MenuItem value="Đặt nhầm">Đặt nhầm</MenuItem>
             <MenuItem value="Lý do khác">Lý do khác</MenuItem>
           </TextField>
+          {needsApproval && (
+            <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-2">
+              <p className="font-semibold text-slate-800">Thông tin nhận tiền hoàn (Tùy chọn):</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Tên ngân hàng"
+                  placeholder="VD: Vietcombank, MB..."
+                  value={cancelBankName}
+                  onChange={(e) => setCancelBankName(e.target.value)}
+                />
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Số tài khoản"
+                  placeholder="VD: 1012345678"
+                  value={cancelAccountNo}
+                  onChange={(e) => setCancelAccountNo(e.target.value)}
+                />
+              </div>
+              <TextField
+                size="small"
+                fullWidth
+                label="Tên chủ tài khoản"
+                placeholder="VD: PHAM NHAT MINH"
+                value={cancelAccountName}
+                onChange={(e) => setCancelAccountName(e.target.value)}
+              />
+              <p className="text-[11px] text-slate-500">Nếu để trống, MeGo sẽ hoàn qua cổng thanh toán gốc ({booking.paymentMethod || "VNPay"}).</p>
+            </div>
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setCancelOpen(false)}>Không hủy</Button>
@@ -386,7 +421,11 @@ export default function BookingDetailPage() {
             disabled={!quote.eligible}
             onClick={() =>
               void customerApiMethods
-                .cancelBooking(booking.id, cancelReason)
+                .cancelBooking(booking.id, cancelReason, {
+                  bankName: cancelBankName,
+                  accountNo: cancelAccountNo,
+                  accountName: cancelAccountName,
+                })
                 .then((item) => {
                   setBooking(item);
                   setCancelOpen(false);

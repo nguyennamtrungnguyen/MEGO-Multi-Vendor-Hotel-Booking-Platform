@@ -2,6 +2,10 @@ package com.mego.ai.client;
 
 
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mego.ai.service.*;
 import com.mego.ai.config.*;
 import com.mego.ai.dto.*;
@@ -21,6 +25,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
 import java.util.List;
@@ -72,6 +77,8 @@ public class CoreBusinessClient {
     private long waitOpenSeconds = 15;
 
     private RestTemplate restTemplate;
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     private CircuitBreaker circuitBreaker;
     private Retry retry;
     private TimeLimiter timeLimiter;
@@ -95,14 +102,20 @@ public class CoreBusinessClient {
                 .minimumNumberOfCalls(3)
                 .waitDurationInOpenState(Duration.ofSeconds(Math.max(1, waitOpenSeconds)))
                 .permittedNumberOfCallsInHalfOpenState(2)
-                .ignoreExceptions(HttpClientErrorException.NotFound.class, IllegalArgumentException.class)
+                .ignoreException(throwable ->
+                        hasCause(throwable, HttpClientErrorException.class)
+                                || hasCause(throwable, IllegalArgumentException.class)
+                                || hasCause(throwable, ResponseStatusException.class))
                 .build();
         this.circuitBreaker = CircuitBreaker.of("coreBusinessService", cbConfig);
 
         RetryConfig retryConfig = RetryConfig.custom()
                 .maxAttempts(Math.max(1, retryMaxAttempts))
                 .waitDuration(Duration.ofMillis(Math.max(10, retryWaitMs)))
-                .ignoreExceptions(HttpClientErrorException.NotFound.class, IllegalArgumentException.class)
+                .retryOnException(throwable ->
+                        !hasCause(throwable, HttpClientErrorException.class)
+                                && !hasCause(throwable, IllegalArgumentException.class)
+                                && !hasCause(throwable, ResponseStatusException.class))
                 .build();
         this.retry = Retry.of("coreBusinessService", retryConfig);
 
@@ -181,13 +194,17 @@ public class CoreBusinessClient {
         try {
             return executeWithResilience(() -> {
                 HttpEntity<Void> entity = new HttpEntity<>(buildInternalHeaders());
-                ResponseEntity<List<CoreHotelDto>> response = restTemplate.exchange(
+                ResponseEntity<String> response = restTemplate.exchange(
                         url,
                         HttpMethod.GET,
                         entity,
-                        new ParameterizedTypeReference<>() {}
+                        String.class
                 );
-                return response.getBody() != null ? response.getBody() : List.of();
+                String body = response.getBody();
+                if (body == null || body.isBlank()) {
+                    return List.of();
+                }
+                return objectMapper.readValue(body, new TypeReference<List<CoreHotelDto>>() {});
             });
         } catch (Exception ex) {
             log.warn("[CoreBusinessClient] Resilience4j fallback cho GET {} (cbState={}): {}",
@@ -201,13 +218,17 @@ public class CoreBusinessClient {
         try {
             return executeWithResilience(() -> {
                 HttpEntity<Void> entity = new HttpEntity<>(buildInternalHeaders());
-                ResponseEntity<CoreHotelDto> response = restTemplate.exchange(
+                ResponseEntity<String> response = restTemplate.exchange(
                         url,
                         HttpMethod.GET,
                         entity,
-                        CoreHotelDto.class
+                        String.class
                 );
-                return Optional.ofNullable(response.getBody());
+                String body = response.getBody();
+                if (body == null || body.isBlank()) {
+                    return Optional.empty();
+                }
+                return Optional.ofNullable(objectMapper.readValue(body, CoreHotelDto.class));
             });
         } catch (Exception ex) {
             if (hasCause(ex, HttpClientErrorException.NotFound.class)) {
@@ -223,15 +244,17 @@ public class CoreBusinessClient {
         String url = coreBaseUrl + "/internal/api/hotels/realtime-context";
         try {
             return executeWithResilience(() -> {
-                HttpEntity<CoreRealtimeContextRequest> entity = new HttpEntity<>(request, buildInternalHeaders());
-                ResponseEntity<CoreRealtimeContextResponse> response = restTemplate.exchange(
+                String reqJson = objectMapper.writeValueAsString(request != null ? request : new CoreRealtimeContextRequest());
+                HttpEntity<String> entity = new HttpEntity<>(reqJson, buildInternalHeaders());
+                ResponseEntity<String> response = restTemplate.exchange(
                         url,
                         HttpMethod.POST,
                         entity,
-                        CoreRealtimeContextResponse.class
+                        String.class
                 );
-                if (response.getBody() != null) {
-                    return response.getBody();
+                String body = response.getBody();
+                if (body != null && !body.isBlank()) {
+                    return objectMapper.readValue(body, CoreRealtimeContextResponse.class);
                 }
                 return CoreRealtimeContextResponse.builder()
                         .verifiedContext("")
@@ -250,6 +273,90 @@ public class CoreBusinessClient {
         }
     }
 
+    /**
+     * Gọi {@code POST /internal/api/partners/{partnerId}/chat-context} được bảo vệ bởi Resilience4j
+     * ({@code CircuitBreaker} + {@code Retry} + {@code TimeLimiter}) và header {@code X-Internal-Token}.
+     */
+    public CorePartnerChatContextResponse fetchPartnerChatContext(
+            Long partnerId,
+            CoreChatContextFilterRequest request
+    ) {
+        if (partnerId == null || partnerId <= 0) {
+            return CorePartnerChatContextResponse.builder()
+                    .partnerId(partnerId)
+                    .verifiedContext("")
+                    .fallback(true)
+                    .build();
+        }
+        String url = coreBaseUrl + "/internal/api/partners/" + partnerId + "/chat-context";
+        CoreChatContextFilterRequest effectiveReq = request != null ? request : new CoreChatContextFilterRequest();
+        try {
+            return executeWithResilience(() -> {
+                String reqJson = objectMapper.writeValueAsString(effectiveReq);
+                HttpEntity<String> entity = new HttpEntity<>(reqJson, buildInternalHeaders());
+                ResponseEntity<String> response = restTemplate.exchange(
+                        url,
+                        HttpMethod.POST,
+                        entity,
+                        String.class
+                );
+                String body = response.getBody();
+                if (body != null && !body.isBlank()) {
+                    return objectMapper.readValue(body, CorePartnerChatContextResponse.class);
+                }
+                return CorePartnerChatContextResponse.builder()
+                        .partnerId(partnerId)
+                        .verifiedContext("")
+                        .fallback(true)
+                        .build();
+            });
+        } catch (Exception ex) {
+            log.warn("[CoreBusinessClient] Resilience4j fallback cho partner chat-context partnerId={} (cbState={}): {}",
+                    partnerId, circuitBreaker.getState(), ex.getMessage());
+            return CorePartnerChatContextResponse.builder()
+                    .partnerId(partnerId)
+                    .verifiedContext("")
+                    .fallback(true)
+                    .build();
+        }
+    }
+
+    /**
+     * Gọi {@code POST /internal/api/admin/chat-context} được bảo vệ bởi Resilience4j
+     * ({@code CircuitBreaker} + {@code Retry} + {@code TimeLimiter}) và header {@code X-Internal-Token}.
+     */
+    public CoreAdminChatContextResponse fetchAdminChatContext(CoreChatContextFilterRequest request) {
+        String url = coreBaseUrl + "/internal/api/admin/chat-context";
+        CoreChatContextFilterRequest effectiveReq = request != null ? request : new CoreChatContextFilterRequest();
+        try {
+            return executeWithResilience(() -> {
+                String reqJson = objectMapper.writeValueAsString(effectiveReq);
+                HttpEntity<String> entity = new HttpEntity<>(reqJson, buildInternalHeaders());
+                ResponseEntity<String> response = restTemplate.exchange(
+                        url,
+                        HttpMethod.POST,
+                        entity,
+                        String.class
+                );
+                String body = response.getBody();
+                if (body != null && !body.isBlank()) {
+                    return objectMapper.readValue(body, CoreAdminChatContextResponse.class);
+                }
+                return CoreAdminChatContextResponse.builder()
+                        .verifiedContext("")
+                        .fallback(true)
+                        .build();
+            });
+        } catch (Exception ex) {
+            log.warn("[CoreBusinessClient] Resilience4j fallback cho admin chat-context (cbState={}): {}",
+                    circuitBreaker.getState(), ex.getMessage());
+            return CoreAdminChatContextResponse.builder()
+                    .verifiedContext("")
+                    .fallback(true)
+                    .build();
+        }
+    }
+
     public ChatBookingResponseDto createChatBooking(ChatBookingRequestDto request, Long userIdFromGatewayHeader) {
         String url = coreBaseUrl + "/internal/api/bookings/chat-book";
         try {
@@ -258,26 +365,62 @@ public class CoreBusinessClient {
                 if (userIdFromGatewayHeader != null) {
                     headers.set(USER_ID_HEADER, String.valueOf(userIdFromGatewayHeader));
                 }
-                HttpEntity<ChatBookingRequestDto> entity = new HttpEntity<>(request, headers);
-                ResponseEntity<ChatBookingResponseDto> response = restTemplate.exchange(
+                String reqJson = objectMapper.writeValueAsString(request);
+                HttpEntity<String> entity = new HttpEntity<>(reqJson, headers);
+                ResponseEntity<String> response = restTemplate.exchange(
                         url,
                         HttpMethod.POST,
                         entity,
-                        ChatBookingResponseDto.class
+                        String.class
                 );
-                return response.getBody();
+                String body = response.getBody();
+                return (body != null && !body.isBlank())
+                        ? objectMapper.readValue(body, ChatBookingResponseDto.class)
+                        : null;
             });
         } catch (Exception ex) {
-            throw new IllegalStateException("Không thể đặt phòng qua Core Business Service lúc này: " + ex.getMessage(), ex);
+            HttpClientErrorException clientErr = findCause(ex, HttpClientErrorException.class);
+            if (clientErr != null) {
+                String friendlyMessage = extractMessageFromClientError(clientErr);
+                throw new ResponseStatusException(clientErr.getStatusCode(), friendlyMessage, clientErr);
+            }
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Hệ thống đặt phòng hiện đang bận, vui lòng thử lại sau giây lát.",
+                    ex
+            );
         }
     }
 
-    private boolean hasCause(Throwable t, Class<? extends Throwable> target) {
+    private String extractMessageFromClientError(HttpClientErrorException clientErr) {
+        String body = clientErr.getResponseBodyAsString();
+        if (body != null && !body.isBlank()) {
+            try {
+                JsonNode root = new ObjectMapper().readTree(body);
+                if (root.hasNonNull("message") && !root.get("message").asText().isBlank()) {
+                    return root.get("message").asText();
+                }
+                if (root.hasNonNull("error") && !root.get("error").asText().isBlank()) {
+                    return root.get("error").asText();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return "Không thể hoàn tất đặt phòng. Vui lòng kiểm tra lại thông tin.";
+    }
+
+    private <E extends Throwable> E findCause(Throwable t, Class<E> target) {
         Throwable curr = t;
         while (curr != null) {
-            if (target.isInstance(curr)) return true;
+            if (target.isInstance(curr)) {
+                return target.cast(curr);
+            }
             curr = curr.getCause();
         }
-        return false;
+        return null;
+    }
+
+    private boolean hasCause(Throwable t, Class<? extends Throwable> target) {
+        return findCause(t, target) != null;
     }
 }

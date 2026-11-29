@@ -169,6 +169,84 @@ public class PgHotelVectorDao {
         jdbcTemplate.update("DELETE FROM hotel_vector_chunks WHERE hotel_id = ?", hotelId);
     }
 
+    public Map<Long, String> findHotelSlugMap() {
+        try {
+            Map<Long, String> map = new LinkedHashMap<>();
+            jdbcTemplate.query(
+                    "SELECT DISTINCT hotel_id, hotel_slug FROM hotel_vector_chunks",
+                    rs -> {
+                        map.put(rs.getLong("hotel_id"), rs.getString("hotel_slug"));
+                    }
+            );
+            return map;
+        } catch (Exception ex) {
+            return Map.of();
+        }
+    }
+
+    public int deleteStaleHotelsNotIn(Set<Long> activeHotelIds) {
+        if (activeHotelIds == null || activeHotelIds.isEmpty()) {
+            return 0;
+        }
+        try {
+            Map<Long, String> existing = findHotelSlugMap();
+            int deleted = 0;
+            for (Long id : existing.keySet()) {
+                if (!activeHotelIds.contains(id)) {
+                    deleteByHotelId(id);
+                    deleted++;
+                }
+            }
+            return deleted;
+        } catch (Exception ex) {
+            return 0;
+        }
+    }
+
+    public List<VectorChunkSearchResult> searchSimilarByCity(
+            List<Double> queryVector,
+            String cityName,
+            int limit,
+            double minSimilarity
+    ) {
+        if (cityName == null || cityName.isBlank()) {
+            return searchSimilar(queryVector, limit, minSimilarity);
+        }
+        String vectorLiteral = embeddingClient.formatVectorLiteral(queryVector);
+        int safeLimit = Math.max(1, Math.min(limit, 100));
+        String cityPattern = "%" + cityName.trim().toLowerCase(Locale.ROOT) + "%";
+
+        try {
+            return jdbcTemplate.query("""
+                    SELECT hotel_id, chunk_type, content_text, hotel_name, hotel_slug,
+                           city, star_rating, min_price,
+                           1 - (embedding <=> CAST(? AS vector)) AS similarity
+                    FROM hotel_vector_chunks
+                    WHERE LOWER(COALESCE(city, '')) LIKE ?
+                      AND 1 - (embedding <=> CAST(? AS vector)) >= ?
+                    ORDER BY embedding <=> CAST(? AS vector) ASC
+                    LIMIT ?
+                    """,
+                    (rs, rowNum) -> new VectorChunkSearchResult(
+                            rs.getLong("hotel_id"),
+                            rs.getString("chunk_type"),
+                            rs.getString("content_text"),
+                            rs.getString("hotel_name"),
+                            rs.getString("hotel_slug"),
+                            rs.getString("city"),
+                            rs.getInt("star_rating"),
+                            rs.getBigDecimal("min_price"),
+                            rs.getDouble("similarity")
+                    ),
+                    vectorLiteral, cityPattern, vectorLiteral, minSimilarity, vectorLiteral, safeLimit
+            );
+        } catch (Exception ex) {
+            return searchSimilar(queryVector, safeLimit, minSimilarity).stream()
+                    .filter(r -> r.city() != null && r.city().toLowerCase(Locale.ROOT).contains(cityName.trim().toLowerCase(Locale.ROOT)))
+                    .toList();
+        }
+    }
+
     public List<VectorChunkSearchResult> searchSimilar(List<Double> queryVector, int limit, double minSimilarity) {
         String vectorLiteral = embeddingClient.formatVectorLiteral(queryVector);
         int safeLimit = Math.max(1, Math.min(limit, 100));

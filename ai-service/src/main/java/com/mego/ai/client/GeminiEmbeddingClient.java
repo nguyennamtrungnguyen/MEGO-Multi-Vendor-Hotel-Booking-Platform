@@ -221,6 +221,102 @@ public class GeminiEmbeddingClient {
         return generateDeterministicVector(safeText, EMBEDDING_DIMENSIONS);
     }
 
+    /**
+     * Tạo vector nhúng 768 chiều theo lô (batchEmbedContents) cho nhiều đoạn văn bản cùng lúc,
+     * giúp đồng bộ hàng trăm khách sạn chỉ trong vài giây và tránh chạm giới hạn RPM của Gemini.
+     */
+    public List<List<Double>> embedDocumentsBatch(List<String> texts) {
+        if (texts == null || texts.isEmpty()) {
+            return List.of();
+        }
+        String apiKey = resolveGeminiApiKey();
+        if (apiKey == null || apiKey.isBlank()) {
+            List<List<Double>> localOut = new ArrayList<>(texts.size());
+            for (String t : texts) {
+                localOut.add(embedDocument(t));
+            }
+            return localOut;
+        }
+
+        List<List<Double>> allResults = new ArrayList<>(texts.size());
+        int batchSize = 80;
+        for (int start = 0; start < texts.size(); start += batchSize) {
+            int end = Math.min(start + batchSize, texts.size());
+            List<String> slice = texts.subList(start, end);
+            try {
+                List<List<Double>> batchVectors = callGeminiBatchEmbeddingApi(apiKey, slice);
+                if (batchVectors != null && batchVectors.size() == slice.size()) {
+                    apiCallCounter.incrementAndGet();
+                    allResults.addAll(batchVectors);
+                    continue;
+                }
+            } catch (Exception ex) {
+                log.warn("[GeminiEmbeddingClient] Gọi batchEmbedContents thất bại cho lô {}..{} ({}), fallback từng chunk.",
+                        start, end, ex.getMessage());
+            }
+            for (String item : slice) {
+                allResults.add(embedDocument(item));
+            }
+        }
+        return allResults;
+    }
+
+    private List<List<Double>> callGeminiBatchEmbeddingApi(String apiKey, List<String> texts) throws Exception {
+        String model = getModelName();
+        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":batchEmbedContents?key=" + apiKey;
+
+        List<Map<String, Object>> requests = new ArrayList<>(texts.size());
+        for (String rawText : texts) {
+            String safeText = (rawText == null) ? "" : rawText.trim();
+            if (safeText.length() > 2500) {
+                safeText = safeText.substring(0, 2500);
+            }
+            requests.add(Map.of(
+                    "model", "models/" + model,
+                    "outputDimensionality", EMBEDDING_DIMENSIONS,
+                    "content", Map.of(
+                            "parts", List.of(Map.of("text", safeText))
+                    )
+            ));
+        }
+
+        Map<String, Object> payload = Map.of("requests", requests);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(4000);
+        factory.setReadTimeout(20000);
+        RestTemplate batchRest = new RestTemplate(factory);
+
+        HttpEntity<String> entity = new HttpEntity<>(objectMapper.writeValueAsString(payload), headers);
+        ResponseEntity<String> response = batchRest.postForEntity(url, entity, String.class);
+
+        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+            JsonNode root = objectMapper.readTree(response.getBody());
+            JsonNode embeddingsNode = root.path("embeddings");
+            if (embeddingsNode.isArray() && embeddingsNode.size() == texts.size()) {
+                List<List<Double>> result = new ArrayList<>(texts.size());
+                for (JsonNode embNode : embeddingsNode) {
+                    JsonNode valuesNode = embNode.path("values");
+                    List<Double> raw = new ArrayList<>(EMBEDDING_DIMENSIONS);
+                    if (valuesNode.isArray()) {
+                        for (JsonNode val : valuesNode) {
+                            raw.add(val.asDouble());
+                        }
+                    }
+                    if (raw.size() >= EMBEDDING_DIMENSIONS) {
+                        result.add(normalizeVector(raw.subList(0, EMBEDDING_DIMENSIONS)));
+                    } else {
+                        result.add(generateZeroVector(EMBEDDING_DIMENSIONS));
+                    }
+                }
+                return result;
+            }
+        }
+        return null;
+    }
+
     private List<Double> callGeminiEmbeddingApi(String apiKey, String text) throws Exception {
         String model = getModelName();
         String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":embedContent?key=" + apiKey;
@@ -337,6 +433,9 @@ public class GeminiEmbeddingClient {
     }
 
     private String resolveGeminiApiKey() {
+        if ("DISABLED_IN_UNIT_TEST".equalsIgnoreCase(configuredGeminiKey)) {
+            return null;
+        }
         if (configuredGeminiKey != null && !configuredGeminiKey.isBlank()) {
             return configuredGeminiKey.trim();
         }

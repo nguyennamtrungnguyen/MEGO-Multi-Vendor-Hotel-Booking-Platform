@@ -79,6 +79,8 @@ class ApiGatewayTests {
                 .post("/api/chat/book")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken)
                 .header(JwtAuthenticationGlobalFilter.HEADER_USER_ID, "999999")
+                .header(JwtAuthenticationGlobalFilter.HEADER_USER_ROLE, "ADMIN")
+                .header(JwtAuthenticationGlobalFilter.HEADER_PARTNER_ID, "888888")
                 .header(JwtAuthenticationGlobalFilter.HEADER_INTERNAL_TOKEN, "spoofed-token")
                 .build();
         MockServerWebExchange exchange = MockServerWebExchange.from(request);
@@ -94,11 +96,128 @@ class ApiGatewayTests {
         assertThat(forwardedHeaders.get()).isNotNull();
         assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_ID)).isEqualTo("77");
         assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_ROLE)).isEqualTo("CUSTOMER");
+        assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_PARTNER_ID)).isNull();
         assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_EMAIL)).isEqualTo("customer77@mego.vn");
         assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_INTERNAL_TOKEN)).isNull();
         assertThat(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_REQUEST_ID)).isNotBlank();
         assertThat(exchange.getResponse().getHeaders().getFirst(JwtAuthenticationGlobalFilter.HEADER_REQUEST_ID))
                 .isEqualTo(forwardedHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_REQUEST_ID));
+    }
+
+    @Test
+    void shouldEnforceRoleBasedAccessControlOnChatAndVectorSyncEndpoints() {
+        String customerToken = buildToken(10L, "customer@mego.vn", "CUSTOMER");
+        String partnerToken = buildPartnerToken(20L, "partner@mego.vn", 205L);
+        String adminToken = buildToken(1L, "admin@mego.vn", "ADMIN");
+
+        // 1. /api/chat/book -> 401 no token, 403 PARTNER/ADMIN, allowed CUSTOMER
+        assertStatus(MockServerHttpRequest.post("/api/chat/book").build(), HttpStatus.UNAUTHORIZED);
+        assertStatus(MockServerHttpRequest.post("/api/chat/book")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + partnerToken).build(), HttpStatus.FORBIDDEN);
+        assertStatus(MockServerHttpRequest.post("/api/chat/book")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken).build(), HttpStatus.FORBIDDEN);
+        assertAllowed(MockServerHttpRequest.post("/api/chat/book")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken).build());
+
+        // 2. /api/hotels/vector-search/sync -> 401 no token, 403 CUSTOMER/PARTNER, allowed ADMIN
+        assertStatus(MockServerHttpRequest.post("/api/hotels/vector-search/sync").build(), HttpStatus.UNAUTHORIZED);
+        assertStatus(MockServerHttpRequest.post("/api/hotels/vector-search/sync")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken).build(), HttpStatus.FORBIDDEN);
+        assertStatus(MockServerHttpRequest.post("/api/hotels/vector-search/sync")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + partnerToken).build(), HttpStatus.FORBIDDEN);
+        assertAllowed(MockServerHttpRequest.post("/api/hotels/vector-search/sync")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken).build());
+
+        // 3. /api/chat/customer/** -> allowed anonymous (spoofed headers stripped), allowed CUSTOMER, 403 PARTNER/ADMIN
+        AtomicReference<HttpHeaders> anonHeaders = new AtomicReference<>();
+        MockServerWebExchange anonCustomerChat = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/chat/customer")
+                        .header(JwtAuthenticationGlobalFilter.HEADER_USER_ID, "1")
+                        .header(JwtAuthenticationGlobalFilter.HEADER_USER_ROLE, "ADMIN")
+                        .header(JwtAuthenticationGlobalFilter.HEADER_PARTNER_ID, "99")
+                        .build());
+        jwtFilter.filter(anonCustomerChat, ex -> {
+            anonHeaders.set(ex.getRequest().getHeaders());
+            return Mono.empty();
+        }).block();
+        assertThat(anonHeaders.get()).isNotNull();
+        assertThat(anonHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_ID)).isNull();
+        assertThat(anonHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_ROLE)).isNull();
+        assertThat(anonHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_PARTNER_ID)).isNull();
+
+        assertAllowed(MockServerHttpRequest.post("/api/chat/customer/message")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken).build());
+        assertStatus(MockServerHttpRequest.post("/api/chat/customer/message")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + partnerToken).build(), HttpStatus.FORBIDDEN);
+        assertStatus(MockServerHttpRequest.post("/api/chat/customer/message")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken).build(), HttpStatus.FORBIDDEN);
+
+        // 4. /api/chat/partner/** -> 401 no token, 403 CUSTOMER/ADMIN, allowed PARTNER with X-Partner-Id attached
+        assertStatus(MockServerHttpRequest.post("/api/chat/partner").build(), HttpStatus.UNAUTHORIZED);
+        assertStatus(MockServerHttpRequest.post("/api/chat/partner")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken).build(), HttpStatus.FORBIDDEN);
+        assertStatus(MockServerHttpRequest.post("/api/chat/partner")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken).build(), HttpStatus.FORBIDDEN);
+
+        AtomicReference<HttpHeaders> partnerHeaders = new AtomicReference<>();
+        MockServerWebExchange partnerChatEx = MockServerWebExchange.from(
+                MockServerHttpRequest.post("/api/chat/partner/ask")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + partnerToken)
+                        .header(JwtAuthenticationGlobalFilter.HEADER_PARTNER_ID, "999999")
+                        .build());
+        jwtFilter.filter(partnerChatEx, ex -> {
+            partnerHeaders.set(ex.getRequest().getHeaders());
+            return Mono.empty();
+        }).block();
+        assertThat(partnerHeaders.get()).isNotNull();
+        assertThat(partnerHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_ID)).isEqualTo("20");
+        assertThat(partnerHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_USER_ROLE)).isEqualTo("PARTNER");
+        assertThat(partnerHeaders.get().getFirst(JwtAuthenticationGlobalFilter.HEADER_PARTNER_ID)).isEqualTo("205");
+
+        // 5. /api/chat/admin/** -> 401 no token, 403 CUSTOMER/PARTNER, allowed ADMIN
+        assertStatus(MockServerHttpRequest.post("/api/chat/admin").build(), HttpStatus.UNAUTHORIZED);
+        assertStatus(MockServerHttpRequest.post("/api/chat/admin")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + customerToken).build(), HttpStatus.FORBIDDEN);
+        assertStatus(MockServerHttpRequest.post("/api/chat/admin")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + partnerToken).build(), HttpStatus.FORBIDDEN);
+        assertAllowed(MockServerHttpRequest.post("/api/chat/admin/insights")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken).build());
+    }
+
+    private void assertStatus(MockServerHttpRequest request, HttpStatus expectedStatus) {
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+        AtomicBoolean passed = new AtomicBoolean(false);
+        jwtFilter.filter(exchange, ex -> {
+            passed.set(true);
+            return Mono.empty();
+        }).block();
+        assertThat(passed.get()).isFalse();
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(expectedStatus);
+    }
+
+    private void assertAllowed(MockServerHttpRequest request) {
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+        AtomicBoolean passed = new AtomicBoolean(false);
+        jwtFilter.filter(exchange, ex -> {
+            passed.set(true);
+            return Mono.empty();
+        }).block();
+        assertThat(passed.get()).isTrue();
+    }
+
+    private String buildPartnerToken(Long userId, String email, Long partnerId) {
+        SecretKey key = Keys.hmacShaKeyFor(TEST_SECRET.getBytes(StandardCharsets.UTF_8));
+        return Jwts.builder()
+                .setSubject(String.valueOf(userId))
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + 60000))
+                .claim("userId", userId)
+                .claim("partnerId", partnerId)
+                .claim("email", email)
+                .claim("role", "PARTNER")
+                .claim("authorities", "ROLE_PARTNER")
+                .signWith(key)
+                .compact();
     }
 
     @Test

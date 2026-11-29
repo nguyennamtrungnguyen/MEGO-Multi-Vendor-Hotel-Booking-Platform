@@ -1,4 +1,4 @@
-import { Box, Button, Chip, Typography, useTheme } from "@mui/material";
+import { Box, Button, Chip, Typography } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import BoltIcon from "@mui/icons-material/Bolt";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
@@ -24,7 +24,6 @@ export default function ChatRoomCardItem({
   onStartQuickBook,
 }: ChatRoomCardItemProps) {
   const navigate = useNavigate();
-  const theme = useTheme();
   const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
 
   const detailUrl = `/hotels/${card.hotelId}/rooms/${card.roomId}`;
@@ -39,15 +38,15 @@ export default function ChatRoomCardItem({
         display: "flex",
         flexDirection: "column",
         borderRadius: "14px",
-        border: "1px solid #E2E8F0",
-        bgcolor: "#FFFFFF",
+        border: "1px solid var(--card-border, #E2E8F0)",
+        bgcolor: "var(--card-bg, #FFFFFF)",
         overflow: "hidden",
-        boxShadow: "0 4px 14px rgba(15, 23, 42, 0.06)",
+        boxShadow: "var(--card-shadow, 0 4px 14px rgba(15, 23, 42, 0.06))",
         transition: "transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease",
         "&:hover": {
           transform: "translateY(-1px)",
           boxShadow: "0 8px 20px rgba(22, 119, 255, 0.14)",
-          borderColor: theme.palette.primary.main,
+          borderColor: "#1677FF",
         },
       }}
     >
@@ -61,18 +60,18 @@ export default function ChatRoomCardItem({
           gap: 1,
           px: 1.35,
           py: 0.75,
-          bgcolor: "#F8FAFC",
-          borderBottom: "1px solid #F1F5F9",
+          bgcolor: "var(--bg-surface-secondary, #F8FAFC)",
+          borderBottom: "1px solid var(--card-border, #F1F5F9)",
           cursor: "pointer",
         }}
       >
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.6, minWidth: 0 }}>
-          <LocationOnOutlinedIcon sx={{ fontSize: 14, color: "primary.main", flexShrink: 0 }} />
+          <LocationOnOutlinedIcon sx={{ fontSize: 14, color: "#1677FF", flexShrink: 0 }} />
           <Typography
             sx={{
               fontWeight: 800,
               fontSize: "0.75rem",
-              color: "#0F172A",
+              color: "var(--text-primary, #0F172A)",
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
@@ -158,7 +157,7 @@ export default function ChatRoomCardItem({
                 fontWeight: 800,
                 fontSize: "0.9rem",
                 lineHeight: 1.25,
-                color: "#1E40AF",
+                color: "#1677FF",
                 display: "-webkit-box",
                 WebkitLineClamp: 1,
                 WebkitBoxOrient: "vertical",
@@ -176,7 +175,7 @@ export default function ChatRoomCardItem({
                 alignItems: "center",
                 gap: 0.85,
                 mt: 0.5,
-                color: "#475569",
+                color: "var(--text-secondary, #475569)",
                 fontSize: "0.72rem",
                 fontWeight: 600,
               }}
@@ -255,8 +254,8 @@ export default function ChatRoomCardItem({
           px: 1.25,
           pb: 1,
           pt: 0.65,
-          bgcolor: "#F8FAFC",
-          borderTop: "1px solid #F1F5F9",
+          bgcolor: "var(--bg-surface-secondary, #F8FAFC)",
+          borderTop: "1px solid var(--card-border, #F1F5F9)",
         }}
       >
         <Button
@@ -270,7 +269,14 @@ export default function ChatRoomCardItem({
             fontWeight: 700,
             py: 0.45,
             borderRadius: "8px",
-            bgcolor: "#FFFFFF",
+            bgcolor: "var(--card-bg, #FFFFFF)",
+            color: "var(--text-primary, #141C2B)",
+            borderColor: "var(--card-border, #E2E8F0)",
+            "&:hover": {
+              borderColor: "#1677FF",
+              color: "#1677FF",
+              bgcolor: "rgba(22, 119, 255, 0.06)",
+            },
           }}
         >
           Chi tiết & Đặt
@@ -300,6 +306,11 @@ export default function ChatRoomCardItem({
             py: 0.45,
             borderRadius: "8px",
             boxShadow: "none",
+            bgcolor: "#1677FF",
+            color: "#FFFFFF",
+            "&:hover": {
+              bgcolor: "#0F62D4",
+            },
           }}
         >
           {isAuthenticated ? "Đặt trên Chat" : "Đăng nhập để đặt"}

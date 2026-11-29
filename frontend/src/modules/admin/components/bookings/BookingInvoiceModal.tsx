@@ -95,9 +95,11 @@ export const BookingInvoiceModal: React.FC<BookingInvoiceModalProps> = ({
           {/* Header Banner: MeGo Branding & Organization Details */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border-b-2 border-slate-900/10 pb-6">
             <div className="flex items-center gap-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center font-black text-2xl shadow-md shrink-0">
-                M
-              </div>
+              <img
+                src="/assets/logo.png"
+                alt="MeGo"
+                className="w-14 h-14 rounded-2xl object-contain shrink-0 border border-slate-100 shadow-sm"
+              />
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-xl font-black text-slate-900 tracking-tight">MeGo Hospitality</span>

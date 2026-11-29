@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
+import { exportReviewsToExcel } from "../../../utils/excelExport";
 
 export type PartnerReportReason = "NOT_A_GUEST" | "OFFENSIVE" | "SPAM" | "WRONG_HOTEL" | "OTHER";
 
@@ -540,54 +541,46 @@ export const AdminReviewsPage: React.FC = () => {
     }
   };
 
-  // Xuất file CSV danh sách vi phạm thực tế
-  const handleExportCsv = () => {
+  // Xuất file Excel (.xlsx) danh sách vi phạm thực tế
+  const handleExportExcel = async () => {
     try {
-      const headers = [
-        "Mã Đánh Giá",
-        "Mã Đặt Phòng",
-        "Tên Khách Sạn",
-        "Địa Chỉ Khách Sạn",
-        "Khách Hàng",
-        "Email",
-        "Điểm Số",
-        "Lý Do Đối Tác Báo Cáo",
-        "Ngày Lưu Trú",
-        "Tổng Tiền",
-        "Nội Dung Đánh Giá",
-        "Lý Do Vi Phạm",
-        "Độ Tin Cậy AI",
-        "Trạng Thái"
-      ];
+      if (reviews.length === 0) {
+        toast.warning("Không có dữ liệu khiếu nại đánh giá nào để xuất!");
+        return;
+      }
+      const dataToExport = reviews.map((r) => ({
+        code: r.code,
+        bookingCode: r.bookingCode,
+        hotelName: r.hotelName,
+        hotelAddress: r.hotelAddress,
+        customerName: r.customerName,
+        customerEmail: r.customerEmail,
+        rating: r.rating,
+        reportCategoryLabel: PARTNER_REPORT_REASONS[r.reportCategory]?.label || r.reportCategory,
+        stayDates: r.stayDates,
+        stayPrice: r.stayPrice,
+        comment: r.comment,
+        violationsDetected: r.violationsDetected,
+        aiAnalysisConfidence: r.aiAnalysisConfidence,
+        statusLabel:
+          r.status === "pending"
+            ? "Chờ xử lý"
+            : r.status === "hidden"
+            ? "Đã ẩn"
+            : r.status === "dismissed"
+            ? "Đã bác bỏ"
+            : "Đã cảnh cáo",
+      }));
 
-      const rows = reviews.map((r) => [
-        `"${r.code}"`,
-        `"${r.bookingCode}"`,
-        `"${r.hotelName.replace(/"/g, '""')}"`,
-        `"${r.hotelAddress.replace(/"/g, '""')}"`,
-        `"${r.customerName.replace(/"/g, '""')}"`,
-        `"${r.customerEmail}"`,
-        r.rating.toFixed(1),
-        `"${PARTNER_REPORT_REASONS[r.reportCategory]?.label || r.reportCategory}"`,
-        `"${r.stayDates}"`,
-        `"${r.stayPrice}"`,
-        `"${r.comment.replace(/"/g, '""')}"`,
-        `"${r.violationsDetected.join("; ").replace(/"/g, '""')}"`,
-        `"${r.aiAnalysisConfidence}%"`,
-        `"${r.status === "pending" ? "Chờ xử lý" : r.status === "hidden" ? "Đã ẩn" : r.status === "dismissed" ? "Đã bác bỏ" : "Đã cảnh cáo"}"`
-      ]);
-
-      const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((row) => row.join(","))].join("\r\n");
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.setAttribute("href", url);
-      link.setAttribute("download", `mego_bao_cao_kiem_duyet_danh_gia_${new Date().toISOString().slice(0, 10)}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toast.success("✓ Đã xuất tệp báo cáo kiểm duyệt đánh giá (.csv) thành công!");
-    } catch {
+      const success = await exportReviewsToExcel({
+        reviews: dataToExport,
+        saveLocation: "downloads",
+      });
+      if (success) {
+        toast.success(`✓ Đã xuất tệp báo cáo kiểm duyệt đánh giá (.xlsx) với ${dataToExport.length} bản ghi thành công!`);
+      }
+    } catch (err) {
+      console.error("Lỗi xuất file Excel:", err);
       toast.error("Không thể xuất tệp báo cáo.");
     }
   };
@@ -620,11 +613,12 @@ export const AdminReviewsPage: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={handleExportCsv}
+            onClick={handleExportExcel}
             className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition-all flex items-center gap-1.5"
+            title="Tải file báo cáo Microsoft Excel (.xlsx) chuẩn về máy"
           >
             <span>📥</span>
-            <span>Xuất Báo cáo Khiếu nại (.csv)</span>
+            <span>Xuất Báo cáo Khiếu nại (.xlsx)</span>
           </button>
           <button
             type="button"

@@ -28,4 +28,7 @@ public class AuthResponse {
 
     /** Trạng thái duyệt hồ sơ đối tác (APPROVED / PENDING / REJECTED / SUSPENDED) nếu role là PARTNER. */
     private String approvalStatus;
+
+    /** URL ảnh đại diện của user. */
+    private String avatarUrl;
 }

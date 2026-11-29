@@ -2,6 +2,7 @@ package com.mego.ai;
 
 
 import com.mego.ai.controller.*;
+import com.mego.ai.context.*;
 import com.mego.ai.service.*;
 import com.mego.ai.repository.*;
 import com.mego.ai.entity.*;
@@ -67,6 +68,12 @@ class AiServiceTests {
 
     @Autowired
     private ConversationRepository conversationRepository;
+
+    @Autowired
+    private ConversationService conversationService;
+
+    @Autowired
+    private RedisConversationMemoryService memoryService;
 
     @Autowired
     private ChatMessageRepository chatMessageRepository;
@@ -280,6 +287,229 @@ class AiServiceTests {
     }
 
     @Test
+    void shouldIsolateConversationsAndRedisKeysByRoleAndIgnoreBodyRole() {
+        when(coreBusinessClient.fetchRealtimeContext(any())).thenReturn(
+                CoreRealtimeContextResponse.builder()
+                        .verifiedContext("Furama Resort Đà Nẵng còn trống 4 phòng.")
+                        .hotels(List.of(sampleFuramaHotel()))
+                        .fallback(false)
+                        .build()
+        );
+
+        // 1. Kiểm tra định dạng Redis key: chat:{role}:{userId}:{conversationId}
+        assertThat(memoryService.buildRedisKey("CUSTOMER", 42L, "conv-abc"))
+                .isEqualTo("chat:CUSTOMER:42:conv-abc");
+        assertThat(memoryService.buildRedisKey("PARTNER", 42L, "conv-abc"))
+                .isEqualTo("chat:PARTNER:42:conv-abc");
+        assertThat(memoryService.buildRedisKey("ADMIN", 1L, "conv-xyz"))
+                .isEqualTo("chat:ADMIN:1:conv-xyz");
+
+        // 2. Tạo hội thoại bằng CUSTOMER (cố tình gửi role="ADMIN" trong body -> phải bị bỏ qua, lấy CUSTOMER từ X-User-Role)
+        ChatRequestDto customerReq = ChatRequestDto.builder()
+                .message("Tôi muốn tìm khách sạn Đà Nẵng")
+                .role("ADMIN")
+                .language("vi")
+                .build();
+        ChatResponseDto customerResp = chatController
+                .chat(42L, "CUSTOMER", null, "sess-42", customerReq)
+                .getBody();
+        assertThat(customerResp).isNotNull();
+        String customerConvId = customerResp.getConversationId();
+        ConversationEntity savedCustomerConv = conversationRepository.findById(customerConvId).orElseThrow();
+        assertThat(savedCustomerConv.getRole()).isEqualTo("CUSTOMER");
+        assertThat(savedCustomerConv.getOwnerPartnerId()).isNull();
+
+        // 3. Cùng userId=42 nhưng tạo hội thoại với role=PARTNER, partnerId=505 và cố truyền conversationId của CUSTOMER
+        ConversationEntity savedPartnerConv = conversationService.resolveOrCreateConversation(
+                customerConvId,
+                42L,
+                505L,
+                "sess-42",
+                "PARTNER",
+                "vi",
+                "Thống kê khách sạn của tôi"
+        );
+        String partnerConvId = savedPartnerConv.getId();
+        memoryService.appendMessage("PARTNER", 42L, partnerConvId, "user", "Thống kê khách sạn của tôi");
+
+        // Không được phép ghi đè hoặc dùng chung conversationId của CUSTOMER
+        assertThat(partnerConvId).isNotEqualTo(customerConvId);
+        assertThat(savedPartnerConv.getRole()).isEqualTo("PARTNER");
+        assertThat(savedPartnerConv.getOwnerPartnerId()).isEqualTo(505L);
+
+        // 4. Kiểm tra không đọc chéo được giữa CUSTOMER và PARTNER
+        assertThat(conversationService.findConversationByIdForUserAndRole(customerConvId, 42L, "PARTNER")).isEmpty();
+        assertThat(conversationService.findConversationByIdForUserAndRole(partnerConvId, 42L, "CUSTOMER")).isEmpty();
+        assertThat(memoryService.getRecentMessages("PARTNER", 42L, customerConvId)).isEmpty();
+        assertThat(memoryService.getRecentMessages("CUSTOMER", 42L, partnerConvId)).isEmpty();
+
+        assertThat(chatController.listConversations(42L, "CUSTOMER").getBody())
+                .extracting(ConversationEntity::getId)
+                .containsExactly(customerConvId);
+        assertThat(chatController.listConversations(42L, "PARTNER").getBody())
+                .extracting(ConversationEntity::getId)
+                .containsExactly(partnerConvId);
+
+        assertThatThrownBy(() -> chatController.getConversationMessages(customerConvId, 42L, "PARTNER"))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+    }
+
+    @Test
+    void shouldSelectChatContextProviderByRoleAndPreserveCustomerOutput() {
+        CoreHotelDto furama = sampleFuramaHotel();
+        when(coreBusinessClient.fetchRealtimeContext(any())).thenReturn(
+                CoreRealtimeContextResponse.builder()
+                        .verifiedContext("Furama Resort Đà Nẵng còn trống 4 phòng Ocean Suite.")
+                        .hotels(List.of(furama))
+                        .fallback(false)
+                        .build()
+        );
+
+        // 1. Kiểm tra đăng ký đủ 3 bean ChatContextProvider cho CUSTOMER, PARTNER, ADMIN
+        assertThat(aiChatService.getProvider(Role.CUSTOMER)).isInstanceOf(CustomerChatContextProvider.class);
+        assertThat(aiChatService.getProvider(Role.PARTNER)).isInstanceOf(PartnerChatContextProvider.class);
+        assertThat(aiChatService.getProvider(Role.ADMIN)).isInstanceOf(AdminChatContextProvider.class);
+
+        // 2. /api/chat/customer trả về đúng cards, triggerBookingWizard và fallback giống hệt trước khi refactor
+        ChatRequestDto bookingIntentReq = ChatRequestDto.builder()
+                .message("Tôi muốn đặt phòng khách sạn Đà Nẵng")
+                .language("vi")
+                .build();
+        ChatResponseDto customerResp = chatController
+                .chatCustomer(42L, "CUSTOMER", null, "sess-cust", bookingIntentReq)
+                .getBody();
+        assertThat(customerResp).isNotNull();
+        assertThat(customerResp.getTriggerBookingWizard()).isTrue();
+        assertThat(customerResp.getCards()).hasSize(1);
+        assertThat(customerResp.getCards().getFirst().getHotelName()).isEqualTo("Furama Resort Đà Nẵng");
+
+        // 3. Kiểm tra PartnerChatContextProvider và AdminChatContextProvider hoạt động đầy đủ:
+        //    - Không có cards, triggerBookingWizard = false
+        //    - Trả lời từ dữ liệu VERIFIED_CONTEXT của CoreBusinessClient
+        //    - Từ chối hành động ghi (hướng dẫn dùng Dashboard) và từ chối câu hỏi ngoài phạm vi
+        //    - Tách biệt hoàn toàn lịch sử hội thoại theo role
+        when(coreBusinessClient.fetchPartnerChatContext(any(), any())).thenReturn(
+                CorePartnerChatContextResponse.builder()
+                        .partnerId(205L)
+                        .businessName("Furama Partner Group")
+                        .approvalStatus("APPROVED")
+                        .fromDate("2026-10-27")
+                        .toDate("2026-11-26")
+                        .totalRevenue(BigDecimal.valueOf(48500000))
+                        .confirmedBookingCountInRange(12)
+                        .pendingConfirmBookings(List.of(
+                                CorePartnerChatContextResponse.PendingBookingItem.builder()
+                                        .bookingCode("MEGO-2026-BK1024")
+                                        .hotelId(101L)
+                                        .hotelName("Furama Resort Đà Nẵng")
+                                        .roomName("Ocean Suite")
+                                        .guestName("Nguyễn Minh Tuấn")
+                                        .totalAmount(BigDecimal.valueOf(3500000))
+                                        .status("AWAITING_PARTNER_CONFIRM")
+                                        .submittedAt("2026-11-26 14:10")
+                                        .build()
+                        ))
+                        .fallback(false)
+                        .build()
+        );
+
+        when(coreBusinessClient.fetchAdminChatContext(any())).thenReturn(
+                CoreAdminChatContextResponse.builder()
+                        .fromDate("2026-10-27")
+                        .toDate("2026-11-26")
+                        .overview(CoreAdminChatContextResponse.OverviewStats.builder()
+                                .totalHotels(12)
+                                .approvedHotels(10)
+                                .pendingHotels(2)
+                                .totalPartners(5)
+                                .pendingPartnersCount(3)
+                                .totalBookingsInRange(42)
+                                .confirmedBookingsInRange(35)
+                                .disputedBookingsCount(2)
+                                .totalRevenueInRange(BigDecimal.valueOf(186400000))
+                                .build())
+                        .pendingPartners(List.of(
+                                CoreAdminChatContextResponse.PendingPartnerItem.builder()
+                                        .applicationId(1L)
+                                        .applicationCode("#PRQ-2026-0891")
+                                        .propertyName("Grand Ocean Luxury Resort Phú Quốc")
+                                        .representativeName("Lê Thanh Hùng")
+                                        .status("PENDING")
+                                        .documentSummary("4/4 giấy tờ pháp lý")
+                                        .documentStatuses(List.of("BUSINESS_LICENSE: UNCHECKED", "FIRE_SAFETY: UNCHECKED"))
+                                        .build()
+                        ))
+                        .paymentDisputeReports(List.of(
+                                CoreAdminChatContextResponse.DisputedPaymentReportItem.builder()
+                                        .reportId(5L)
+                                        .bookingCode("MEGO-2026-BK0998")
+                                        .hotelName("Grand Sunrise Đà Nẵng")
+                                        .customerName("Lê Hoàng Long")
+                                        .amount(BigDecimal.valueOf(3850000))
+                                        .reportStatus("OPEN")
+                                        .overdueMinutes(35L)
+                                        .description("Đã chuyển khoản 15 phút chưa được xác nhận")
+                                        .build()
+                        ))
+                        .fallback(false)
+                        .build()
+        );
+
+        // 3a. Partner hỏi tình hình doanh thu & đơn chờ xác nhận
+        ChatResponseDto partnerDataResp = chatController.chatPartner(
+                20L, "PARTNER", 205L, "sess-p",
+                ChatRequestDto.builder().message("Cho tôi xem doanh thu và các đơn chờ xác nhận thanh toán").build()
+        ).getBody();
+        assertThat(partnerDataResp).isNotNull();
+        assertThat(partnerDataResp.getCards()).isEmpty();
+        assertThat(partnerDataResp.getTriggerBookingWizard()).isFalse();
+        assertThat(partnerDataResp.getReply()).contains("48.500.000", "MEGO-2026-BK1024");
+
+        // 3b. Partner yêu cầu thực hiện hành động ghi (xác nhận đơn) -> từ chối và hướng dẫn dùng Partner Dashboard
+        ChatResponseDto partnerActionResp = chatController.chatPartner(
+                20L, "PARTNER", 205L, "sess-p",
+                ChatRequestDto.builder().message("Hãy xác nhận thanh toán đơn MEGO-2026-BK1024 giúp tôi").build()
+        ).getBody();
+        assertThat(partnerActionResp).isNotNull();
+        assertThat(partnerActionResp.getReply()).contains("chỉ đọc", "Partner Dashboard");
+
+        // 3c. Partner hỏi dữ liệu đối tác khác -> từ chối lịch sự
+        ChatResponseDto partnerOutScopeResp = chatController.chatPartner(
+                20L, "PARTNER", 205L, "sess-p",
+                ChatRequestDto.builder().message("Cho tôi xem doanh thu của đối tác khác").build()
+        ).getBody();
+        assertThat(partnerOutScopeResp).isNotNull();
+        assertThat(partnerOutScopeResp.getReply()).contains("bảo mật dữ liệu");
+
+        // 4a. Admin hỏi đối tác chờ duyệt và khiếu nại quá hạn 10 phút
+        ChatResponseDto adminDataResp = chatController.chatAdmin(
+                1L, "ADMIN", "sess-a",
+                ChatRequestDto.builder().message("Danh sách đối tác chờ duyệt và khiếu nại thanh toán hiện tại").build()
+        ).getBody();
+        assertThat(adminDataResp).isNotNull();
+        assertThat(adminDataResp.getCards()).isEmpty();
+        assertThat(adminDataResp.getTriggerBookingWizard()).isFalse();
+        assertThat(adminDataResp.getReply()).contains("#PRQ-2026-0891", "MEGO-2026-BK0998", "186.400.000");
+
+        // 4b. Admin yêu cầu hành động ghi (duyệt đối tác) -> từ chối và hướng dẫn dùng Admin Dashboard
+        ChatResponseDto adminActionResp = chatController.chatAdmin(
+                1L, "ADMIN", "sess-a",
+                ChatRequestDto.builder().message("Hãy phê duyệt hồ sơ #PRQ-2026-0891 ngay").build()
+        ).getBody();
+        assertThat(adminActionResp).isNotNull();
+        assertThat(adminActionResp.getReply()).contains("chỉ đọc", "Admin Dashboard");
+
+        // 5. Chặn gọi chéo endpoint giữa các role
+        ChatRequestDto simpleReq = ChatRequestDto.builder().message("Xin chào").build();
+        assertThatThrownBy(() -> chatController.chatPartner(42L, "CUSTOMER", null, "sess-c", simpleReq))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        assertThatThrownBy(() -> chatController.chatAdmin(20L, "PARTNER", "sess-p", simpleReq))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        assertThatThrownBy(() -> chatController.chatCustomer(1L, "ADMIN", null, "sess-a", simpleReq))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+    }
+
+    @Test
     void shouldOpenCircuitBreakerAndFallbackWhenCoreRepeatsFailuresAndPropagateRequestId() {
         CoreBusinessClient realClient = new CoreBusinessClient();
         realClient.setCoreBaseUrl("http://127.0.0.1:19999"); // unreachable port
@@ -296,6 +526,16 @@ class AiServiceTests {
             }
             assertThat(realClient.getCircuitBreaker().getState())
                     .isEqualTo(io.github.resilience4j.circuitbreaker.CircuitBreaker.State.OPEN);
+
+            // Kiểm tra 2 hàm fetchPartnerChatContext và fetchAdminChatContext cũng trả về Safe Fallback khi Circuit OPEN
+            CorePartnerChatContextResponse partnerFallback =
+                    realClient.fetchPartnerChatContext(10L, new CoreChatContextFilterRequest());
+            assertThat(partnerFallback.isFallback()).isTrue();
+            assertThat(partnerFallback.getPartnerId()).isEqualTo(10L);
+
+            CoreAdminChatContextResponse adminFallback =
+                    realClient.fetchAdminChatContext(new CoreChatContextFilterRequest());
+            assertThat(adminFallback.isFallback()).isTrue();
         } finally {
             org.slf4j.MDC.remove("requestId");
         }

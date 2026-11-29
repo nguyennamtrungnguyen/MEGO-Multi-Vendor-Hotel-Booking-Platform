@@ -114,6 +114,15 @@ public class Booking extends BaseEntity {
     @Column(name = "guest_name", length = 150)
     private String guestName;
 
+    @Column(name = "guest_phone", length = 30)
+    private String guestPhone;
+
+    @Column(name = "guest_citizen_id", length = 20)
+    private String guestCitizenId;
+
+    @Column(name = "contact_citizen_id", length = 20)
+    private String contactCitizenId;
+
     @Column(name = "special_request", columnDefinition = "TEXT")
     private String specialRequest;
 

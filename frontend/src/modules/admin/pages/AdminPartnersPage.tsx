@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import adminApi from "../services/adminApi";
 import { toast } from "react-toastify";
 import { VerificationChecklist } from "../components/verification";
+import { exportPartnersToExcel } from "../../../utils/excelExport";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -1092,48 +1093,35 @@ export const AdminPartnersPage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Export CSV Report
-  const handleExportReport = () => {
+  // Export Excel Report (.xlsx)
+  const handleExportReport = async () => {
     try {
-      const headers = [
-        "Mã hồ sơ",
-        "Tên đối tác",
-        "Người đại diện",
-        "Mã số thuế",
-        "Số điện thoại",
-        "Email",
-        "Khu vực",
-        "Loại hình",
-        "Ngày đăng ký",
-        "Trạng thái",
-      ];
-      const rows = applications.map((a) => [
-        a.code,
-        `"${a.companyName.replace(/"/g, '""')}"`,
-        `"${a.repName}"`,
-        `'${a.taxCode}`,
-        `'${a.phone}`,
-        a.email,
-        `"${a.province}"`,
-        `"${a.businessType}"`,
-        a.submittedAt,
-        a.statusLabel,
-      ]);
+      if (applications.length === 0) {
+        toast.warning("Không có hồ sơ đối tác nào để xuất báo cáo!");
+        return;
+      }
+      const partnerData = applications.map((a) => ({
+        code: a.code,
+        companyName: a.companyName,
+        repName: a.repName,
+        taxCode: a.taxCode,
+        phone: a.phone,
+        email: a.email,
+        province: a.province,
+        businessType: a.businessType,
+        submittedAt: a.submittedAt,
+        statusLabel: a.statusLabel,
+      }));
 
-      const csvContent =
-        "\uFEFF" + [headers.join(","), ...rows.map((e) => e.join(","))].join("\r\n");
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `Bao_Cao_Ho_So_Doi_Tac_MeGo_${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      toast.success("Đã xuất danh sách hồ sơ đối tác ra file CSV thành công!");
-    } catch {
-      toast.error("Không thể xuất báo cáo.");
+      const success = await exportPartnersToExcel({
+        partners: partnerData,
+      });
+      if (success) {
+        toast.success(`Đã xuất báo cáo Excel (.xlsx) danh sách ${partnerData.length} hồ sơ đối tác thành công!`);
+      }
+    } catch (err) {
+      console.error("Lỗi xuất file Excel hồ sơ đối tác:", err);
+      toast.error("Không thể xuất báo cáo Excel lúc này.");
     }
   };
 
@@ -2429,9 +2417,10 @@ export const AdminPartnersPage: React.FC = () => {
             type="button"
             onClick={handleExportReport}
             className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-2xs transition-colors flex items-center gap-1.5"
+            title="Tải file báo cáo Microsoft Excel (.xlsx) chuẩn về máy"
           >
             <span>📥</span>
-            <span>Xuất báo cáo</span>
+            <span>Xuất báo cáo (.xlsx)</span>
           </button>
 
           <button

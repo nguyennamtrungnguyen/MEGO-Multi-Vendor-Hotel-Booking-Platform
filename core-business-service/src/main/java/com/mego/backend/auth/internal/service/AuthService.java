@@ -153,6 +153,7 @@ public class AuthService {
                 .role(user.getRole())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
+                .avatarUrl(user.getAvatarUrl())
                 // Đối tác vừa đăng ký xác minh OTP: frontend cần trạng thái duyệt để đưa về trang theo dõi hồ sơ
                 .approvalStatus(partnerApprovalStatus(user))
                 .build();
@@ -244,6 +245,7 @@ public class AuthService {
                 .role(user.getRole())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
+                .avatarUrl(user.getAvatarUrl())
                 .approvalStatus(approvalStatus)
                 .build();
     }

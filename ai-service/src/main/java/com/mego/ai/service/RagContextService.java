@@ -92,13 +92,25 @@ public class RagContextService {
             return List.of();
         }
         List<Double> queryVector = embeddingClient.embedQueryWithCache(query);
-        int candidateLimit = Math.max(limit * 4, 16);
-        List<PgHotelVectorDao.VectorChunkSearchResult> hits =
-                pgHotelVectorDao.searchSimilar(queryVector, candidateLimit, 0.03);
+        int candidateLimit = Math.max(limit * 4, 20);
+        String targetCity = detectCityFromQuery(query);
+
+        List<PgHotelVectorDao.VectorChunkSearchResult> hits = List.of();
+        if (targetCity != null) {
+            hits = pgHotelVectorDao.searchSimilarByCity(queryVector, targetCity, candidateLimit, 0.01);
+        }
+        if (hits.isEmpty()) {
+            hits = pgHotelVectorDao.searchSimilar(queryVector, candidateLimit, 0.03);
+        }
 
         if (hits.isEmpty() && pgHotelVectorDao.count() == 0) {
             hotelVectorSyncService.backfillAllHotelsFromCore();
-            hits = pgHotelVectorDao.searchSimilar(queryVector, candidateLimit, 0.03);
+            if (targetCity != null) {
+                hits = pgHotelVectorDao.searchSimilarByCity(queryVector, targetCity, candidateLimit, 0.01);
+            }
+            if (hits.isEmpty()) {
+                hits = pgHotelVectorDao.searchSimilar(queryVector, candidateLimit, 0.03);
+            }
         }
 
         return hits.stream()
@@ -107,6 +119,43 @@ public class RagContextService {
                 .distinct()
                 .limit(Math.max(1, limit))
                 .toList();
+    }
+
+    public static String detectCityFromQuery(String query) {
+        if (query == null || query.isBlank()) return null;
+        String norm = java.text.Normalizer.normalize(query, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .replace('đ', 'd')
+                .replace('Đ', 'D')
+                .toLowerCase(Locale.ROOT);
+
+        if (norm.contains("da lat") || norm.contains("dalat") || norm.contains("lam dong")
+                || norm.contains("tuyen lam") || norm.contains("xuan huong")) {
+            return "Đà Lạt";
+        }
+        if (norm.contains("da nang") || norm.contains("danang") || norm.contains("my khe")
+                || norm.contains("son tra") || norm.contains("hai chau")) {
+            return "Đà Nẵng";
+        }
+        if (norm.contains("nha trang") || norm.contains("nhatrang") || norm.contains("khanh hoa")) {
+            return "Nha Trang";
+        }
+        if (norm.contains("phu quoc") || norm.contains("phuquoc") || norm.contains("kien giang")) {
+            return "Phú Quốc";
+        }
+        if (norm.contains("ha noi") || norm.contains("hanoi") || norm.contains("hoan kiem") || norm.contains("tay ho")) {
+            return "Hà Nội";
+        }
+        if (norm.contains("ho chi minh") || norm.contains("sai gon") || norm.contains("saigon") || norm.contains("tphcm")) {
+            return "Hồ Chí Minh";
+        }
+        if (norm.contains("hoi an") || norm.contains("hoian")) {
+            return "Hội An";
+        }
+        if (norm.contains("vung tau") || norm.contains("vungtau") || norm.contains("ba ria")) {
+            return "Vũng Tàu";
+        }
+        return null;
     }
 
     private List<CoreHotelDto> synthesizeHotelsFromVectorChunks(

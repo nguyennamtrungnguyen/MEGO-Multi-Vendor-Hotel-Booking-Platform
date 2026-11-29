@@ -1,5 +1,6 @@
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import type { RoomSelection } from "../types/customer.types";
 import { formatVnd } from "../utils/formatters";
 
@@ -43,7 +44,9 @@ const BookingSummary = ({
   isExpired,
   isSaving,
   readOnly = false,
-}: BookingSummaryProps) => (
+}: BookingSummaryProps) => {
+  const { t } = useTranslation();
+  return (
   <aside className="h-fit overflow-hidden rounded-2xl border border-[#e6ebf5] bg-white shadow-[0_8px_24px_rgba(30,60,120,0.12)] lg:sticky lg:top-4">
     <img
       src={room.hotelImageUrl}
@@ -53,9 +56,9 @@ const BookingSummary = ({
     <div className="p-4 sm:p-5">
       <div className="flex items-center justify-between gap-2">
         <span className="rounded-md bg-[#fff4d6] px-2 py-1 text-[9px] font-bold text-[#a47716]">
-          ★ 5 SAO · LUXURY RESORT
+          {t("booking.summary.badge5Star")}
         </span>
-        <span className="text-[9px] font-semibold text-[#1677ff]">Đã chọn</span>
+        <span className="text-[9px] font-semibold text-[#1677ff]">{t("booking.summary.selected")}</span>
       </div>
       <h2 className="mt-2 text-base font-extrabold leading-tight text-[#26344f]">
         {room.hotelName}
@@ -65,47 +68,50 @@ const BookingSummary = ({
       </p>
       <div className="my-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[#e4eaf6] bg-[#e4eaf6] text-[10px]">
         <span className="bg-[#f4f7ff] px-3 py-2.5 text-slate-500">
-          NHẬN PHÒNG
+          {t("booking.summary.checkIn")}
           <br />
           <b className="mt-0.5 block text-[11px] text-[#33415c]">{checkIn}</b>
         </span>
         <span className="bg-[#f4f7ff] px-3 py-2.5 text-slate-500">
-          TRẢ PHÒNG
+          {t("booking.summary.checkOut")}
           <br />
           <b className="mt-0.5 block text-[11px] text-[#33415c]">{checkOut}</b>
         </span>
       </div>
       <p className="mb-3 text-[11px] font-semibold text-[#52617d]">
-        {numberOfNights} đêm · {numberOfRooms} phòng · {numberOfGuests} khách
+        {t("booking.summary.nightsRoomsGuests", {
+          nights: numberOfNights,
+          rooms: numberOfRooms,
+          guests: numberOfGuests,
+        })}
       </p>
       <div className="rounded-xl border border-[#dce6fb] bg-[#f1f5ff] p-3.5 text-xs">
         <b className="text-[#33415c]">{room.roomName}</b>
         <p className="mt-2 text-[10px] text-slate-500">
-          ✓ Đã bao gồm tiện nghi phòng
+          {t("booking.summary.amenitiesIncluded")}
         </p>
         <p className="mt-1 text-[10px] leading-relaxed text-emerald-600">
-          ✓ {room.freeCancellation ? "Miễn phí hủy" : "Theo chính sách khách sạn"}
+          ✓ {room.freeCancellation ? t("booking.summary.freeCancellation") : t("booking.summary.hotelPolicy")}
         </p>
       </div>
       <div className="space-y-2.5 border-b border-slate-100 py-4 text-[11px] text-slate-600">
-        <SummaryLine label={`Giá phòng (${numberOfNights} đêm)`} amount={roomTotal} />
-        <SummaryLine label="Thuế và phí" amount={vat} />
+        <SummaryLine label={t("booking.summary.roomPrice", { nights: numberOfNights })} amount={roomTotal} />
+        <SummaryLine label={t("booking.summary.taxesAndFees")} amount={vat} />
         {promotionDiscount > 0 && (
-          <SummaryLine label="Mã ưu đãi" amount={-promotionDiscount} />
+          <SummaryLine label={t("booking.summary.promoCode")} amount={-promotionDiscount} />
         )}
         {pointsDiscount > 0 && (
-          <SummaryLine label="MeGo Club Points" amount={-pointsDiscount} />
+          <SummaryLine label={t("booking.summary.megoClubPoints")} amount={-pointsDiscount} />
         )}
       </div>
       <div className="flex items-end justify-between gap-3 py-4">
         <span className="text-[10px] font-bold leading-relaxed text-slate-500">
-          TỔNG TIỀN THANH TOÁN
+          {t("booking.summary.totalPayment")}
           <br />
-          <small className="font-normal">Đã bao gồm thuế và phí</small>
+          <small className="font-normal">{t("booking.summary.taxesIncluded")}</small>
         </span>
         <strong className="text-right text-xl font-extrabold text-[#1677ff]">
           {formatVnd(total)}
-          <small className="ml-1 text-xs">VND</small>
         </strong>
       </div>
       {!readOnly && (
@@ -116,12 +122,12 @@ const BookingSummary = ({
             onChange={(event) => onAgreeChange(event.target.checked)}
             className="mt-0.5 accent-blue-600"
           />
-          Tôi đồng ý với{" "}
+          {t("booking.summary.agreePrefix")}{" "}
           <Link
             to="/policies/terms"
             className="font-semibold text-[#1769ed] underline underline-offset-2 hover:text-[#1255bd]"
           >
-            chính sách đặt và hủy phòng
+            {t("booking.summary.agreeLink")}
           </Link>
           .
         </label>
@@ -139,18 +145,19 @@ const BookingSummary = ({
           className="mt-3 w-full rounded-lg bg-[#1769ed] px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
         >
           {isExpired
-            ? "Đã hết thời gian giữ phòng"
+            ? t("booking.summary.expiredBtn")
             : isSaving
-              ? "Đang tạo đơn…"
-              : "Tiếp tục Thanh toán →"}
+              ? t("booking.summary.creatingBtn")
+              : t("booking.summary.continueBtn")}
         </button>
       )}
       <p className="mt-3 flex items-center justify-center gap-1 text-center text-[10px] text-slate-500">
-        <LockOutlinedIcon sx={{ fontSize: 12 }} /> Thanh toán an toàn và bảo mật
+        <LockOutlinedIcon sx={{ fontSize: 12 }} /> {t("booking.summary.securePayment")}
       </p>
     </div>
   </aside>
-);
+  );
+};
 
 function SummaryLine({ label, amount }: { label: string; amount: number }) {
   return (

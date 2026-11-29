@@ -45,14 +45,25 @@ public class HotelVectorSearchService {
         // 1. Tạo vector 768 chiều cho truy vấn (ưu tiên đọc từ Redis cache)
         List<Double> queryVector = embeddingClient.embedQueryWithCache(query);
 
-        // 2. Tìm kiếm Cosine Similarity trên bảng `hotel_vector_chunks` (pgvector)
-        List<PgHotelVectorDao.VectorChunkSearchResult> searchResults =
-                pgHotelVectorDao.searchSimilar(queryVector, maxResults * 4, threshold);
+        // 2. Tìm kiếm Cosine Similarity trên bảng `hotel_vector_chunks` (pgvector), ưu tiên địa danh nếu có trong câu hỏi
+        String targetCity = RagContextService.detectCityFromQuery(query);
+        List<PgHotelVectorDao.VectorChunkSearchResult> searchResults = List.of();
+        if (targetCity != null) {
+            searchResults = pgHotelVectorDao.searchSimilarByCity(queryVector, targetCity, maxResults * 4, Math.min(threshold, 0.02));
+        }
+        if (searchResults.isEmpty()) {
+            searchResults = pgHotelVectorDao.searchSimilar(queryVector, maxResults * 4, threshold);
+        }
 
         if (searchResults.isEmpty() && pgHotelVectorDao.count() == 0) {
-            log.info("[HotelVectorSearchService] Bảng `hotel_vector_chunks` rỗng, tiến hành đồng bộ có throttle từ Core...");
+            log.info("[HotelVectorSearchService] Bảng `hotel_vector_chunks` rỗng, tiến hành đồng bộ từ Core...");
             hotelVectorSyncService.backfillAllHotelsFromCore();
-            searchResults = pgHotelVectorDao.searchSimilar(queryVector, maxResults * 4, threshold);
+            if (targetCity != null) {
+                searchResults = pgHotelVectorDao.searchSimilarByCity(queryVector, targetCity, maxResults * 4, Math.min(threshold, 0.02));
+            }
+            if (searchResults.isEmpty()) {
+                searchResults = pgHotelVectorDao.searchSimilar(queryVector, maxResults * 4, threshold);
+            }
         }
 
         if (searchResults.isEmpty()) {
@@ -74,10 +85,11 @@ public class HotelVectorSearchService {
         List<Map.Entry<Long, Double>> sortedHotels = new ArrayList<>(maxSimByHotel.entrySet());
         sortedHotels.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
 
-        // 4. Lấy thông tin chi tiết từ Core (có fallback an toàn sang metadata trong pgvector nếu Core chậm/lỗi)
+        // 4. Lấy thông tin chi tiết từ Core (chỉ trả khách sạn đang active & APPROVED; không trả bản ghi đã xóa/ẩn)
         Map<Long, CoreHotelDto> coreHotelMap = coreBusinessClient.fetchAllHotels().stream()
                 .filter(h -> h.getId() != null)
                 .collect(Collectors.toMap(CoreHotelDto::getId, h -> h, (a, b) -> a));
+        boolean coreAvailable = !coreHotelMap.isEmpty();
 
         double topSim = sortedHotels.isEmpty() ? 1.0 : Math.max(0.01, sortedHotels.getFirst().getValue());
 
@@ -89,6 +101,14 @@ public class HotelVectorSearchService {
             List<PgHotelVectorDao.VectorChunkSearchResult> matchedChunks =
                     chunksByHotel.getOrDefault(hotelId, List.of());
             CoreHotelDto coreHotel = coreHotelMap.get(hotelId);
+            if (coreAvailable && coreHotel == null) {
+                // Khách sạn đã bị xóa, khóa hoặc chưa duyệt trên Core -> bỏ qua và dọn vector cũ
+                try {
+                    pgHotelVectorDao.deleteByHotelId(hotelId);
+                } catch (Exception ignored) {
+                }
+                continue;
+            }
 
             HotelSummaryDto dto = (coreHotel != null)
                     ? mapCoreHotelToSummaryDto(coreHotel)

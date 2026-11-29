@@ -41,7 +41,8 @@ export default function ChatInput({ disabled, onSend }: ChatInputProps) {
           alignItems: "flex-end",
           gap: theme.spacing(1),
           padding: theme.spacing(1.25),
-          borderTop: `1px solid ${theme.palette.divider}`,
+          backgroundColor: "var(--card-bg, #FFFFFF)",
+          borderTop: "1px solid var(--card-border, #E2E8F0)",
         }}
       >
         <TextField
@@ -58,8 +59,16 @@ export default function ChatInput({ disabled, onSend }: ChatInputProps) {
           aria-label={t("chat.inputLabel")}
           slotProps={{ htmlInput: { "aria-label": t("chat.inputLabel") } }}
           sx={{
-            "& .MuiOutlinedInput-root": { borderRadius: "12px", p: 1.25 },
-            "& .MuiInputBase-input": { p: 0, lineHeight: 1.5 },
+            "& .MuiOutlinedInput-root": {
+              borderRadius: "12px",
+              p: 1.25,
+              bgcolor: "var(--bg-surface-secondary, #F8FAFC)",
+              color: "var(--text-primary, #141C2B)",
+              "& fieldset": { borderColor: "var(--card-border, #E2E8F0)" },
+              "&:hover fieldset": { borderColor: "#1677FF" },
+              "&.Mui-focused fieldset": { borderColor: "#1677FF", borderWidth: "1.5px" },
+            },
+            "& .MuiInputBase-input": { p: 0, lineHeight: 1.5, color: "var(--text-primary, #141C2B)" },
           }}
         />
         <Tooltip title={t("chat.send")}>
@@ -73,7 +82,16 @@ export default function ChatInput({ disabled, onSend }: ChatInputProps) {
                 width: 42,
                 height: 42,
                 flex: "0 0 auto",
-                "&.Mui-focusVisible": { outline: `3px solid ${theme.palette.primary.dark}` },
+                bgcolor: value.trim() && !disabled ? "#1677FF" : "var(--bg-surface-secondary, #F1F5F9)",
+                color: value.trim() && !disabled ? "#FFFFFF" : "var(--text-muted, #94A3B8)",
+                "&:hover": {
+                  bgcolor: value.trim() && !disabled ? "#0F62D4" : "var(--bg-surface-hover, #E2E8F0)",
+                },
+                "&.Mui-disabled": {
+                  bgcolor: "var(--bg-surface-secondary, #F1F5F9)",
+                  color: "var(--text-muted, #94A3B8)",
+                },
+                "&.Mui-focusVisible": { outline: "3px solid #1677FF" },
               }}
             >
               <SendIcon fontSize="small" />

@@ -20,8 +20,8 @@ spring:
 
 ai:
   gemini:
-    api-key: ""
-    chat-model: gemini-2.5-flash
+    api-key: "DISABLED_IN_UNIT_TEST"
+    chat-model: gemini-flash-lite-latest
     embedding-model: gemini-embedding-001
     embedding-dimensions: 768
   embedding:

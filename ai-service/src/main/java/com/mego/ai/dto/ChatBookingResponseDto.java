@@ -14,7 +14,10 @@ import java.math.BigDecimal;
 public class ChatBookingResponseDto {
 
     private boolean success;
+    private Long bookingId;
     private String bookingCode;
+    private String status;
+    private String paymentStatus;
     private String message;
     private String hotelId;
     private String hotelName;

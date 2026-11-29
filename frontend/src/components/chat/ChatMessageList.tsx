@@ -7,12 +7,14 @@ import TypingIndicator from "./TypingIndicator";
 interface ChatMessageListProps {
   messages: ChatMessage[];
   isLoading: boolean;
+  showCards?: boolean;
   onStartQuickBook: (card: ChatRoomCard) => void;
 }
 
 export default function ChatMessageList({
   messages,
   isLoading,
+  showCards = true,
   onStartQuickBook,
 }: ChatMessageListProps) {
   const listRef = useRef<HTMLOListElement>(null);
@@ -37,12 +39,14 @@ export default function ChatMessageList({
         gap: 1.5,
         flex: 1,
         overflowY: "auto",
+        bgcolor: "var(--bg-page, #FAF8F5)",
       }}
     >
       {messages.map((message) => (
         <ChatMessageItem
           key={message.id}
           message={message}
+          showCards={showCards}
           onStartQuickBook={onStartQuickBook}
         />
       ))}

@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { X } from "../../../components/common/Icons";
 import {
   HotelFilters,
@@ -21,6 +22,7 @@ import type {
 } from "../../../types/accommodation";
 
 export const HotelsPage = () => {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -249,7 +251,7 @@ export const HotelsPage = () => {
               totalPages: 0,
               limit: 6,
             });
-            setLoadError("Không thể tải danh sách khách sạn. Vui lòng thử lại.");
+            setLoadError(t("hotels.loadError"));
           }
         })
         .finally(() => {
@@ -392,28 +394,28 @@ export const HotelsPage = () => {
 
             {/* AI Search Active Banner */}
             {isAiSearchActive && (
-              <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 border border-indigo-100/90 shadow-xs">
-                <div className="flex items-center gap-2.5 text-xs sm:text-sm text-indigo-950 font-medium">
+              <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100/90 shadow-xs">
+                <div className="flex items-center gap-2.5 text-xs sm:text-sm text-slate-900 font-medium">
                   <img
                     src="/assets/mego-ai.png"
                     onError={(e) => {
                       e.currentTarget.src = "/mego-ai.png";
                     }}
-                    alt="MEGO AI"
-                    className="w-5 h-5 rounded-full object-cover shrink-0 ring-1 ring-indigo-400"
+                    alt="MeGo AI"
+                    className="w-5 h-5 rounded-full object-cover shrink-0 ring-1 ring-blue-400"
                   />
                   <span>
-                    Kết quả tìm kiếm AI cho:{" "}
-                    <strong className="text-indigo-700">"{aiQuery}"</strong> — Tìm thấy{" "}
-                    <strong>{searchResult.total}</strong> khách sạn phù hợp ngữ nghĩa
+                    {t("hotels.aiBannerPrefix")} <strong>MeGo AI</strong> {t("hotels.aiBannerFor")}{" "}
+                    <strong className="text-[#1677FF]">"{aiQuery}"</strong> — {t("hotels.aiBannerFound")}{" "}
+                    <strong>{searchResult.total}</strong> {t("hotels.aiBannerSuffix")}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={handleClearAiSearch}
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline shrink-0 cursor-pointer"
+                  className="text-xs font-semibold text-[#1677FF] hover:text-blue-800 underline shrink-0 cursor-pointer"
                 >
-                  Quay lại tìm kiếm thường
+                  {t("hotels.viewAllHotels")}
                 </button>
               </div>
             )}
@@ -421,7 +423,7 @@ export const HotelsPage = () => {
             {/* Top Toolbar: Title, Subtitle, Sort, View Toggle */}
             <HotelSortBar
               total={searchResult.total}
-              destination={isAiSearchActive ? `AI: ${aiQuery}` : destination}
+              destination={isAiSearchActive ? t("hotels.aiPrefix", { query: aiQuery }) : destination}
               hasSearched={Boolean(destination.trim() || isAiSearchActive || activeFilterCount > 0)}
               currentSort={sort}
               onSortChange={handleSortChange}
@@ -435,14 +437,14 @@ export const HotelsPage = () => {
             {activeFilterCount > 0 && !isAiSearchActive && (
               <div className="flex flex-wrap items-center gap-2 bg-white p-3 rounded-2xl border border-slate-200/90 shadow-xs">
                 <span className="text-xs text-slate-500 font-semibold mr-1">
-                  Đang lọc theo:
+                  {t("hotels.filteringBy")}
                 </span>
 
                 {(filters.priceRange ||
                   typeof filters.minPrice === "number" ||
                   typeof filters.maxPrice === "number") && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-medium">
-                    Giá: {filters.priceRange || `${filters.minPrice ?? 0} - ${filters.maxPrice ?? 0}`}
+                    {t("hotels.priceChip", { range: filters.priceRange || `${filters.minPrice ?? 0} - ${filters.maxPrice ?? 0}` })}
                     <button
                       type="button"
                       onClick={() =>
@@ -465,7 +467,7 @@ export const HotelsPage = () => {
                     key={star}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-medium"
                   >
-                    {star} sao
+                    {t("hotels.starChip", { star })}
                     <button
                       type="button"
                       onClick={() =>
@@ -486,7 +488,7 @@ export const HotelsPage = () => {
                     key={type}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-medium"
                   >
-                    Loại: {type}
+                    {t("hotels.typeChip", { type })}
                     <button
                       type="button"
                       onClick={() =>
@@ -532,7 +534,7 @@ export const HotelsPage = () => {
                   onClick={handleResetFilters}
                   className="text-xs text-red-500 hover:text-red-600 font-semibold underline ml-auto pl-2"
                 >
-                  Xóa tất cả
+                  {t("hotels.clearAll")}
                 </button>
               </div>
             )}

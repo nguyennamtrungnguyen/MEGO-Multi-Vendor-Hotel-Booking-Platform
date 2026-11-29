@@ -45,6 +45,30 @@ public class BookingInventoryService {
         }
     }
 
+    /**
+     * Khách trả phòng (check-out): hoàn lại tồn phòng theo ngày cho các đêm còn lại.
+     * Nếu trả phòng trước ngày dự kiến trả phòng (hoặc từ ngày hôm nay trở đi),
+     * các đêm từ max(today, checkInDate) đến checkOutDate sẽ được trả lại tồn kho.
+     */
+    @Transactional
+    public void releaseOnCheckout(Booking b, java.time.LocalDate checkoutDate) {
+        Long roomTypeId = roomTypeId(b);
+        if (roomTypeId == null || b.getCheckInDate() == null || b.getCheckOutDate() == null) return;
+        if (!SOLD.equals(b.getInventoryState()) && !HELD.equals(b.getInventoryState())) return;
+
+        java.time.LocalDate today = checkoutDate != null ? checkoutDate : java.time.LocalDate.now();
+        java.time.LocalDate effectiveFrom = today.isAfter(b.getCheckInDate()) ? today : b.getCheckInDate();
+
+        if (effectiveFrom.isBefore(b.getCheckOutDate())) {
+            if (SOLD.equals(b.getInventoryState())) {
+                inventory.restore(roomTypeId, effectiveFrom, b.getCheckOutDate(), rooms(b));
+            } else if (HELD.equals(b.getInventoryState())) {
+                inventory.releaseHold(roomTypeId, effectiveFrom, b.getCheckOutDate(), rooms(b));
+            }
+        }
+        b.setInventoryState(RELEASED);
+    }
+
     private static int rooms(Booking b) {
         return Math.max(1, b.getNumberOfRooms());
     }

@@ -76,6 +76,16 @@ export function BookingCard({ booking }: { booking: CustomerBooking }) {
           {booking.cancellationStatus === "PENDING" && (
             <span className="flex items-center gap-1 font-semibold text-amber-600">Đã gửi yêu cầu hủy, chờ khách sạn</span>
           )}
+          {booking.status === "CANCELLED" && booking.paymentStatus === "REFUNDING" && (
+            <span className="flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
+              ⏳ MeGo đang hoàn tiền ({formatVnd(booking.cancellationRefund ?? 0)})
+            </span>
+          )}
+          {booking.status === "CANCELLED" && (booking.paymentStatus === "REFUNDED" || booking.paymentStatus === "PARTIALLY_REFUNDED") && (
+            <span className="flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">
+              <CheckCircleOutlined sx={{ fontSize: 13 }} /> Đã hoàn tiền ({formatVnd(booking.cancellationRefund ?? 0)})
+            </span>
+          )}
         </div>
       </header>
 

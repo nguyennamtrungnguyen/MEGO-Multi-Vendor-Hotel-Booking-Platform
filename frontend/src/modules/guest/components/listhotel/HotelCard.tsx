@@ -188,9 +188,9 @@ export const HotelCard = ({ hotel }: HotelCardProps) => {
             </div>
 
             {hotel.matchScore && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-[11px] font-bold shadow-xs">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#1677FF] to-blue-600 text-white text-[11px] font-bold shadow-xs">
                 <Sparkles className="w-3 h-3 text-amber-300 animate-pulse" />
-                AI Phù hợp: {hotel.matchScore}%
+                MeGo AI gợi ý • Độ phù hợp {hotel.matchScore}%
               </span>
             )}
           </div>
@@ -200,10 +200,10 @@ export const HotelCard = ({ hotel }: HotelCardProps) => {
             <Link to={detailLink}>{hotel.name}</Link>
           </h3>
 
-          {/* AI Semantic Match Reason */}
+          {/* AI Match Reason */}
           {hotel.matchReason && (
-            <div className="flex items-center gap-1.5 text-xs text-indigo-700 bg-indigo-50/90 px-2.5 py-1 rounded-lg border border-indigo-100 mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+            <div className="flex items-center gap-1.5 text-xs text-[#1677FF] bg-blue-50/90 px-2.5 py-1 rounded-lg border border-blue-100 mb-2">
+              <Sparkles className="w-3.5 h-3.5 text-[#1677FF] shrink-0" />
               <span className="font-medium truncate">{hotel.matchReason}</span>
             </div>
           )}

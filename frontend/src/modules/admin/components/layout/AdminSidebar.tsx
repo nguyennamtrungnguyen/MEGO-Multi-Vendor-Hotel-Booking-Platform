@@ -171,14 +171,16 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         {/* Brand / Logo Header */}
         <div className="h-16 px-5 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-linear-to-tr from-blue-700 via-blue-600 to-indigo-600 flex items-center justify-center text-white font-extrabold shadow-md shadow-blue-500/20 text-base">
-              M
-            </div>
+            <img
+              src="/assets/logo.png"
+              alt="MeGo"
+              className="w-9 h-9 rounded-lg object-contain shrink-0"
+            />
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-bold text-slate-900 text-base tracking-tight">MeGo</span>
-                <span className="text-[10px] uppercase font-bold tracking-wider bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded border border-blue-200/60">
-                  ADMIN PORTAL
+                <span className="font-black text-slate-900 text-base tracking-tight">MeGo</span>
+                <span className="text-[10px] uppercase font-extrabold tracking-wider bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded-md border border-blue-200">
+                  ADMIN
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 font-medium">Central Admin System</p>

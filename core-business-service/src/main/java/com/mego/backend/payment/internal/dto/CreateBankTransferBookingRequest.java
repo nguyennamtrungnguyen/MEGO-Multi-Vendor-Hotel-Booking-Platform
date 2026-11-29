@@ -44,6 +44,14 @@ public class CreateBankTransferBookingRequest {
     @NotBlank(message = "Vui lòng nhập số điện thoại liên hệ.")
     private String guestPhone;
 
+    private String guestCitizenId;
+
+    private String bookerName;
+
+    private String bookerPhone;
+
+    private String bookerCitizenId;
+
     @Email(message = "Email không hợp lệ.")
     private String guestEmail;
 

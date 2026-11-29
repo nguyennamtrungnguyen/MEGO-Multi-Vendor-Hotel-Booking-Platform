@@ -1,5 +1,6 @@
 package com.mego.ai.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -12,6 +13,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class CoreRealtimeContextResponse {
 
     private String verifiedContext;
@@ -20,6 +22,10 @@ public class CoreRealtimeContextResponse {
     private List<CoreHotelDto> hotels = new ArrayList<>();
 
     @Builder.Default
-    private boolean fallback = false;
+    private Boolean fallback = false;
+
+    public boolean isFallback() {
+        return Boolean.TRUE.equals(fallback);
+    }
 }
 

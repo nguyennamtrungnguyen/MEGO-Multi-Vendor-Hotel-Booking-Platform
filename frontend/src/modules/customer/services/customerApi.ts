@@ -252,9 +252,18 @@ export const customerApiMethods = {
   },
 
   /** Đơn đã thanh toán / chờ xác nhận thanh toán: chỉ gửi yêu cầu hủy, khách sạn quyết định số tiền hoàn. */
-  cancelBooking: async (id: string, reason?: string): Promise<CustomerBooking> => {
+  cancelBooking: async (
+    id: string,
+    reason?: string,
+    bankInfo?: { bankName?: string; accountNo?: string; accountName?: string }
+  ): Promise<CustomerBooking> => {
     try {
-      const res = await apiClient.post<CustomerBooking>(`/customer/bookings/${encodeURIComponent(id)}/cancel`, { reason });
+      const res = await apiClient.post<CustomerBooking>(`/customer/bookings/${encodeURIComponent(id)}/cancel`, {
+        reason,
+        bankName: bankInfo?.bankName,
+        accountNo: bankInfo?.accountNo,
+        accountName: bankInfo?.accountName,
+      });
       return res.data;
     } catch (e) {
       rethrowClientError(e);
