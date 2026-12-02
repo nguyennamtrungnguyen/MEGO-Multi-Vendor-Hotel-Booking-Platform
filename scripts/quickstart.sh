@@ -262,9 +262,9 @@ install_cron() {
 }
 
 wait_for_url() {
-  local base="$1" i
+  local base="$1"
   log "Chờ $base trả lời (lần đầu có thể mất 1 đến 2 phút để cấp chứng chỉ HTTPS)"
-  for i in $(seq 1 40); do
+  for _ in $(seq 1 40); do
     if curl -fsS --max-time 10 -o /dev/null "$base/api/destinations" 2>/dev/null; then return 0; fi
     sleep 5
   done
