@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import java.nio.charset.StandardCharsets;
@@ -59,6 +60,13 @@ public class GeminiEmbeddingClient {
 
     @Value("${ai.embedding.query-cache-ttl-hours:24}")
     private long queryCacheTtlHours = 24;
+
+    /** Số lần gửi lại một lô khi Gemini báo 429, và thời gian chờ mặc định giữa các lần (ms). */
+    @Value("${ai.embedding.rate-limit-max-retries:4}")
+    int rateLimitMaxRetries = 4;
+
+    @Value("${ai.embedding.rate-limit-wait-ms:60000}")
+    long rateLimitWaitMs = 60_000L;
 
     @Autowired
     public GeminiEmbeddingClient(@Autowired(required = false) StringRedisTemplate redisTemplate) {
@@ -174,9 +182,13 @@ public class GeminiEmbeddingClient {
             }
         }
 
-        List<Double> computed = embedDocument(queryText);
+        Embedding embedding = embedInternal(queryText);
+        List<Double> computed = embedding.vector();
 
-        if (redisTemplate != null && validateDimensions(computed)) {
+        // Chỉ cache vector thật của Gemini (hoặc khi không cấu hình khóa). Vector dự phòng lúc Gemini báo 429
+        // nằm ở không gian khác: cache nó 24 giờ sẽ làm câu tìm này sai suốt một ngày.
+        boolean cacheable = embedding.fromGemini() || resolveGeminiApiKey() == null;
+        if (redisTemplate != null && cacheable && validateDimensions(computed)) {
             try {
                 redisTemplate.opsForValue().set(
                         redisKey,
@@ -194,8 +206,15 @@ public class GeminiEmbeddingClient {
      * Tạo vector nhúng 768 chiều cho đoạn văn bản / chunk khách sạn.
      */
     public List<Double> embedDocument(String text) {
+        return embedInternal(text).vector();
+    }
+
+    /** Vector kèm nguồn: true nếu lấy từ Gemini, false nếu là vector dự phòng cục bộ. */
+    record Embedding(List<Double> vector, boolean fromGemini) {}
+
+    Embedding embedInternal(String text) {
         if (text == null || text.isBlank()) {
-            return generateZeroVector(EMBEDDING_DIMENSIONS);
+            return new Embedding(generateZeroVector(EMBEDDING_DIMENSIONS), false);
         }
 
         apiCallCounter.incrementAndGet();
@@ -210,7 +229,7 @@ public class GeminiEmbeddingClient {
             try {
                 List<Double> geminiVector = callGeminiEmbeddingApi(apiKey, safeText);
                 if (validateDimensions(geminiVector)) {
-                    return geminiVector;
+                    return new Embedding(geminiVector, true);
                 }
             } catch (Exception ex) {
                 log.warn("[GeminiEmbeddingClient] Gọi Gemini {} thất bại ({}), chuyển sang vector ngữ nghĩa cục bộ.",
@@ -218,7 +237,7 @@ public class GeminiEmbeddingClient {
             }
         }
 
-        return generateDeterministicVector(safeText, EMBEDDING_DIMENSIONS);
+        return new Embedding(generateDeterministicVector(safeText, EMBEDDING_DIMENSIONS), false);
     }
 
     /**
@@ -243,16 +262,11 @@ public class GeminiEmbeddingClient {
         for (int start = 0; start < texts.size(); start += batchSize) {
             int end = Math.min(start + batchSize, texts.size());
             List<String> slice = texts.subList(start, end);
-            try {
-                List<List<Double>> batchVectors = callGeminiBatchEmbeddingApi(apiKey, slice);
-                if (batchVectors != null && batchVectors.size() == slice.size()) {
-                    apiCallCounter.incrementAndGet();
-                    allResults.addAll(batchVectors);
-                    continue;
-                }
-            } catch (Exception ex) {
-                log.warn("[GeminiEmbeddingClient] Gọi batchEmbedContents thất bại cho lô {}..{} ({}), fallback từng chunk.",
-                        start, end, ex.getMessage());
+            List<List<Double>> batchVectors = callBatchWithRateLimitRetry(apiKey, slice, start, end);
+            if (batchVectors != null) {
+                apiCallCounter.incrementAndGet();
+                allResults.addAll(batchVectors);
+                continue;
             }
             for (String item : slice) {
                 allResults.add(embedDocument(item));
@@ -261,7 +275,59 @@ public class GeminiEmbeddingClient {
         return allResults;
     }
 
-    private List<List<Double>> callGeminiBatchEmbeddingApi(String apiKey, List<String> texts) throws Exception {
+    /**
+     * Gọi batchEmbedContents; nếu Gemini báo 429 (vượt hạn mức mỗi phút) thì chờ theo Retry-After / retryDelay
+     * rồi gửi lại lô đó, tối đa {@code rateLimitMaxRetries} lần. Trả null nếu vẫn không được (khi đó mới dùng vector dự phòng).
+     * Không chờ thì cả lô rơi về vector dự phòng, trộn hai không gian vector khác nhau trong cùng một bảng.
+     */
+    List<List<Double>> callBatchWithRateLimitRetry(String apiKey, List<String> slice, int start, int end) {
+        for (int attempt = 0; ; attempt++) {
+            try {
+                List<List<Double>> vectors = callGeminiBatchEmbeddingApi(apiKey, slice);
+                return (vectors != null && vectors.size() == slice.size()) ? vectors : null;
+            } catch (HttpClientErrorException.TooManyRequests ex) {
+                if (attempt >= rateLimitMaxRetries) {
+                    log.warn("[GeminiEmbeddingClient] Lô {}..{} vẫn bị giới hạn 429 sau {} lần thử lại, dùng vector dự phòng.",
+                            start, end, attempt);
+                    return null;
+                }
+                long waitMs = retryDelayMillis(ex);
+                log.info("[GeminiEmbeddingClient] Gemini báo 429 cho lô {}..{}, chờ {} giây rồi thử lại (lần {}/{}).",
+                        start, end, waitMs / 1000, attempt + 1, rateLimitMaxRetries);
+                try {
+                    Thread.sleep(waitMs);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    return null;
+                }
+            } catch (Exception ex) {
+                log.warn("[GeminiEmbeddingClient] Gọi batchEmbedContents thất bại cho lô {}..{} ({}), fallback từng chunk.",
+                        start, end, ex.getMessage());
+                return null;
+            }
+        }
+    }
+
+    /** Thời gian chờ khi bị 429: ưu tiên header Retry-After, rồi "retryDelay" trong body, mặc định rateLimitWaitMs. */
+    long retryDelayMillis(HttpClientErrorException ex) {
+        long fallback = rateLimitWaitMs;
+        try {
+            String header = ex.getResponseHeaders() != null ? ex.getResponseHeaders().getFirst("Retry-After") : null;
+            if (header != null && header.trim().matches("\\d+")) {
+                return Math.min(120_000L, (Long.parseLong(header.trim()) + 1) * 1000L);
+            }
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("\"retryDelay\"\\s*:\\s*\"(\\d+)(?:\\.\\d+)?s\"")
+                    .matcher(ex.getResponseBodyAsString());
+            if (m.find()) {
+                return Math.min(120_000L, (Long.parseLong(m.group(1)) + 1) * 1000L);
+            }
+        } catch (Exception ignored) {
+        }
+        return fallback;
+    }
+
+    List<List<Double>> callGeminiBatchEmbeddingApi(String apiKey, List<String> texts) throws Exception {
         String model = getModelName();
         String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":batchEmbedContents?key=" + apiKey;
 

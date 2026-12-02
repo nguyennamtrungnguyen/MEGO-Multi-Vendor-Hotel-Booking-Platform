@@ -594,7 +594,13 @@ public class HotelGuestService {
 
     private static PromotionalRoomPrice discountedNightlyPrice(
             RoomType roomType, PromotionVoucher voucher) {
-        BigDecimal basePrice = roomType.getBasePrice();
+        return discountedNightlyPrice(roomType, voucher, roomType.getBasePrice());
+    }
+
+    /** Giảm giá tính trên giá mỗi đêm của kỳ ở (giá theo ngày), không phải giá gốc cố định của hạng phòng. */
+    private static PromotionalRoomPrice discountedNightlyPrice(
+            RoomType roomType, PromotionVoucher voucher, BigDecimal nightlyPrice) {
+        BigDecimal basePrice = nightlyPrice;
         if (basePrice == null
                 || voucher.getType() != VoucherType.PERCENT
                 || voucher.getValue() == null
@@ -608,6 +614,33 @@ public class HotelGuestService {
                 .divide(BigDecimal.valueOf(100), 0, java.math.RoundingMode.HALF_UP)
                 .min(basePrice);
         return new PromotionalRoomPrice(roomType, voucher, basePrice, basePrice.subtract(discount));
+    }
+
+    record StayPrice(BigDecimal total, BigDecimal averageNightly, int nights) {}
+
+    /**
+     * Tiền phòng (1 phòng, chưa thuế) cho các đêm [checkIn, checkOut): mỗi đêm lấy giá riêng trong tồn kho
+     * (getEffectivePrice), đêm chưa có dòng tồn kho thì lấy giá gốc. Giống hệt InventoryReservationService.quote,
+     * nhưng không báo lỗi khi đêm đóng bán/hết phòng (trang khách sạn chỉ hiển thị).
+     */
+    StayPrice stayPrice(RoomType rt, LocalDate checkIn, LocalDate checkOut) {
+        BigDecimal base = rt.getBasePrice() != null ? rt.getBasePrice() : BigDecimal.ZERO;
+        if (checkIn == null || checkOut == null || !checkOut.isAfter(checkIn) || rt.getId() == null) {
+            return new StayPrice(base, base, 1);
+        }
+        Map<LocalDate, RoomInventory> byDate = new HashMap<>();
+        roomInventoryRepository.findByRoomTypeIdAndDateBetween(rt.getId(), checkIn, checkOut)
+                .forEach(night -> byDate.put(night.getDate(), night));
+        BigDecimal total = BigDecimal.ZERO;
+        int nights = 0;
+        for (LocalDate date = checkIn; date.isBefore(checkOut); date = date.plusDays(1)) {
+            RoomInventory night = byDate.get(date);
+            BigDecimal price = night != null && night.getEffectivePrice() != null ? night.getEffectivePrice() : base;
+            total = total.add(price);
+            nights++;
+        }
+        BigDecimal average = total.divide(BigDecimal.valueOf(nights), 0, java.math.RoundingMode.HALF_UP);
+        return new StayPrice(total, average, nights);
     }
 
     private Map<Long, List<HotelRoomDto.RoomImageItemDto>> getRoomImagesByTypeId(List<RoomType> roomTypes) {
@@ -753,24 +786,29 @@ public class HotelGuestService {
                 ))
                 .toList();
 
+        // Giá theo đúng các đêm khách chọn (giá riêng từng ngày trong tồn kho, thiếu thì dùng giá gốc),
+        // cùng cách tính với InventoryReservationService.quote ở bước đặt phòng.
+        StayPrice stay = stayPrice(rt, checkInDate, checkOutDate);
+        BigDecimal nightlyPrice = stay.averageNightly();
+
         List<PromotionVoucher> applicablePromotions = validPromotions.stream()
                 .filter(candidate -> appliesToRoomType(candidate, rt))
                 .toList();
         PromotionVoucher promotion = applicablePromotions.stream()
-                .filter(candidate -> discountedNightlyPrice(rt, candidate) != null)
+                .filter(candidate -> discountedNightlyPrice(rt, candidate, nightlyPrice) != null)
                 .max(promotionPriority())
                 .orElseGet(() -> applicablePromotions.stream().max(promotionPriority()).orElse(null));
         PromotionalRoomPrice promotionalPrice = promotion != null
-        ? discountedNightlyPrice(rt, promotion)
+        ? discountedNightlyPrice(rt, promotion, nightlyPrice)
         : null;
 
         BigDecimal salePrice = promotionalPrice != null
                 ? promotionalPrice.salePrice()
                 : null;
         Integer discountPercent = null;
-        if (salePrice != null && rt.getBasePrice() != null && rt.getBasePrice().compareTo(BigDecimal.ZERO) > 0) {
-            discountPercent = rt.getBasePrice().subtract(salePrice).multiply(BigDecimal.valueOf(100))
-                    .divide(rt.getBasePrice(), 0, java.math.RoundingMode.HALF_UP).intValue();
+        if (salePrice != null && nightlyPrice != null && nightlyPrice.compareTo(BigDecimal.ZERO) > 0) {
+            discountPercent = nightlyPrice.subtract(salePrice).multiply(BigDecimal.valueOf(100))
+                    .divide(nightlyPrice, 0, java.math.RoundingMode.HALF_UP).intValue();
         } else if (promotion != null && promotion.getType() == VoucherType.PERCENT && promotion.getValue() != null) {
             discountPercent = promotion.getValue().intValue();
         }
@@ -784,8 +822,10 @@ public class HotelGuestService {
                 .maxAdults(rt.getMaxAdults())
                 .maxChildren(rt.getMaxChildren())
                 .areaM2(rt.getAreaM2())
-                .originalPrice(salePrice != null ? rt.getBasePrice() : null)
-                .pricePerNight(salePrice != null ? salePrice : rt.getBasePrice())
+                .originalPrice(salePrice != null ? nightlyPrice : null)
+                .pricePerNight(salePrice != null ? salePrice : nightlyPrice)
+                .stayTotal(stay.total())
+                .stayNights(stay.nights())
                 .discountPercent(discountPercent)
                 .promotionCode(promotion != null ? promotion.getCode() : null)
                 .promotionType(promotion != null ? promotion.getType().name() : null)

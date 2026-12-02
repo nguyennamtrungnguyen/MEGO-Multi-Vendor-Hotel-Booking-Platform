@@ -7,6 +7,7 @@ import {
   ChevronRight,
 } from "../../../../components/common/Icons";
 import type { HotelRoom } from "../../../../types/accommodation";
+import { BOOKING_TAX_RATE, roomStayAmount } from "./roomStayAmount";
 
 interface SelectedRoom {
   room: HotelRoom;
@@ -81,11 +82,11 @@ export const BookingSummaryCard = ({
   const estimatedTotal = selectedRoomCount > 0
     ? selectedRooms.reduce(
         (total, selection) =>
-          total + selection.room.pricePerNight * nightsCount * selection.quantity,
+          total + roomStayAmount(selection.room, nightsCount) * selection.quantity,
         0,
       )
     : primarySelectedRoom && primarySelectedQuantity > 0
-      ? primarySelectedRoom.pricePerNight * nightsCount * primarySelectedQuantity
+      ? roomStayAmount(primarySelectedRoom, nightsCount) * primarySelectedQuantity
       : 0;
   const hasValidPrice = primarySelectedRoom !== null && displayPrice > 0;
   const promotionDiscount =
@@ -109,7 +110,7 @@ export const BookingSummaryCard = ({
   // Tính số tiền giảm thực tế (theo đơn vị VND) cho toàn bộ các phòng đã chọn
   const calculatedDiscountAmount = selectedRoomCount > 0
     ? selectedRooms.reduce((sum, selection) => {
-        const itemTotal = selection.room.pricePerNight * nightsCount * selection.quantity;
+        const itemTotal = roomStayAmount(selection.room, nightsCount) * selection.quantity;
         const itemDiscount =
           selection.room.promotionValue != null
             ? selection.room.promotionType === "PERCENT"
@@ -125,7 +126,9 @@ export const BookingSummaryCard = ({
       : 0;
 
   const discountAmount = calculatedDiscountAmount;
-  const finalTotal = Math.max(0, estimatedTotal - discountAmount);
+  // Giống bước đặt phòng: thuế 10% tính trên tiền phòng trước giảm, tổng = tiền phòng + thuế − giảm giá
+  const estimatedTax = Math.round(estimatedTotal * BOOKING_TAX_RATE);
+  const estimatedGrandTotal = Math.max(0, estimatedTotal + estimatedTax - discountAmount);
   return (
     <aside className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 space-y-3.5 max-h-[calc(100vh-148px)] overflow-y-auto">
       {/* ── 1. Top Price Block ── */}
@@ -169,9 +172,6 @@ export const BookingSummaryCard = ({
             Chọn phòng để xem giá
           </div>
         )}
-        <p className="text-[10px] text-slate-400 mt-1">
-          Đã bao gồm thuế GTGT và phí dịch vụ
-        </p>
       </div>
 
       {/* ── 2. Dates Selection Box ── */}
@@ -267,12 +267,14 @@ export const BookingSummaryCard = ({
                 <span className="font-bold">-{discountAmount.toLocaleString("vi-VN")}₫</span>
               </div>
             )}
+            <div className="flex justify-between text-slate-500">
+              <span>Thuế &amp; phí (10%):</span>
+              <span className="font-semibold">+{estimatedTax.toLocaleString("vi-VN")}₫</span>
+            </div>
             <div className="flex justify-between pt-1 border-t border-slate-100">
-              <span className="font-semibold text-slate-700">
-                {discountAmount > 0 ? "Sau giảm giá:" : "Tạm tính ước lượng:"}
-              </span>
+              <span className="font-semibold text-slate-700">Tổng dự kiến (gồm thuế):</span>
               <span className="font-bold text-[#1677FF] text-sm">
-                {finalTotal.toLocaleString("vi-VN")}₫
+                {estimatedGrandTotal.toLocaleString("vi-VN")}₫
               </span>
             </div>
           </>
@@ -289,7 +291,7 @@ export const BookingSummaryCard = ({
         <div className="space-y-2 border-t border-slate-100 pt-3">
           <p className="text-xs font-bold text-slate-700">Các phòng đã chọn</p>
           {selectedRooms.map(({ room, quantity }) => {
-            const roomOriginalTotal = room.pricePerNight * nightsCount * quantity;
+            const roomOriginalTotal = roomStayAmount(room, nightsCount) * quantity;
             const roomDiscountAmount =
               room.promotionValue != null
                 ? room.promotionType === "PERCENT"
@@ -332,7 +334,7 @@ export const BookingSummaryCard = ({
                     )}
                   </div>
                     <p className="text-[11px] text-slate-500">
-                      {(room.pricePerNight * nightsCount * quantity).toLocaleString("vi-VN")}₫ · Tối đa {maxPerRoom * quantity} người lớn{room.maxChildren ? `, ${room.maxChildren * quantity} trẻ em` : ""}
+                      {(roomStayAmount(room, nightsCount) * quantity).toLocaleString("vi-VN")}₫ · Tối đa {maxPerRoom * quantity} người lớn{room.maxChildren ? `, ${room.maxChildren * quantity} trẻ em` : ""}
                     </p>
                   </div>
                 </div>

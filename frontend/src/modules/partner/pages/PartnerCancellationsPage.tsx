@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import EventBusyOutlined from "@mui/icons-material/EventBusyOutlined";
 import HowToRegOutlined from "@mui/icons-material/HowToRegOutlined";
 import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
-import { BOOKING_STATUS_META } from "../components/bookings/bookingMeta";
+import { bookingStatusMeta } from "../components/bookings/bookingMeta";
 import { CANCEL_SLA_HOURS, CancellationRequestCard, OverdueArrivalCard } from "../components/bookings/CancellationCards";
 import HotelRequired from "../components/layout/HotelRequired";
 import LoadError from "../components/shared/LoadError";
@@ -141,7 +141,7 @@ const CancellationsContent = ({ hotel }: { hotel: HotelSummaryDto }) => {
                     <tr key={booking.id}>
                       <td className="px-5 py-3">
                         <Link to={`/partner/bookings/${booking.id}`} className="font-bold text-[#1677FF] hover:underline">#{booking.code}</Link>
-                        <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-semibold ${BOOKING_STATUS_META[booking.status].className}`}>{BOOKING_STATUS_META[booking.status].label}</span>
+                        <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-semibold ${bookingStatusMeta(booking.status).className}`}>{bookingStatusMeta(booking.status).label}</span>
                       </td>
                       <td className="px-4 py-3 text-slate-800">{booking.guestName}</td>
                       <td className="px-4 py-3 font-semibold text-slate-800">{result.label}</td>

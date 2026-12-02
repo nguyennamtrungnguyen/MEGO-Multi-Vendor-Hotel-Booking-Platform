@@ -27,6 +27,10 @@ export const HotelDetailPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const [duplicateWarningModal, setDuplicateWarningModal] = useState<{
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   // 1. State for Dates & Guests
   const today = new Date();
@@ -286,7 +290,7 @@ export const HotelDetailPage = () => {
     }
 
     try {
-      await customerApiMethods.holdRoomTemporarily({
+      const holdRes = await customerApiMethods.holdRoomTemporarily({
         hotelId: hotel.id,
         roomTypeId: room.id,
         checkIn,
@@ -295,23 +299,41 @@ export const HotelDetailPage = () => {
         adults: guests,
       });
 
-      const holdUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-      navigate("/customer/bookingform", {
-        state: {
-          hotelId: hotel.id,
-          hotelName: hotel.name,
-          hotelImageUrl: hotel.coverImage,
-          roomTypeId: room.id,
-          roomName: room.name,
-          roomPricePerNight: room.pricePerNight,
-          promotionCode: room.promotionCode ?? undefined,
-          checkIn,
-          checkOut,
-          rooms: quantity,
-          guests,
-          holdUntil,
-        },
-      });
+      const holdUntil =
+        holdRes.holdUntil ??
+        holdRes.redisHoldUntil ??
+        new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      const proceed = (confirmDuplicateBooking = false) =>
+        navigate("/customer/bookingform", {
+          state: {
+            hotelId: hotel.id,
+            hotelName: hotel.name,
+            hotelImageUrl: hotel.coverImage,
+            roomTypeId: room.id,
+            roomName: room.name,
+            roomPricePerNight: room.pricePerNight,
+            promotionCode: room.promotionCode ?? undefined,
+            checkIn,
+            checkOut,
+            rooms: quantity,
+            guests,
+            holdUntil,
+            confirmDuplicateBooking,
+          },
+        });
+
+      if (holdRes.duplicateBooking && holdRes.duplicateMessage) {
+        setDuplicateWarningModal({
+          message: holdRes.duplicateMessage,
+          onConfirm: () => {
+            setDuplicateWarningModal(null);
+            proceed(true);
+          },
+        });
+        return;
+      }
+
+      proceed(false);
     } catch (err) {
       const message =
         err instanceof Error
@@ -359,7 +381,7 @@ export const HotelDetailPage = () => {
     });
 
     try {
-      await Promise.all(
+      const holdResults = await Promise.all(
         allocations.map((item) =>
           customerApiMethods.holdRoomTemporarily({
             hotelId: hotel.id,
@@ -374,31 +396,47 @@ export const HotelDetailPage = () => {
 
       const holdUntil = new Date(Date.now() + 10 * 60 * 1000).toISOString();
       const [primary, ...rest] = allocations;
-      navigate("/customer/bookingform", {
-        state: {
-          hotelId: hotel.id,
-          hotelName: hotel.name,
-          hotelImageUrl: hotel.coverImage,
-          roomTypeId: primary.room.id,
-          roomName: primary.room.name,
-          roomPricePerNight: primary.room.pricePerNight,
-          promotionCode: primary.room.promotionCode ?? undefined,
-          checkIn,
-          checkOut,
-          rooms: primary.quantity,
-          adults: primary.adults,
-          guests: primary.adults,
-          holdUntil,
-          extraRooms: rest.map((item) => ({
-            roomTypeId: item.room.id,
-            roomName: item.room.name,
-            roomPricePerNight: item.room.pricePerNight,
-            rooms: item.quantity,
-            adults: item.adults,
-            promotionCode: item.room.promotionCode ?? undefined,
-          })),
-        },
-      });
+      const dupResult = holdResults.find((r) => r.duplicateBooking && r.duplicateMessage);
+      const proceed = (confirmDuplicateBooking = false) =>
+        navigate("/customer/bookingform", {
+          state: {
+            hotelId: hotel.id,
+            hotelName: hotel.name,
+            hotelImageUrl: hotel.coverImage,
+            roomTypeId: primary.room.id,
+            roomName: primary.room.name,
+            roomPricePerNight: primary.room.pricePerNight,
+            promotionCode: primary.room.promotionCode ?? undefined,
+            checkIn,
+            checkOut,
+            rooms: primary.quantity,
+            adults: primary.adults,
+            guests: primary.adults,
+            holdUntil,
+            confirmDuplicateBooking,
+            extraRooms: rest.map((item) => ({
+              roomTypeId: item.room.id,
+              roomName: item.room.name,
+              roomPricePerNight: item.room.pricePerNight,
+              rooms: item.quantity,
+              adults: item.adults,
+              promotionCode: item.room.promotionCode ?? undefined,
+            })),
+          },
+        });
+
+      if (dupResult?.duplicateMessage) {
+        setDuplicateWarningModal({
+          message: dupResult.duplicateMessage,
+          onConfirm: () => {
+            setDuplicateWarningModal(null);
+            proceed(true);
+          },
+        });
+        return;
+      }
+
+      proceed(false);
     } catch (err) {
       const message =
         err instanceof Error
@@ -688,6 +726,41 @@ export const HotelDetailPage = () => {
           {selectedRoom ? "Đặt ngay" : "Chọn phòng ngay"}
         </button>
       </div>
+
+      {duplicateWarningModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setDuplicateWarningModal(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-base font-bold text-amber-700">
+              Cảnh báo trùng đơn đặt phòng
+            </h3>
+            <p className="text-xs leading-relaxed text-slate-700">
+              {duplicateWarningModal.message}
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDuplicateWarningModal(null)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={duplicateWarningModal.onConfirm}
+                className="rounded-lg bg-[#1677FF] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                Xác nhận
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

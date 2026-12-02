@@ -18,7 +18,6 @@ import {
 } from "../services/paymentFlowApi";
 import type { CustomerBooking } from "../types/customer.types";
 import BookingSummary from "../components/BookingSummary";
-import BookingHoldTimer from "../components/BookingHoldTimer";
 import { useBookingHold } from "../components/useBookingHold";
 import { usePolling } from "../hooks/usePolling";
 import { formatVnd } from "../utils/formatters";
@@ -224,22 +223,6 @@ export default function Payment() {
             </p>
             <h1 className="text-2xl font-bold">Thanh toán chuyển khoản ngân hàng</h1>
           </div>
-          {currentStatus === "PENDING_PAYMENT" && (
-            <BookingHoldTimer
-              holdUntil={holdTarget}
-              serverTime={serverTime}
-              variant="payment"
-              label="Thời gian giữ phòng còn lại"
-            />
-          )}
-          {currentStatus === "AWAITING_PARTNER_CONFIRM" && (
-            <BookingHoldTimer
-              holdUntil={holdTarget}
-              serverTime={serverTime}
-              variant="payment"
-              label="Thời gian chờ khách sạn phản hồi"
-            />
-          )}
         </div>
 
         {error && (

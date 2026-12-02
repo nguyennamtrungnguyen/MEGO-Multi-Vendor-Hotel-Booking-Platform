@@ -6,12 +6,22 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class CheckoutInputDto {
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ExtraRoomItem {
+        private String roomTypeId;
+        private int rooms;
+        private int adults;
+    }
+
     private String hotelId;
     private String roomTypeId;
     private String checkIn;
@@ -32,5 +42,6 @@ public class CheckoutInputDto {
     private String hotelImageUrl;
     private String roomName;
     private BigDecimal roomPricePerNight;
+    private List<ExtraRoomItem> extraRooms;
 }
 

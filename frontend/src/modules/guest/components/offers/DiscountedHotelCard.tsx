@@ -128,9 +128,6 @@ export const DiscountedHotelCard: React.FC<DiscountedHotelCardProps> = ({
               </span>
               <span className="text-[11px] text-slate-400 font-medium">/đêm</span>
             </div>
-            <span className="text-[10px] text-slate-400 block mt-0.5">
-              Đã bao gồm thuế & phí
-            </span>
           </div>
 
           <Link

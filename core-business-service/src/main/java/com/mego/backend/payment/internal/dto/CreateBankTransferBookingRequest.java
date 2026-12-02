@@ -63,6 +63,21 @@ public class CreateBankTransferBookingRequest {
 
     private boolean useMeGoPoints;
 
+    private boolean bookingForOther;
+
+    private boolean confirmDuplicateBooking;
+
+    private java.util.List<ExtraRoomItem> extraRooms;
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ExtraRoomItem {
+        private String roomTypeId;
+        private int rooms;
+        private int adults;
+    }
+
     private Long subtotal;
 
     private Long taxes;

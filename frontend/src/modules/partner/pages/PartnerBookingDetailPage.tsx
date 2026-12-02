@@ -9,7 +9,7 @@ import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import PersonOutlineOutlined from "@mui/icons-material/PersonOutlineOutlined";
 import PhoneOutlined from "@mui/icons-material/PhoneOutlined";
 import ReportProblemOutlined from "@mui/icons-material/ReportProblemOutlined";
-import { BOOKING_STATUS_META, CHANNEL_LABELS, MEMBER_TIER_META } from "../components/bookings/bookingMeta";
+import { bookingStatusMeta, channelLabel, memberTierMeta } from "../components/bookings/bookingMeta";
 import { CheckInPanel, FinancePanel, SurchargePanel } from "../components/bookings/BookingPanels";
 import { MeGoPaymentNote } from "../components/bookings/MeGoPaymentNote";
 import LoadError from "../components/shared/LoadError";
@@ -88,7 +88,7 @@ const BookingDetail = ({ booking, onChange }: { booking: BookingDto; onChange: (
     return () => { cancelled = true; };
   }, [booking.hotelId, booking.roomTypeId]);
 
-  const statusMeta = BOOKING_STATUS_META[booking.status];
+  const statusMeta = bookingStatusMeta(booking.status);
   const cover = roomType?.images[0]?.url;
 
   return (
@@ -103,7 +103,7 @@ const BookingDetail = ({ booking, onChange }: { booking: BookingDto; onChange: (
             <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Đơn #{booking.code}</h1>
             <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${statusMeta.className}`}>{statusMeta.label}</span>
           </div>
-          <p className="mt-1 text-sm text-slate-500">Đặt lúc {formatTime(booking.createdAt)} {formatDate(booking.createdAt)} qua {CHANNEL_LABELS[booking.channel]}</p>
+          <p className="mt-1 text-sm text-slate-500">Đặt lúc {formatTime(booking.createdAt)} {formatDate(booking.createdAt)} qua {channelLabel(booking.channel)}</p>
           <Link to={`/partner/support?category=BOOKING&booking=${booking.code}&subject=${encodeURIComponent(`Sự cố với đơn ${booking.code}`)}`} className="mt-1 inline-block text-xs font-semibold text-[#1677FF] hover:underline">
             Báo sự cố cho MeGo
           </Link>
@@ -135,7 +135,7 @@ const BookingDetail = ({ booking, onChange }: { booking: BookingDto; onChange: (
               <div className="grid grid-cols-1 min-w-0 flex-1 gap-3 sm:grid-cols-2">
                 <div>
                   <p className="text-lg font-bold text-slate-900">{booking.guestName}</p>
-                  {booking.memberTier && <span className={`mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold ${MEMBER_TIER_META[booking.memberTier].className}`}>Hạng {MEMBER_TIER_META[booking.memberTier].label}</span>}
+                  {memberTierMeta(booking.memberTier) && <span className={`mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-bold ${memberTierMeta(booking.memberTier)!.className}`}>Hạng {memberTierMeta(booking.memberTier)!.label}</span>}
                 </div>
                 <div className="space-y-1 text-sm text-slate-700">
                   <a href={`tel:${booking.guestPhone}`} className="flex items-center gap-1.5 hover:text-[#1677FF]"><PhoneOutlined sx={{ fontSize: 16 }} className="text-slate-400" /> {booking.guestPhone}</a>

@@ -7,7 +7,7 @@ import partnerBookingApi from "../../services/partnerBookingApi";
 import type { BookingDto, HotelPolicyDto } from "../../types/backend.types";
 import { amountPaid, quoteCancellation, refundError } from "../../utils/cancellationRules";
 import { addDays, formatDate, formatDayMonth, formatTime, formatVnd, todayIso } from "../../utils/formatters";
-import { MEMBER_TIER_META, PAYMENT_METHOD_LABELS } from "./bookingMeta";
+import { memberTierMeta, paymentMethodLabel } from "./bookingMeta";
 
 /** Thời hạn khách sạn phải phản hồi yêu cầu hủy (giờ) */
 export const CANCEL_SLA_HOURS = 24;
@@ -23,7 +23,7 @@ const GuestLine = ({ booking }: { booking: BookingDto }) => (
       <p className="text-xs font-semibold uppercase text-slate-500">Khách hàng</p>
       <p className="font-bold text-slate-900">
         {booking.guestName}
-        {booking.memberTier && <span className={`ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold ${MEMBER_TIER_META[booking.memberTier].className}`}>{MEMBER_TIER_META[booking.memberTier].label}</span>}
+        {memberTierMeta(booking.memberTier) && <span className={`ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold ${memberTierMeta(booking.memberTier)!.className}`}>{memberTierMeta(booking.memberTier)!.label}</span>}
       </p>
       <a href={`tel:${booking.guestPhone}`} className="text-slate-600 hover:text-[#1677FF]">{booking.guestPhone}</a>
     </div>
@@ -35,7 +35,7 @@ const GuestLine = ({ booking }: { booking: BookingDto }) => (
     <div>
       <p className="text-xs font-semibold uppercase text-slate-500">Thanh toán</p>
       <p className="font-semibold text-slate-800">{formatVnd(booking.paidAmount)} / {formatVnd(booking.totalAmount)}</p>
-      <p className="text-slate-600">{PAYMENT_METHOD_LABELS[booking.paymentMethod]}</p>
+      <p className="text-slate-600">{paymentMethodLabel(booking.paymentMethod)}</p>
     </div>
   </div>
 );

@@ -1,0 +1,96 @@
+name: Health check
+
+# Cứ 15 phút, từ bên NGOÀI máy chủ, kiểm tra staging và production còn trả lời không.
+# Độc lập với máy chủ nên vẫn báo được khi cả máy chủ chết (monitor.sh chạy trên máy chủ thì không làm được việc này).
+# Khi lỗi: mở (hoặc cập nhật) một Issue nhãn "incident" và gửi webhook nếu có; khi hết lỗi: đóng Issue và báo đã phục hồi.
+#
+# Cấu hình ở Settings → Secrets and variables → Actions, cấp REPO (không dùng Environment để tránh bị chặn chờ người duyệt):
+#   Variables: HEALTHCHECK_STAGING_URL, HEALTHCHECK_PRODUCTION_URL (vd https://mego.example.com); để trống thì bỏ qua môi trường đó
+#   Secret (tùy chọn): ALERT_WEBHOOK_URL (Slack, Discord hoặc nơi nhận JSON có trường "text"/"content")
+# Lưu ý: GitHub tự tắt workflow theo lịch nếu repo không có hoạt động nào trong 60 ngày.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: health-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Kiểm tra ${{ matrix.env }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [staging, production]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      ENV_NAME: ${{ matrix.env }}
+      URL: ${{ matrix.env == 'production' && vars.HEALTHCHECK_PRODUCTION_URL || vars.HEALTHCHECK_STAGING_URL }}
+      WEBHOOK: ${{ secrets.ALERT_WEBHOOK_URL }}
+    steps:
+      - name: Kiểm tra từ bên ngoài
+        id: probe
+        run: |
+          if [ -z "$URL" ]; then
+            echo "Chưa đặt URL cho $ENV_NAME, bỏ qua"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
+          ok=true
+          reason=""
+          for path in "/" "/api/destinations"; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 --retry 2 --retry-delay 5 --retry-all-errors "${URL%/}${path}" || true)"
+            if [ "$code" != 200 ]; then
+              ok=false
+              reason="${reason}${path} trả về HTTP ${code:-000}; "
+            fi
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          echo "reason=${reason}" >> "$GITHUB_OUTPUT"
+
+      - name: Báo lỗi hoặc phục hồi
+        if: steps.probe.outputs.skipped == 'false'
+        env:
+          OK: ${{ steps.probe.outputs.ok }}
+          REASON: ${{ steps.probe.outputs.reason }}
+        run: |
+          title="[${ENV_NAME}] Không truy cập được"
+          existing="$(gh issue list --repo "$REPO" --label incident --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')"
+
+          notify() {
+            [ -n "$WEBHOOK" ] || return 0
+            msg="$1"
+            body="$(printf '{"text":"%s","content":"%s"}' "$msg" "$msg")"
+            curl -fsS --max-time 10 -H 'Content-Type: application/json' -d "$body" "$WEBHOOK" >/dev/null || echo "Không gửi được webhook"
+          }
+
+          if [ "$OK" = true ]; then
+            echo "$ENV_NAME ổn tại $URL"
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --repo "$REPO" --body "Đã phục hồi lúc $(date -u '+%Y-%m-%d %H:%M UTC')."
+              gh issue close "$existing" --repo "$REPO"
+              notify "[MEGO ${ENV_NAME}] Đã phục hồi: ${URL}"
+            fi
+            exit 0
+          fi
+
+          echo "::error::$ENV_NAME lỗi: $REASON"
+          if [ -z "$existing" ]; then
+            gh label create incident --repo "$REPO" --color B60205 --description "Sự cố ở staging hoặc production" 2>/dev/null || true
+            gh issue create --repo "$REPO" --label incident --title "$title" \
+              --body "Phát hiện lúc $(date -u '+%Y-%m-%d %H:%M UTC') tại ${URL}: ${REASON}"
+            notify "[MEGO ${ENV_NAME}] KHÔNG TRUY CẬP ĐƯỢC ${URL}: ${REASON}"
+          else
+            gh issue comment "$existing" --repo "$REPO" --body "Vẫn lỗi lúc $(date -u '+%Y-%m-%d %H:%M UTC'): ${REASON}"
+          fi
+          exit 1

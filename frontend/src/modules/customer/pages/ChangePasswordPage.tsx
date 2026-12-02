@@ -8,7 +8,7 @@ import {
   Visibility,
   VisibilityOff,
 } from "@mui/icons-material";
-import { Button, TextField } from "@mui/material";
+import { Button, IconButton, InputAdornment, TextField } from "@mui/material";
 import { Formik, Form, useField, useFormikContext } from "formik";
 import * as Yup from "yup";
 import { toast } from "react-toastify";
@@ -37,7 +37,15 @@ type PasswordValues = {
 };
 
 export default function ChangePasswordPage() {
-  const [visible, setVisible] = useState(false);
+  const [visibility, setVisibility] = useState<Record<keyof PasswordValues, boolean>>({
+    current: false,
+    next: false,
+    confirm: false,
+  });
+
+  const toggleFieldVisibility = (fieldName: keyof PasswordValues) => {
+    setVisibility((prev) => ({ ...prev, [fieldName]: !prev[fieldName] }));
+  };
 
   return (
     <AccountLayout>
@@ -90,13 +98,15 @@ export default function ChangePasswordPage() {
                   name="current"
                   label="Mật khẩu hiện tại"
                   placeholder="Nhập mật khẩu đang sử dụng"
-                  visible={visible}
+                  visible={visibility.current}
+                  onToggleVisible={() => toggleFieldVisibility("current")}
                 />
                 <PasswordField
                   name="next"
                   label="Mật khẩu mới"
                   placeholder="Nhập mật khẩu mới"
-                  visible={visible}
+                  visible={visibility.next}
+                  onToggleVisible={() => toggleFieldVisibility("next")}
                   icon={<LockOutlined fontSize="small" />}
                 />
                 <PasswordStrength />
@@ -104,19 +114,11 @@ export default function ChangePasswordPage() {
                   name="confirm"
                   label="Nhập lại mật khẩu mới"
                   placeholder="Nhập lại mật khẩu mới"
-                  visible={visible}
+                  visible={visibility.confirm}
+                  onToggleVisible={() => toggleFieldVisibility("confirm")}
                   icon={<LockOutlined fontSize="small" />}
                 />
               </div>
-
-              <button
-                type="button"
-                className="flex items-center gap-1 text-xs font-medium text-blue-700"
-                onClick={() => setVisible((value) => !value)}
-              >
-                {visible ? <VisibilityOff fontSize="inherit" /> : <Visibility fontSize="inherit" />}
-                {visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              </button>
 
               <div className="flex items-start gap-2 rounded-xl bg-blue-50 px-4 py-3 text-xs leading-5 text-slate-600">
                 <InfoOutlined className="mt-0.5 text-blue-600" sx={{ fontSize: 15 }} />
@@ -163,12 +165,14 @@ function PasswordField({
   label,
   placeholder,
   visible,
+  onToggleVisible,
   icon,
 }: {
   name: keyof PasswordValues;
   label: string;
   placeholder: string;
   visible: boolean;
+  onToggleVisible: () => void;
   icon?: React.ReactNode;
 }) {
   const [field, meta] = useField(name);
@@ -187,8 +191,29 @@ function PasswordField({
         helperText={meta.touched && meta.error}
         slotProps={{
           input: {
-            startAdornment: icon,
-            endAdornment: visible ? <VisibilityOff sx={{ color: "#94a3b8", fontSize: 16 }} /> : <Visibility sx={{ color: "#94a3b8", fontSize: 16 }} />,
+            startAdornment: icon ? (
+              <InputAdornment position="start">{icon}</InputAdornment>
+            ) : undefined,
+            endAdornment: (
+              <InputAdornment position="end">
+                <IconButton
+                  type="button"
+                  size="small"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onToggleVisible();
+                  }}
+                  aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  edge="end"
+                >
+                  {visible ? (
+                    <VisibilityOff sx={{ color: "#64748b", fontSize: 18 }} />
+                  ) : (
+                    <Visibility sx={{ color: "#64748b", fontSize: 18 }} />
+                  )}
+                </IconButton>
+              </InputAdornment>
+            ),
           },
         }}
         sx={{

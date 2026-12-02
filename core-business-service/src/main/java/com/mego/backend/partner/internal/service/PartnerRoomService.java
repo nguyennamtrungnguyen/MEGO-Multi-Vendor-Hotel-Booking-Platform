@@ -233,7 +233,9 @@ public class PartnerRoomService {
                 .status(stay != null ? RoomStatus.OCCUPIED : r.getStatus())
                 .bookingId(stay != null ? stay.getId() : null)
                 .bookingCode(stay != null ? stay.getBookingCode() : null)
-                .guestName(stay != null ? stay.getContactName() : null)
+                // Người đang ở trong phòng: tên khách lưu trú nếu có, không thì tên người đặt
+                .guestName(stay == null ? null
+                        : stay.getGuestName() != null && !stay.getGuestName().isBlank() ? stay.getGuestName() : stay.getContactName())
                 .checkIn(stay != null && stay.getCheckInDate() != null ? stay.getCheckInDate().toString() : null)
                 .checkOut(stay != null && stay.getCheckOutDate() != null ? stay.getCheckOutDate().toString() : null)
                 .build();

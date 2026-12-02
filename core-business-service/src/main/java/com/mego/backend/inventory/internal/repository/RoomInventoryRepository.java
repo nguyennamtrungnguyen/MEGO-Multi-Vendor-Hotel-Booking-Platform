@@ -4,6 +4,7 @@ import com.mego.backend.inventory.internal.entity.RoomInventory;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -22,6 +23,22 @@ import java.util.List;
 public interface RoomInventoryRepository extends JpaRepository<RoomInventory, Long> {
 
     // -----------------------------------------------------------------------
+    /**
+     * Tạo dòng tồn kho mặc định cho một đêm nếu CHƯA có (INSERT IGNORE theo khóa duy nhất room_type_id + date).
+     * Nhiều người đặt cùng hạng phòng và cùng ngày chưa có dòng tồn kho sẽ cùng chạy lệnh này: người sau chờ người trước rồi
+     * bỏ qua, thay vì cùng chèn và dính lỗi trùng khóa uq_inv_room_type_date (HTTP 500).
+     */
+    @Modifying
+    @Query(value = """
+            INSERT IGNORE INTO inventory_room_inventories
+                (room_type_id, date, total_rooms, available_rooms, held_rooms, closed, version, created_at, updated_at)
+            VALUES (:roomTypeId, :date, :totalRooms, :totalRooms, 0, false, 0, :now, :now)
+            """, nativeQuery = true)
+    int insertDefaultIfAbsent(@Param("roomTypeId") Long roomTypeId,
+                              @Param("date") LocalDate date,
+                              @Param("totalRooms") int totalRooms,
+                              @Param("now") java.time.LocalDateTime now);
+
     // Query đọc thông thường (không lock)
     // -----------------------------------------------------------------------
 

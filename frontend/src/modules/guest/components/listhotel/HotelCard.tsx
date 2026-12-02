@@ -303,9 +303,6 @@ export const HotelCard = ({ hotel }: HotelCardProps) => {
             </span>
             <span className="text-xs text-slate-500 font-normal">/ đêm</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-0.5 mb-3">
-            Đã bao gồm thuế & phí
-          </p>
 
           {/* Primary CTA Button */}
           <Link
