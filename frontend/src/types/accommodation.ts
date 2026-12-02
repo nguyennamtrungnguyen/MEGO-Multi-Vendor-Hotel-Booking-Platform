@@ -35,6 +35,9 @@ export interface HotelRoom {
   areaM2: number | null;
   originalPrice?: number | null;
   pricePerNight: number;
+  /** Tổng tiền 1 phòng (chưa thuế, chưa giảm) cho đúng các đêm đã chọn, backend tính theo giá từng ngày */
+  stayTotal?: number | null;
+  stayNights?: number | null;
   discountPercent?: number | null;
   promotionCode?: string | null;
   promotionType?: "PERCENT" | "FIXED_AMOUNT" | null;

@@ -8,6 +8,7 @@ import {
 import { toast } from "react-toastify";
 import { useAppSelector } from "../../../../stores/store";
 import type { HotelRoom, BookingGuestInfo } from "../../../../types/accommodation";
+import { roomStayAmount } from "./roomStayAmount";
 
 interface BookingModalProps {
   isOpen: boolean;
@@ -65,7 +66,7 @@ export const BookingModal = ({
 
   if (!isOpen || !room) return null;
 
-  const totalPrice = room.pricePerNight * nightsCount * quantity;
+  const totalPrice = roomStayAmount(room, nightsCount) * quantity;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
