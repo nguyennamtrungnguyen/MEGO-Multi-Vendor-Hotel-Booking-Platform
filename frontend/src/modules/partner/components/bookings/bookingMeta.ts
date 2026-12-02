@@ -37,6 +37,30 @@ export const MEMBER_TIER_META: Record<MemberTierCode, { label: string; className
   DIAMOND: { label: "Kim cương", className: "bg-violet-50 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300" },
 };
 
+type Meta = { label: string; className: string };
+const NEUTRAL = "bg-slate-100 text-slate-600 dark:bg-white/10";
+
+// Dữ liệu nạp từ file SQL có thể lệch chữ hoa/thường ("Silver") hoặc có giá trị giao diện chưa biết ("Platinum").
+// Các hàm dưới đây không bao giờ trả undefined, để một đơn lạ không làm sập cả trang.
+const EXTRA_TIERS: Record<string, Meta> = {
+  PLATINUM: { label: "Bạch kim", className: "bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300" },
+};
+
+export const memberTierMeta = (tier: string | null | undefined): Meta | null => {
+  if (!tier) return null;
+  const key = tier.trim().toUpperCase();
+  return MEMBER_TIER_META[key as MemberTierCode] ?? EXTRA_TIERS[key] ?? { label: tier, className: NEUTRAL };
+};
+
+export const bookingStatusMeta = (status: string | null | undefined): Meta =>
+  BOOKING_STATUS_META[(status ?? "").toUpperCase() as BookingStatus] ?? { label: status || "Không rõ", className: NEUTRAL };
+
+export const channelLabel = (channel: string | null | undefined): string =>
+  CHANNEL_LABELS[(channel ?? "").toUpperCase() as BookingChannel] ?? (channel || "Không rõ");
+
+export const paymentMethodLabel = (method: string | null | undefined): string =>
+  PAYMENT_METHOD_LABELS[(method ?? "").toUpperCase() as PaymentMethod] ?? (method || "Không rõ");
+
 export const SURCHARGE_LABELS: Record<SurchargeType, string> = {
   MINIBAR: "Minibar / đồ uống",
   LAUNDRY: "Giặt là",
@@ -55,7 +79,7 @@ export const paymentSummary = (booking: Pick<BookingSummaryDto, "status" | "paym
     return { label: "Không phát sinh thanh toán", className: "text-slate-500" };
   }
   if (booking.paidAmount >= booking.totalAmount && booking.totalAmount > 0) {
-    return { label: `Đã thanh toán đủ · ${PAYMENT_METHOD_LABELS[booking.paymentMethod]}`, className: "text-emerald-600" };
+    return { label: `Đã thanh toán đủ · ${paymentMethodLabel(booking.paymentMethod)}`, className: "text-emerald-600" };
   }
   if (booking.paymentMethod === "PAY_AT_HOTEL") return { label: "Thu tại khách sạn", className: "text-amber-600" };
   return { label: `Đã trả ${Math.round((booking.paidAmount / Math.max(1, booking.totalAmount)) * 100)}%`, className: "text-amber-600" };
