@@ -22,6 +22,9 @@ public class HotelRoomDto {
     private BigDecimal areaM2;
     private BigDecimal originalPrice;
     private BigDecimal pricePerNight;
+    /** Tổng tiền phòng (1 phòng, chưa thuế, chưa giảm) cho đúng các đêm đã chọn: khớp với bước đặt phòng. */
+    private BigDecimal stayTotal;
+    private int stayNights;
     private Integer discountPercent;
     private String promotionCode;
     private String promotionType;

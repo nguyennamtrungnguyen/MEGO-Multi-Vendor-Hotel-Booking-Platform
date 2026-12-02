@@ -8,6 +8,7 @@ import {
   ChevronRight,
 } from "../../../../components/common/Icons";
 import type { HotelRoom } from "../../../../types/accommodation";
+import { roomStayAmount } from "./roomStayAmount";
 
 interface RoomCardProps {
   hotelId?: string;
@@ -72,7 +73,7 @@ export const RoomCard = ({
     ? Math.max(0, room.pricePerNight - discountPerNight)
     : room.pricePerNight;
 
-  const rawTotalPrice = room.pricePerNight * nightsCount * quantity;
+  const rawTotalPrice = roomStayAmount(room, nightsCount) * quantity;
   const totalDiscount = discountPerNight * nightsCount * quantity;
   const effectiveTotalPrice = Math.max(0, rawTotalPrice - totalDiscount);
   const promotionDiscount =
