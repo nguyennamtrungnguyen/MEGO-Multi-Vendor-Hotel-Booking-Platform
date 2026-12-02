@@ -59,6 +59,8 @@ compose() {
 }
 
 LOGGED_IN=false
+# cleanup được gọi qua "trap cleanup EXIT" bên dưới; shellcheck không nhận ra nên báo SC2329
+# shellcheck disable=SC2329
 cleanup() {
   if [ "$LOGGED_IN" = true ]; then docker logout ghcr.io >/dev/null 2>&1 || true; fi
 }

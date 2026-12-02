@@ -74,7 +74,7 @@ else
   rm -rf "$DEST/$NAME.partial"
   cp -a "$SRC" "$DEST/$NAME.partial"
   (cd "$DEST/$NAME.partial" && sha256sum -c --quiet SHA256SUMS) || { rm -rf "$DEST/$NAME.partial"; die "Bản chép bị sai checksum"; }
-  rm -rf "$DEST/$NAME"
+  rm -rf "${DEST:?}/${NAME:?}"
   mv "$DEST/$NAME.partial" "$DEST/$NAME"
   find "$DEST" -mindepth 1 -maxdepth 1 -type d -name '20[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]' \
     -mtime +"$KEEP_DAYS" -exec rm -rf {} + 2>/dev/null || true

@@ -96,7 +96,8 @@ log "Đã dọn các bản cũ hơn ${KEEP_DAYS} ngày"
 # monitor.sh sẽ cảnh báo nếu lâu không chép được.
 if [ "${OFFSITE_DISABLED:-false}" != true ] && [ -f "$DEPLOY_DIR/backup-offsite.sh" ]; then
   offsite_rc=0
-  DEPLOY_ENV="$DEPLOY_ENV" DEPLOY_DIR="$DEPLOY_DIR" bash "$DEPLOY_DIR/backup-offsite.sh" "$FINAL" || offsite_rc=$?
+  offsite_script="$DEPLOY_DIR/backup-offsite.sh"
+  DEPLOY_ENV="$DEPLOY_ENV" DEPLOY_DIR="$DEPLOY_DIR" bash "$offsite_script" "$FINAL" || offsite_rc=$?
   case "$offsite_rc" in
     0) ;;
     10) log "Chưa cấu hình sao lưu ra ngoài (OFFSITE_*): bản sao lưu chỉ nằm trên máy chủ này" ;;
