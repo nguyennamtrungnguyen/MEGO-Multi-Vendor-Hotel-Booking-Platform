@@ -4,7 +4,7 @@
  * để mọi con số trên Tổng quan khớp với màn chi tiết tương ứng.
  */
 
-import { PAYMENT_METHOD_LABELS } from "../components/bookings/bookingMeta";
+import { paymentMethodLabel } from "../components/bookings/bookingMeta";
 import { MOCK_OCCUPANCY_TARGET } from "../data/partnerMock";
 import type { BookingDto, RoomDto } from "../types/backend.types";
 import type { DashboardPeriod, PartnerDashboardData, PartnerDashboardInsights, PartnerNotification, RecentBooking, RoomStatusSummary, UrgentTask } from "../types/partner.types";
@@ -62,7 +62,7 @@ const toRecent = (booking: BookingDto, today: string, checkInFrom: string, check
     checkOut: booking.checkOut,
     guests: booking.adults + booking.children,
     totalAmount: booking.totalAmount,
-    paymentMethod: PAYMENT_METHOD_LABELS[booking.paymentMethod],
+    paymentMethod: paymentMethodLabel(booking.paymentMethod),
     paymentStatus: booking.paidAmount >= booking.totalAmount ? "PAID" : booking.paymentMethod === "PAY_AT_HOTEL" ? "PAY_AT_HOTEL" : "CARD_GUARANTEE",
     stayStatus,
     expectedTime: stayStatus === "ARRIVING" ? booking.expectedArrival ?? checkInFrom : stayStatus === "DEPARTING" ? checkOutUntil : undefined,

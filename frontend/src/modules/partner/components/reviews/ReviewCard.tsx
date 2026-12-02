@@ -9,7 +9,7 @@ import VerifiedOutlined from "@mui/icons-material/VerifiedOutlined";
 import partnerReviewApi, { REVIEW_SLA_HOURS } from "../../services/partnerReviewApi";
 import type { ReviewDto, ReviewReportReason, TravelType } from "../../types/backend.types";
 import { formatDate, formatRelativeTime, nameInitials } from "../../utils/formatters";
-import { MEMBER_TIER_META } from "../bookings/bookingMeta";
+import { memberTierMeta } from "../bookings/bookingMeta";
 import Overlay from "../shared/Overlay";
 
 const TRAVEL_LABELS: Record<TravelType, string> = {
@@ -131,7 +131,7 @@ export const ReviewCard = ({ review, onChange }: { review: ReviewDto; onChange: 
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-1.5 font-bold text-slate-900">
               {review.guestName}
-              {review.memberTier && <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${MEMBER_TIER_META[review.memberTier].className}`}>{MEMBER_TIER_META[review.memberTier].label}</span>}
+              {memberTierMeta(review.memberTier) && <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${memberTierMeta(review.memberTier)!.className}`}>{memberTierMeta(review.memberTier)!.label}</span>}
               {review.bookingId && <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-600"><VerifiedOutlined sx={{ fontSize: 14 }} /> Đã lưu trú</span>}
             </p>
             <p className="text-xs text-slate-500">

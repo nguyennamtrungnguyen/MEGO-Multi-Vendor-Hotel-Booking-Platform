@@ -5,7 +5,7 @@ import ChevronLeftOutlined from "@mui/icons-material/ChevronLeftOutlined";
 import ChevronRightOutlined from "@mui/icons-material/ChevronRightOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import { useAppSelector } from "../../../stores/store";
-import { PAYMENT_METHOD_LABELS } from "../components/bookings/bookingMeta";
+import { PAYMENT_METHOD_LABELS, paymentMethodLabel } from "../components/bookings/bookingMeta";
 import RevenueChart from "../components/finance/RevenueChart";
 import HotelRequired from "../components/layout/HotelRequired";
 import LoadError from "../components/shared/LoadError";
@@ -207,7 +207,7 @@ const RevenueContent = ({ hotel }: { hotel: HotelSummaryDto }) => {
                         <tr key={`${tx.bookingId}-${tx.kind}`}>
                           <td className="px-5 py-3">
                             <Link to={`/partner/bookings/${tx.bookingId}`} className="font-bold text-[#1677FF] hover:underline">#{tx.bookingCode}</Link>
-                            <p className="text-xs text-slate-500">{KIND_LABELS[tx.kind]} · {PAYMENT_METHOD_LABELS[tx.paymentMethod]}</p>
+                            <p className="text-xs text-slate-500">{KIND_LABELS[tx.kind]} · {paymentMethodLabel(tx.paymentMethod)}</p>
                           </td>
                           <td className="max-w-[220px] px-4 py-3">
                             <p className="font-medium text-slate-800">{tx.guestName}</p>

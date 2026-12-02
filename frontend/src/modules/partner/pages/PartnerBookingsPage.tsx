@@ -11,7 +11,7 @@ import RestartAltOutlined from "@mui/icons-material/RestartAltOutlined";
 import SearchOffOutlined from "@mui/icons-material/SearchOffOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import type { SvgIconComponent } from "@mui/icons-material";
-import { BOOKING_STATUS_META, BOOKING_STATUS_ORDER, CHANNEL_LABELS, MEMBER_TIER_META, paymentSummary } from "../components/bookings/bookingMeta";
+import { BOOKING_STATUS_META, BOOKING_STATUS_ORDER, CHANNEL_LABELS, bookingStatusMeta, channelLabel, memberTierMeta, paymentSummary } from "../components/bookings/bookingMeta";
 import HotelRequired from "../components/layout/HotelRequired";
 import LoadError from "../components/shared/LoadError";
 import partnerBookingApi from "../services/partnerBookingApi";
@@ -239,7 +239,7 @@ const BookingsContent = ({ hotel }: { hotel: HotelSummaryDto }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {list.data?.content.map((booking) => {
-                    const statusMeta = BOOKING_STATUS_META[booking.status];
+                    const statusMeta = bookingStatusMeta(booking.status);
                     const payment = paymentSummary(booking);
                     return (
                       <tr key={booking.id} onClick={() => openBooking(booking.id)} className="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-white/5">
@@ -253,7 +253,7 @@ const BookingsContent = ({ hotel }: { hotel: HotelSummaryDto }) => {
                             #{booking.code}
                           </Link>
                           <div className="mt-1 flex flex-wrap gap-1">
-                            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10">{CHANNEL_LABELS[booking.channel]}</span>
+                            <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-white/10">{channelLabel(booking.channel)}</span>
                             <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${statusMeta.className}`}>{statusMeta.label}</span>
                           </div>
                           {(booking.hasPendingCancellation || booking.overdueArrival) && (
@@ -265,7 +265,7 @@ const BookingsContent = ({ hotel }: { hotel: HotelSummaryDto }) => {
                         <td className="px-4 py-3.5 align-top">
                           <p className="font-semibold text-slate-900">
                             {booking.guestName}
-                            {booking.memberTier && <span className={`ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold ${MEMBER_TIER_META[booking.memberTier].className}`}>{MEMBER_TIER_META[booking.memberTier].label}</span>}
+                            {memberTierMeta(booking.memberTier) && <span className={`ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-bold ${memberTierMeta(booking.memberTier)!.className}`}>{memberTierMeta(booking.memberTier)!.label}</span>}
                           </p>
                           <p className="text-xs text-slate-500">{booking.guestPhone}</p>
                         </td>

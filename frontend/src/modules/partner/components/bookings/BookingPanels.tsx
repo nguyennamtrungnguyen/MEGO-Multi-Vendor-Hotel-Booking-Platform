@@ -10,7 +10,7 @@ import partnerRoomApi from "../../services/partnerRoomApi";
 import type { BookingDto, RoomDto, SurchargeType } from "../../types/backend.types";
 import { formatDate, formatTime, formatVnd } from "../../utils/formatters";
 import { roomStatusMeta } from "../roomTypes/roomStatus";
-import { PAYMENT_METHOD_LABELS, SURCHARGE_LABELS } from "./bookingMeta";
+import { SURCHARGE_LABELS, paymentMethodLabel } from "./bookingMeta";
 
 const cardClass = "rounded-3xl border border-slate-200/80 bg-white p-5";
 const inputClass = "w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm outline-none focus:border-[#1677FF] focus:bg-white focus:ring-2 focus:ring-blue-100";
@@ -209,7 +209,7 @@ export const FinancePanel = ({ booking, onChange }: Omit<PanelProps, "today">) =
       {booking.discountAmount > 0 && <Row label={`Giảm giá${booking.voucherCode ? ` (${booking.voucherCode})` : ""}`} value={`−${formatVnd(booking.discountAmount)}`} tone="text-emerald-600" />}
       <Row label="Tổng đơn" value={formatVnd(booking.totalAmount)} />
       {surchargeTotal > 0 && <Row label="Phụ phí phát sinh" value={`+${formatVnd(surchargeTotal)}`} />}
-      <Row label={`Đã thanh toán (${PAYMENT_METHOD_LABELS[booking.paymentMethod]})`} value={`−${formatVnd(booking.paidAmount)}`} tone="text-emerald-600" />
+      <Row label={`Đã thanh toán (${paymentMethodLabel(booking.paymentMethod)})`} value={`−${formatVnd(booking.paidAmount)}`} tone="text-emerald-600" />
       {refund > 0 && <Row label="Hoàn lại cho khách" value={formatVnd(refund)} tone="text-violet-600" />}
       <div className="border-t border-dashed border-slate-200 pt-3">
         <Row label={booking.status === "CHECKED_IN" ? "Cần thu tại quầy" : "Còn phải thu"} value={formatVnd(Math.max(0, outstanding))} strong />
