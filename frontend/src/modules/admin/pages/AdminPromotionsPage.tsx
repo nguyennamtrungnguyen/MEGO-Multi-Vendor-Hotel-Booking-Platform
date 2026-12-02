@@ -428,6 +428,22 @@ export const AdminPromotionsPage: React.FC = () => {
     }
   };
 
+  // Tự động ước tính ngân sách dự kiến khớp 100% công thức Backend (AdminPromotionService.mapToDto)
+  const estimatedBudget = useMemo(() => {
+    const clean = (str: string) => Number(str.replace(/[^0-9]/g, "")) || 0;
+    const limit = Number(formUsageLimit) || 0;
+    if (limit <= 0) return 0;
+    let avgPerUnit = 0;
+    if (formDiscountType === "percent") {
+      const maxD = clean(formMaxDiscount);
+      avgPerUnit = maxD > 0 ? maxD * 0.75 : 150000;
+    } else {
+      const val = clean(formValue);
+      avgPerUnit = val > 0 ? val : 100000;
+    }
+    return Math.round(avgPerUnit * limit);
+  }, [formDiscountType, formValue, formMaxDiscount, formUsageLimit]);
+
   // Open Create Wizard
   const handleOpenCreateModal = () => {
     setWizardStep(1);
@@ -481,8 +497,8 @@ export const AdminPromotionsPage: React.FC = () => {
       const parsedValue = Number(formValue.replace(/[^0-9.]/g, "")) || (formDiscountType === "percent" ? 15 : 100000);
       const parsedMaxDiscount = cleanNum(formMaxDiscount);
       const parsedMinOrder = cleanNum(formMinOrder);
-      const parsedBudget = cleanNum(formBudgetTotal);
       const parsedLimit = Number(formUsageLimit) || 1000;
+      const parsedBudget = estimatedBudget > 0 ? estimatedBudget : cleanNum(formBudgetTotal);
 
       const payload = {
         code: formCode.toUpperCase().trim(),
@@ -1719,34 +1735,40 @@ export const AdminPromotionsPage: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <label className="font-bold text-slate-700 block">
-                        Tổng Ngân Sách Sàn MeGo Tài Trợ <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={formBudgetTotal}
-                        onChange={(e) => setFormBudgetTotal(e.target.value)}
-                        placeholder="VD: 500.000.000"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                        required
-                      />
-                      <span className="text-[10px] text-slate-400">
-                        Chiến dịch sẽ tự động ngắt khi chạm hạn mức này
-                      </span>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="font-bold text-slate-700 block">
                         Giới Hạn Lượt Sử Dụng Toàn Sàn <span className="text-rose-500">*</span>
                       </label>
                       <input
                         type="number"
                         value={formUsageLimit}
                         onChange={(e) => setFormUsageLimit(e.target.value)}
-                        placeholder="VD: 500 hoặc 2000"
+                        placeholder="VD: 20 hoặc 500"
                         className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         required
                       />
-                      <span className="text-[10px] text-slate-400">Tổng số lượt được phép phát hành</span>
+                      <span className="text-[10px] text-slate-400">Tổng số lượt được phép phát hành toàn sàn</span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <label className="font-bold text-slate-700 block">
+                          Ngân Sách Sàn Dự Kiến
+                        </label>
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                          Tự động tính
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        readOnly
+                        value={estimatedBudget > 0 ? `${estimatedBudget.toLocaleString("vi-VN")} ₫` : ""}
+                        placeholder="Nhập giới hạn lượt dùng để tự tính..."
+                        className="w-full px-3.5 py-2.5 bg-blue-50/50 border border-blue-200/80 rounded-xl font-black text-blue-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none cursor-default"
+                      />
+                      <span className="text-[10px] text-slate-400">
+                        {formDiscountType === "percent"
+                          ? "Công thức: Mức giảm tối đa × 75% × Số lượt dùng"
+                          : "Công thức: Số tiền giảm cố định × Số lượt dùng"}
+                      </span>
                     </div>
                   </div>
 
@@ -1949,12 +1971,7 @@ export const AdminPromotionsPage: React.FC = () => {
                           }
                         }
                         if (wizardStep === 4) {
-                          const budget = Number(formBudgetTotal.replace(/[^0-9]/g, ""));
                           const limit = Number(formUsageLimit);
-                          if (!formBudgetTotal.trim() || !budget || budget <= 0) {
-                            toast.error("Vui lòng nhập tổng ngân sách tài trợ!");
-                            return;
-                          }
                           if (!formUsageLimit.trim() || !limit || limit <= 0) {
                             toast.error("Vui lòng nhập giới hạn lượt sử dụng!");
                             return;
