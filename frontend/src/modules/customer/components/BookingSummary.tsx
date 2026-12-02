@@ -12,6 +12,10 @@ interface BookingSummaryProps {
   numberOfRooms: number;
   numberOfGuests: number;
   roomTotal: number;
+  discountedSubtotal?: number;
+  serviceFee?: number;
+  serviceFeeRate?: number;
+  taxRate?: number;
   vat: number;
   promotionDiscount: number;
   pointsDiscount: number;
@@ -33,6 +37,10 @@ const BookingSummary = ({
   numberOfRooms,
   numberOfGuests,
   roomTotal,
+  discountedSubtotal = 0,
+  serviceFee = 0,
+  serviceFeeRate = 0.05,
+  taxRate = 0.08,
   vat,
   promotionDiscount,
   pointsDiscount,
@@ -46,6 +54,8 @@ const BookingSummary = ({
   readOnly = false,
 }: BookingSummaryProps) => {
   const { t } = useTranslation();
+  const serviceFeePercent = Math.round(serviceFeeRate * 100);
+  const vatPercent = Math.round(taxRate * 100);
   return (
   <aside className="h-fit overflow-hidden rounded-2xl border border-[#e6ebf5] bg-white shadow-[0_8px_24px_rgba(30,60,120,0.12)] lg:sticky lg:top-4">
     <img
@@ -96,13 +106,21 @@ const BookingSummary = ({
       </div>
       <div className="space-y-2.5 border-b border-slate-100 py-4 text-[11px] text-slate-600">
         <SummaryLine label={t("booking.summary.roomPrice", { nights: numberOfNights })} amount={roomTotal} />
-        <SummaryLine label={t("booking.summary.taxesAndFees")} amount={vat} />
         {promotionDiscount > 0 && (
           <SummaryLine label={t("booking.summary.promoCode")} amount={-promotionDiscount} />
         )}
         {pointsDiscount > 0 && (
           <SummaryLine label={t("booking.summary.megoClubPoints")} amount={-pointsDiscount} />
         )}
+        <SummaryLine label={t("booking.summary.discountedSubtotal")} amount={discountedSubtotal} />
+        <SummaryLine
+          label={t("booking.summary.serviceFee", { rate: serviceFeePercent })}
+          amount={serviceFee}
+        />
+        <SummaryLine
+          label={t("booking.summary.vatTax", { rate: vatPercent })}
+          amount={vat}
+        />
       </div>
       <div className="flex items-end justify-between gap-3 py-4">
         <span className="text-[10px] font-bold leading-relaxed text-slate-500">

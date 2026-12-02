@@ -106,7 +106,8 @@ export default function BookingForm() {
   );
   const [room, setRoom] = useState<RoomSelection | null>(null);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
-  const [taxRate, setTaxRate] = useState(0.1);
+  const [serviceFeeRate, setServiceFeeRate] = useState(0.05);
+  const [taxRate, setTaxRate] = useState(0.08);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
@@ -169,6 +170,7 @@ export default function BookingForm() {
         setName(customer.fullName);
         setEmail(customer.email);
         setPhone(customer.phone);
+        setServiceFeeRate(pricing.serviceFeeRate);
         setTaxRate(pricing.taxRate);
         const customerData = await customerApiMethods.getData().catch(() => null);
         let nextHoldUntil = selection.holdUntil ?? null;
@@ -251,23 +253,22 @@ export default function BookingForm() {
       })),
     [state.extraRooms],
   );
-  const extraSubtotal = (state.extraRooms ?? []).reduce(
-    (sum, extra) => sum + extra.roomPricePerNight * nights * extra.rooms,
-    0,
-  );
   const totalRoomsCount =
     selection.rooms +
     (state.extraRooms ?? []).reduce((sum, extra) => sum + extra.rooms, 0);
   const totalAdultsCount =
     selection.adults +
     (state.extraRooms ?? []).reduce((sum, extra) => sum + extra.adults, 0);
-  const estimatedSubtotal =
-    (room?.pricePerNight ?? 0) * nights * selection.rooms + extraSubtotal;
-  const subtotal = quote?.subtotal ?? estimatedSubtotal;
-  const taxes = quote?.taxes ?? Math.round(estimatedSubtotal * taxRate);
+  const subtotal = quote?.giaPhong ?? quote?.subtotal ?? 0;
   const discount = quote?.promotionDiscount ?? 0;
-  const pointsDiscount = quote?.pointsDiscount ?? (clubMember ? 50000 : 0);
-  const total = quote?.total ?? Math.max(0, estimatedSubtotal + taxes - discount - pointsDiscount);
+  const pointsDiscount = quote?.pointsDiscount ?? 0;
+  const totalDiscount = quote?.tienGiam ?? quote?.discount ?? discount + pointsDiscount;
+  const discountedSubtotal = quote?.giaSauGiam ?? quote?.discountedSubtotal ?? 0;
+  const serviceFee = quote?.phiDichVu ?? quote?.serviceFee ?? 0;
+  const taxes = quote?.thueVAT ?? quote?.taxes ?? 0;
+  const total = quote?.tongThanhToan ?? quote?.total ?? 0;
+  const effectiveServiceFeeRate = quote?.serviceFeeRate ?? serviceFeeRate;
+  const effectiveTaxRate = quote?.taxRate ?? taxRate;
   const date = (value: string) =>
     new Intl.DateTimeFormat(i18n.language === "en" ? "en-US" : "vi-VN", {
       day: "2-digit",
@@ -409,7 +410,7 @@ export default function BookingForm() {
         extraRooms: extraRoomsList.length ? extraRoomsList : undefined,
         subtotal,
         taxes,
-        discount: discount + pointsDiscount,
+        discount: totalDiscount,
         total,
       });
       navigate(`/customer/payment/${booking.id}`, {
@@ -421,6 +422,11 @@ export default function BookingForm() {
       if (!confirmDuplicateBooking && msg.includes("Bạn đã có đơn đặt phòng")) {
         setDuplicateWarning(msg);
       } else {
+        if (msg.includes("vừa thay đổi")) {
+          void requestQuote(appliedPromoCode, clubMember)
+            .then((freshQuote) => setQuote(freshQuote))
+            .catch(() => undefined);
+        }
         setFormError(msg);
       }
     } finally {
@@ -867,6 +873,10 @@ export default function BookingForm() {
             numberOfRooms={totalRoomsCount}
             numberOfGuests={totalAdultsCount + selection.children}
             roomTotal={subtotal}
+            discountedSubtotal={discountedSubtotal}
+            serviceFee={serviceFee}
+            serviceFeeRate={effectiveServiceFeeRate}
+            taxRate={effectiveTaxRate}
             vat={taxes}
             promotionDiscount={discount}
             pointsDiscount={pointsDiscount}

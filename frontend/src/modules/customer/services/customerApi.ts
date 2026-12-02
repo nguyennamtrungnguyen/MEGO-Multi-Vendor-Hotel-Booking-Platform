@@ -76,11 +76,18 @@ export interface BookingQuoteInput extends BookingSelection {
 }
 
 export const getRoomSelection = async (
-  selection: Pick<BookingSelection, "hotelId" | "roomTypeId">
+  selection: Pick<BookingSelection, "hotelId" | "roomTypeId"> &
+    Partial<Pick<BookingSelection, "checkIn" | "checkOut">>
 ): Promise<RoomSelection | null> => {
   try {
     const res = await apiClient.get<HotelDetailApiResponse>(
-      `/hotels/${encodeURIComponent(selection.hotelId)}`
+      `/hotels/${encodeURIComponent(selection.hotelId)}`,
+      {
+        params:
+          selection.checkIn && selection.checkOut
+            ? { checkIn: selection.checkIn, checkOut: selection.checkOut }
+            : undefined,
+      }
     );
     if (res.data) {
       const hotel = res.data;

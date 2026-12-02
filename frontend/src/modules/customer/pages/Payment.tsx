@@ -508,11 +508,15 @@ export default function Payment() {
               numberOfNights={booking.numberOfNights}
               numberOfRooms={booking.numberOfRooms}
               numberOfGuests={booking.numberOfGuests}
-              roomTotal={booking.subtotal ?? 0}
-              vat={booking.taxes}
-              promotionDiscount={booking.promotionDiscount ?? booking.discount}
+              roomTotal={booking.giaPhong ?? booking.subtotal ?? 0}
+              discountedSubtotal={booking.giaSauGiam ?? booking.discountedSubtotal ?? 0}
+              serviceFee={booking.phiDichVu ?? booking.serviceFee ?? 0}
+              serviceFeeRate={booking.serviceFeeRate}
+              taxRate={booking.taxRate}
+              vat={booking.thueVAT ?? booking.taxes}
+              promotionDiscount={booking.promotionDiscount ?? booking.tienGiam ?? booking.discount}
               pointsDiscount={booking.pointsDiscount ?? 0}
-              total={booking.total ?? paymentInfo.amount}
+              total={booking.tongThanhToan ?? booking.total ?? paymentInfo.amount}
               agreed={true}
               onAgreeChange={() => undefined}
               formError=""

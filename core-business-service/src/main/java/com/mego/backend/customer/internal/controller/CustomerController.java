@@ -139,11 +139,7 @@ public class CustomerController {
 
     @GetMapping("/pricing-config")
     public ResponseEntity<Map<String, Object>> getPricingConfig() {
-        return ResponseEntity.ok(Map.of(
-                "taxRate", 0.1,
-                "serviceFeeRate", 0,
-                "holdMinutes", 10
-        ));
+        return ResponseEntity.ok(customerService.getPricingConfig());
     }
 
     // ── Customer Reviews ───────────────────────────────────────────────────

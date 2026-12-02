@@ -19,6 +19,7 @@ import com.mego.backend.review.internal.domain.ReviewStatus;
 import com.mego.backend.review.internal.entity.Review;
 import com.mego.backend.shared.exception.BadRequestException;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
+import com.mego.backend.shared.service.BookingPricingCalculator;
 import com.mego.backend.booking.BookingDecisionEvent;
 import com.mego.backend.booking.BookingInventoryService;
 import org.springframework.context.event.EventListener;
@@ -75,8 +76,8 @@ public class CustomerService {
     private final InventoryReservationService inventoryReservationService;
     private final BookingInventoryService bookingInventoryService;
     private final RedisBookingHoldService redisBookingHoldService;
+    private final BookingPricingCalculator bookingPricingCalculator;
 
-    private static final BigDecimal TAX_RATE = new BigDecimal("0.10");
     private static final int HOLD_MINUTES = 10;
     /** Giữ phòng 24 giờ khi khách đã thanh toán và đang chờ khách sạn xác nhận. */
     private static final int MAX_NIGHTS = 30;
@@ -91,6 +92,8 @@ public class CustomerService {
 
     private record BookingAmounts(
             BigDecimal subtotal,
+            BigDecimal discountedSubtotal,
+            BigDecimal serviceFee,
             BigDecimal taxes,
             String promoCode,
             BigDecimal promotionDiscount,
@@ -98,6 +101,8 @@ public class CustomerService {
             BigDecimal discount,
             BigDecimal total,
             BigDecimal pricePerNight,
+            BigDecimal serviceFeeRate,
+            BigDecimal taxRate,
             boolean usePoints) {}
 
     /**
@@ -268,7 +273,11 @@ public class CustomerService {
                 .numberOfGuests(input.getAdults() + input.getChildren())
                 .pricePerNight(amounts.pricePerNight())
                 .subtotal(amounts.subtotal())
+                .discountedSubtotal(amounts.discountedSubtotal())
+                .serviceFee(amounts.serviceFee())
+                .serviceFeeRate(amounts.serviceFeeRate())
                 .taxes(amounts.taxes())
+                .taxRate(amounts.taxRate())
                 .discount(amounts.discount())
                 .total(amounts.total())
                 .holdUntil(holdUntil)
@@ -312,11 +321,21 @@ public class CustomerService {
         BookingAmounts amounts = calculateBookingAmounts(user, input, context, stayPricePerRoom);
         return BookingQuoteDto.builder()
                 .subtotal(amounts.subtotal())
+                .discountedSubtotal(amounts.discountedSubtotal())
+                .serviceFee(amounts.serviceFee())
                 .taxes(amounts.taxes())
                 .promotionDiscount(amounts.promotionDiscount())
                 .pointsDiscount(amounts.pointsDiscount())
                 .discount(amounts.discount())
                 .total(amounts.total())
+                .serviceFeeRate(amounts.serviceFeeRate())
+                .taxRate(amounts.taxRate())
+                .giaPhong(amounts.subtotal())
+                .tienGiam(amounts.discount())
+                .giaSauGiam(amounts.discountedSubtotal())
+                .phiDichVu(amounts.serviceFee())
+                .thueVAT(amounts.taxes())
+                .tongThanhToan(amounts.total())
                 .build();
     }
 
@@ -383,7 +402,6 @@ public class CustomerService {
                         extraStayPerRoom.multiply(BigDecimal.valueOf(extraQty)).setScale(0, RoundingMode.HALF_UP));
             }
         }
-        BigDecimal taxes = subtotal.multiply(TAX_RATE).setScale(0, RoundingMode.HALF_UP);
         AppliedPromotion promotion = resolvePromotion(user.getId(), input.getPromoCode(), context, subtotal);
 
         boolean usePoints = Boolean.TRUE.equals(input.getUseMeGoPoints());
@@ -391,13 +409,24 @@ public class CustomerService {
             throw new BadRequestException("Bạn không đủ " + POINTS_PER_USE + " điểm MeGo Club.");
         }
         BigDecimal pointsDiscount = usePoints ? POINTS_DISCOUNT : BigDecimal.ZERO;
-        BigDecimal discount = promotion.discount().add(pointsDiscount).setScale(0, RoundingMode.HALF_UP);
-        BigDecimal total = subtotal.add(taxes).subtract(discount).max(BigDecimal.ZERO).setScale(0, RoundingMode.HALF_UP);
+        BookingPricingCalculator.PricingBreakdown breakdown = bookingPricingCalculator.calculate(
+                subtotal, promotion.discount(), pointsDiscount);
         BigDecimal pricePerNight = stayPricePerRoom.divide(
                 BigDecimal.valueOf(context.nights()), 0, RoundingMode.HALF_UP);
         return new BookingAmounts(
-                subtotal, taxes, promotion.code(), promotion.discount(), pointsDiscount,
-                discount, total, pricePerNight, usePoints);
+                breakdown.giaPhong(),
+                breakdown.giaSauGiam(),
+                breakdown.phiDichVu(),
+                breakdown.thueVAT(),
+                promotion.code(),
+                breakdown.promotionDiscount(),
+                breakdown.pointsDiscount(),
+                breakdown.tienGiam(),
+                breakdown.tongThanhToan(),
+                pricePerNight,
+                breakdown.serviceFeeRate(),
+                breakdown.taxRate(),
+                usePoints);
     }
 
     /**
@@ -832,12 +861,8 @@ public class CustomerService {
     }
 
     private static BigDecimal voucherDiscount(PromotionVoucher v, BigDecimal subtotal) {
-        BigDecimal value = v.getValue() != null ? v.getValue() : BigDecimal.ZERO;
-        BigDecimal discount = v.getType() == VoucherType.PERCENT
-                ? subtotal.multiply(value).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
-                : value;
-        if (v.getMaxDiscount() != null && discount.compareTo(v.getMaxDiscount()) > 0) discount = v.getMaxDiscount();
-        return discount.min(subtotal).max(BigDecimal.ZERO);
+        return BookingPricingCalculator.calculateVoucherDiscount(
+                v.getType(), v.getValue(), v.getMaxDiscount(), subtotal);
     }
 
     /** Tăng lượt dùng mã khi đơn được xác nhận. */
@@ -1263,12 +1288,6 @@ public class CustomerService {
                 "branch", "Chi nhánh Đà Nẵng"
         );
 
-        Map<String, Object> pricingConfig = Map.of(
-                "taxRate", 0.1,
-                "serviceFeeRate", 0,
-                "holdMinutes", 10
-        );
-
         return CustomerDataDto.builder()
                 .customer(profile)
                 .bookings(bookings)
@@ -1279,8 +1298,16 @@ public class CustomerService {
                 .myVouchers(loyalty.getMyVouchers())
                 .loyalty(loyalty)
                 .bankTransferInfo(bankTransferInfo)
-                .pricingConfig(pricingConfig)
+                .pricingConfig(getPricingConfig())
                 .build();
+    }
+
+    public Map<String, Object> getPricingConfig() {
+        return Map.of(
+                "taxRate", bookingPricingCalculator.getTaxRate(),
+                "serviceFeeRate", bookingPricingCalculator.getServiceFeeRate(),
+                "holdMinutes", bookingPricingCalculator.getHoldMinutes()
+        );
     }
 
     private List<PromotionVoucher> getActivePlatformVouchers() {
@@ -1349,6 +1376,21 @@ public class CustomerService {
     }
 
     private CustomerBookingDto mapToBookingDto(Booking b) {
+        BigDecimal promoDiscount = promotionDiscountFor(b);
+        BigDecimal pointsDisc = b.getPointsUsed() != null && b.getPointsUsed() > 0
+                ? POINTS_DISCOUNT : BigDecimal.ZERO;
+        BigDecimal feeRate = b.getServiceFeeRate() != null
+                ? b.getServiceFeeRate()
+                : bookingPricingCalculator.getServiceFeeRate();
+        BigDecimal vatRate = b.getTaxRate() != null
+                ? b.getTaxRate()
+                : bookingPricingCalculator.getTaxRate();
+        BookingPricingCalculator.PricingBreakdown breakdown = BookingPricingCalculator.calculate(
+                b.getSubtotal(), promoDiscount, pointsDisc, feeRate, vatRate);
+        BigDecimal discountedSub = b.getDiscountedSubtotal() != null ? b.getDiscountedSubtotal() : breakdown.giaSauGiam();
+        BigDecimal fee = b.getServiceFee() != null ? b.getServiceFee() : breakdown.phiDichVu();
+        BigDecimal vat = b.getTaxes() != null ? b.getTaxes() : breakdown.thueVAT();
+        BigDecimal grandTotal = b.getTotal() != null ? b.getTotal() : breakdown.tongThanhToan();
         return CustomerBookingDto.builder()
                 .id(String.valueOf(b.getId()))
                 .bookingCode(b.getBookingCode())
@@ -1366,12 +1408,21 @@ public class CustomerService {
                 .roomName(b.getRoomName())
                 .pricePerNight(b.getPricePerNight())
                 .subtotal(b.getSubtotal())
-                .taxes(b.getTaxes())
+                .discountedSubtotal(discountedSub)
+                .serviceFee(fee)
+                .taxes(vat)
                 .discount(b.getDiscount())
-                .promotionDiscount(promotionDiscountFor(b))
-                .pointsDiscount(b.getPointsUsed() != null && b.getPointsUsed() > 0
-                        ? POINTS_DISCOUNT : BigDecimal.ZERO)
-                .total(b.getTotal())
+                .promotionDiscount(promoDiscount)
+                .pointsDiscount(pointsDisc)
+                .total(grandTotal)
+                .serviceFeeRate(feeRate)
+                .taxRate(vatRate)
+                .giaPhong(b.getSubtotal())
+                .tienGiam(b.getDiscount())
+                .giaSauGiam(discountedSub)
+                .phiDichVu(fee)
+                .thueVAT(vat)
+                .tongThanhToan(grandTotal)
                 .paymentMethod(b.getPaymentMethod())
                 .paymentStatus(b.getPaymentStatus())
                 .cancellationPolicy(b.getCancellationPolicy())

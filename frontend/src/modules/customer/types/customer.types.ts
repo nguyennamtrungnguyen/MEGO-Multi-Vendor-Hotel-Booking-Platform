@@ -18,8 +18,10 @@ export interface CustomerProfile {
 export interface CustomerBooking {
   id: string; bookingCode: string; status: BookingStatus; createdAt: string; checkIn: string; checkOut: string;
   numberOfNights: number; numberOfRooms: number; numberOfGuests: number; hotelId: string; hotelName: string;
-  hotelAddress: string; hotelImageUrl: string; roomName: string; pricePerNight: number; subtotal?: number; taxes: number;
-  discount: number; promotionDiscount?: number; pointsDiscount?: number; total: number; paymentMethod: string; paymentStatus: PaymentStatus; cancellationPolicy: string;
+  hotelAddress: string; hotelImageUrl: string; roomName: string; pricePerNight: number; subtotal?: number; discountedSubtotal?: number; serviceFee?: number; taxes: number;
+  discount: number; promotionDiscount?: number; pointsDiscount?: number; total: number; serviceFeeRate?: number; taxRate?: number;
+  giaPhong?: number; tienGiam?: number; giaSauGiam?: number; phiDichVu?: number; thueVAT?: number; tongThanhToan?: number;
+  paymentMethod: string; paymentStatus: PaymentStatus; cancellationPolicy: string;
   holdUntil: string | null; reviewed: boolean; contactName: string; contactEmail: string; contactPhone: string;
   guestName: string; specialRequest: string; payAtHotel: boolean;
   /** Ảnh giao dịch khách đã tải lên và lý do khách sạn từ chối thanh toán */
@@ -32,11 +34,21 @@ export interface CustomerBooking {
 }
 export interface BookingQuote {
   subtotal: number;
+  discountedSubtotal?: number;
+  serviceFee?: number;
   taxes: number;
   promotionDiscount: number;
   pointsDiscount: number;
   discount: number;
   total: number;
+  serviceFeeRate?: number;
+  taxRate?: number;
+  giaPhong?: number;
+  tienGiam?: number;
+  giaSauGiam?: number;
+  phiDichVu?: number;
+  thueVAT?: number;
+  tongThanhToan?: number;
 }
 export interface WishlistHotel { id: string; hotelId: string; name: string; location: string; stars: number; rating: number; priceFrom: number; imageUrl: string; addedAt: string; }
 export interface PromoCode {

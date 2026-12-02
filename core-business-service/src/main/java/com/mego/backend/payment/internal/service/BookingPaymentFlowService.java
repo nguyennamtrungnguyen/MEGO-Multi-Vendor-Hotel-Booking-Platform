@@ -33,6 +33,7 @@ import com.mego.backend.promotion.internal.domain.VoucherType;
 import com.mego.backend.promotion.internal.entity.PromotionVoucher;
 import com.mego.backend.promotion.internal.repository.PromotionVoucherRepository;
 import com.mego.backend.shared.exception.BadRequestException;
+import com.mego.backend.shared.service.BookingPricingCalculator;
 import com.mego.backend.shared.exception.ConflictException;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
 import com.mego.backend.shared.service.FileStorageService;
@@ -78,6 +79,7 @@ public class BookingPaymentFlowService {
     private final FileStorageService fileStorageService;
     private final PlatformPaymentService platformPaymentService;
     private final com.mego.backend.customer.internal.service.RedisBookingHoldService redisBookingHoldService;
+    private final BookingPricingCalculator bookingPricingCalculator;
 
     @Value("${mego.payment.hold-minutes:10}")
     private int holdMinutes;
@@ -181,7 +183,6 @@ public class BookingPaymentFlowService {
             }
         }
 
-        long taxAmount = Math.round(roomPrice * 0.10);
         long discountAmount = 0L;
         String appliedPromoCode = null;
 
@@ -217,8 +218,20 @@ public class BookingPaymentFlowService {
             pointsUsed = 500;
         }
 
-        long totalDiscount = discountAmount + pointsDiscount;
-        long totalAmount = Math.max(0L, roomPrice + taxAmount - totalDiscount);
+        BookingPricingCalculator.PricingBreakdown breakdown = bookingPricingCalculator.calculate(
+                BigDecimal.valueOf(roomPrice),
+                BigDecimal.valueOf(discountAmount),
+                BigDecimal.valueOf(pointsDiscount)
+        );
+        if (req.getTotal() != null && req.getTotal().longValue() != breakdown.tongThanhToan().longValue()) {
+            throw new BadRequestException(
+                    "Giá phòng hoặc ưu đãi vừa thay đổi (tổng mới: "
+                            + String.format("%,d", breakdown.tongThanhToan().longValue()).replace(',', '.')
+                            + "đ). Vui lòng kiểm tra và xác nhận lại đơn đặt phòng.");
+        }
+        long taxAmount = breakdown.thueVAT().longValue();
+        long totalDiscount = breakdown.tienGiam().longValue();
+        long totalAmount = breakdown.tongThanhToan().longValue();
 
         inventoryReservationService.hold(roomType.getId(), req.getCheckIn(), req.getCheckOut(), req.getRooms());
         redisBookingHoldService.releaseTemporaryHold(user.getId(), roomType.getId(), req.getCheckIn(), req.getCheckOut());
@@ -294,11 +307,15 @@ public class BookingPaymentFlowService {
                 .expectedArrival(req.getExpectedArrival())
                 .voucherCode(appliedPromoCode)
                 .pricePerNight(BigDecimal.valueOf(roomPrice / Math.max(1, (long) nights * totalRooms)))
-                .subtotal(BigDecimal.valueOf(roomPrice))
-                .taxes(BigDecimal.valueOf(taxAmount))
-                .discount(BigDecimal.valueOf(totalDiscount))
+                .subtotal(breakdown.giaPhong())
+                .discountedSubtotal(breakdown.giaSauGiam())
+                .serviceFee(breakdown.phiDichVu())
+                .serviceFeeRate(breakdown.serviceFeeRate())
+                .taxes(breakdown.thueVAT())
+                .taxRate(breakdown.taxRate())
+                .discount(breakdown.tienGiam())
                 .pointsUsed(pointsUsed)
-                .total(BigDecimal.valueOf(totalAmount))
+                .total(breakdown.tongThanhToan())
                 .cancellationPolicy(policyText)
                 .holdUntil(holdExpiresAt)
                 .holdExpiresAt(holdExpiresAt)
@@ -745,19 +762,9 @@ public class BookingPaymentFlowService {
     }
 
     private long calculateVoucherDiscount(PromotionVoucher voucher, long roomPrice) {
-        BigDecimal price = BigDecimal.valueOf(roomPrice);
-        BigDecimal discount;
-        if (voucher.getType() == VoucherType.PERCENT) {
-            discount = price.multiply(voucher.getValue())
-                    .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
-            if (voucher.getMaxDiscount() != null && discount.compareTo(voucher.getMaxDiscount()) > 0) {
-                discount = voucher.getMaxDiscount();
-            }
-        } else {
-            discount = voucher.getValue();
-        }
-        long val = discount.setScale(0, RoundingMode.HALF_UP).longValue();
-        return Math.min(Math.max(0L, val), roomPrice);
+        return BookingPricingCalculator.calculateVoucherDiscount(
+                voucher.getType(), voucher.getValue(), voucher.getMaxDiscount(), BigDecimal.valueOf(roomPrice)
+        ).longValue();
     }
 
     private String generateUniqueBookingCode() {
@@ -780,6 +787,29 @@ public class BookingPaymentFlowService {
     }
 
     public BookingFlowDto toFlowDto(Booking b) {
+        BigDecimal feeRate = b.getServiceFeeRate() != null
+                ? b.getServiceFeeRate()
+                : bookingPricingCalculator.getServiceFeeRate();
+        BigDecimal vatRate = b.getTaxRate() != null
+                ? b.getTaxRate()
+                : bookingPricingCalculator.getTaxRate();
+        BigDecimal giaPhong = b.getSubtotal() != null
+                ? b.getSubtotal()
+                : BigDecimal.valueOf(b.getPricePerNight() != null
+                        ? b.getPricePerNight().longValue() * Math.max(1, b.getNumberOfNights() * b.getNumberOfRooms())
+                        : 0L);
+        BookingPricingCalculator.PricingBreakdown breakdown = BookingPricingCalculator.calculate(
+                giaPhong,
+                b.getDiscount() != null ? b.getDiscount() : BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                feeRate,
+                vatRate
+        );
+        long discountedSub = b.getDiscountedSubtotal() != null ? b.getDiscountedSubtotal().longValue() : breakdown.giaSauGiam().longValue();
+        long fee = b.getServiceFee() != null ? b.getServiceFee().longValue() : breakdown.phiDichVu().longValue();
+        long vat = b.getTaxes() != null ? b.getTaxes().longValue() : breakdown.thueVAT().longValue();
+        long disc = b.getDiscount() != null ? b.getDiscount().longValue() : breakdown.tienGiam().longValue();
+        long grandTotal = b.getTotal() != null ? b.getTotal().longValue() : breakdown.tongThanhToan().longValue();
         return BookingFlowDto.builder()
                 .id(b.getId())
                 .bookingCode(b.getBookingCode())
@@ -798,10 +828,20 @@ public class BookingPaymentFlowService {
                 .rooms(b.getNumberOfRooms())
                 .adults(b.getAdults())
                 .children(b.getChildren())
-                .roomPrice(b.getPricePerNight() != null ? b.getPricePerNight().longValue() * Math.max(1, b.getNumberOfNights() * b.getNumberOfRooms()) : 0L)
-                .taxAmount(b.getTaxes() != null ? b.getTaxes().longValue() : 0L)
-                .discountAmount(b.getDiscount() != null ? b.getDiscount().longValue() : 0L)
-                .totalAmount(b.getTotal() != null ? b.getTotal().longValue() : 0L)
+                .roomPrice(giaPhong.longValue())
+                .discountedSubtotal(discountedSub)
+                .serviceFee(fee)
+                .taxAmount(vat)
+                .discountAmount(disc)
+                .totalAmount(grandTotal)
+                .serviceFeeRate(feeRate)
+                .taxRate(vatRate)
+                .giaPhong(giaPhong.longValue())
+                .tienGiam(disc)
+                .giaSauGiam(discountedSub)
+                .phiDichVu(fee)
+                .thueVAT(vat)
+                .tongThanhToan(grandTotal)
                 .promoCode(b.getVoucherCode())
                 .cancellationPolicy(b.getCancellationPolicy())
                 .holdExpiresAt(b.getHoldExpiresAt() != null ? b.getHoldExpiresAt() : b.getHoldUntil())

@@ -34,12 +34,15 @@ export const HotelDetailPage = () => {
 
   // 1. State for Dates & Guests
   const today = new Date();
-  const formatIsoDate = (d: Date) => d.toISOString().split("T")[0];
+  const formatIsoDate = (d: Date) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
 
-  const defaultCheckInDate = new Date();
-  defaultCheckInDate.setDate(today.getDate() + 2);
-  const defaultCheckOutDate = new Date();
-  defaultCheckOutDate.setDate(defaultCheckInDate.getDate() + 1);
+  const defaultCheckInDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const defaultCheckOutDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
 
   const checkIn = searchParams.get("checkIn") || formatIsoDate(defaultCheckInDate);
   const checkOut = searchParams.get("checkOut") || formatIsoDate(defaultCheckOutDate);
