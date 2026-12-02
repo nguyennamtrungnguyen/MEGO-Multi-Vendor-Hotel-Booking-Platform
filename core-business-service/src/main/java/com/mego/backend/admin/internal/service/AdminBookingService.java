@@ -10,6 +10,7 @@ import com.mego.backend.shared.exception.BadRequestException;
 import com.mego.backend.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,7 +80,9 @@ public class AdminBookingService {
 
     @Transactional(readOnly = true)
     public List<AdminBookingDto> listBookings(String search, String status) {
-        List<Booking> all = bookingRepository.findAll();
+        List<Booking> all = bookingRepository.findAll(
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))
+        );
 
         return all.stream()
                 .filter(b -> {

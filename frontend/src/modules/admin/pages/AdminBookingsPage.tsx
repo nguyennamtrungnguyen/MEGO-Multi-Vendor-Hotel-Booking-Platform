@@ -122,18 +122,48 @@ export const AdminBookingsPage: React.FC = () => {
     };
   };
 
+  // Parse createdAt ("HH:mm dd/MM/yyyy", "dd/MM/yyyy HH:mm", hoặc ISO) để sắp xếp mới nhất lên đầu
+  const parseCreatedAtMs = (raw?: string): number => {
+    if (!raw) return 0;
+    const s = raw.trim();
+    // Format: "HH:mm dd/MM/yyyy" (hoặc "HH:mm:ss dd/MM/yyyy")
+    const m1 = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m1) {
+      const [, hh, mm, ss = "0", dd, mo, yyyy] = m1;
+      return new Date(Number(yyyy), Number(mo) - 1, Number(dd), Number(hh), Number(mm), Number(ss)).getTime();
+    }
+    // Format: "dd/MM/yyyy HH:mm" (hoặc "dd/MM/yyyy HH:mm:ss")
+    const m2 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+    if (m2) {
+      const [, dd, mo, yyyy, hh = "0", mm = "0", ss = "0"] = m2;
+      return new Date(Number(yyyy), Number(mo) - 1, Number(dd), Number(hh), Number(mm), Number(ss)).getTime();
+    }
+    const parsed = Date.parse(s);
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
+
+  const sortNewestFirst = (list: BookingDetailItem[]): BookingDetailItem[] => {
+    return [...list].sort((a, b) => {
+      const timeDiff = parseCreatedAtMs(b.createdAt) - parseCreatedAtMs(a.createdAt);
+      if (timeDiff !== 0) return timeDiff;
+      const numA = Number(String(a.id).replace(/\D/g, "")) || 0;
+      const numB = Number(String(b.id).replace(/\D/g, "")) || 0;
+      return numB - numA;
+    });
+  };
+
   const loadData = async () => {
     try {
       setLoading(true);
       const res = await adminApi.getBookings();
       if (res && res.length > 0) {
-        setOrders(res.map(normalizeBooking));
+        setOrders(sortNewestFirst(res.map(normalizeBooking)));
       } else {
-        setOrders(MOCK_BOOKING_ORDERS.map(normalizeBooking));
+        setOrders(sortNewestFirst(MOCK_BOOKING_ORDERS.map(normalizeBooking)));
       }
     } catch (err) {
       console.warn("Lỗi tải đơn đặt phòng, fallback mock data:", err);
-      setOrders(MOCK_BOOKING_ORDERS.map(normalizeBooking));
+      setOrders(sortNewestFirst(MOCK_BOOKING_ORDERS.map(normalizeBooking)));
     } finally {
       setLoading(false);
       setRefreshing(false);

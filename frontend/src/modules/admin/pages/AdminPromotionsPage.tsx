@@ -230,11 +230,11 @@ export const AdminPromotionsPage: React.FC = () => {
   const [formCode, setFormCode] = useState<string>("");
   const [formDescription, setFormDescription] = useState<string>("");
 
-  // Bước 2: Thiết lập ưu đãi
+  // Bước 2: Thiết lập ưu đãi (để trống hiển thị placeholder gợi ý mờ, không điền cứng)
   const [formDiscountType, setFormDiscountType] = useState<"percent" | "fixed">("percent");
-  const [formValue, setFormValue] = useState<string>("20");
-  const [formMaxDiscount, setFormMaxDiscount] = useState<string>("1.000.000");
-  const [formMinOrder, setFormMinOrder] = useState<string>("2.500.000");
+  const [formValue, setFormValue] = useState<string>("");
+  const [formMaxDiscount, setFormMaxDiscount] = useState<string>("");
+  const [formMinOrder, setFormMinOrder] = useState<string>("");
   const [formMinNights, setFormMinNights] = useState<number>(1);
 
   // Bước 3: Phạm vi áp dụng
@@ -242,8 +242,8 @@ export const AdminPromotionsPage: React.FC = () => {
   const [formTargetAudience, setFormTargetAudience] = useState<"ALL" | "VIP" | "NEW">("ALL");
 
   // Bước 4: Ngân sách và điều kiện
-  const [formBudgetTotal, setFormBudgetTotal] = useState<string>("2.000.000.000");
-  const [formUsageLimit, setFormUsageLimit] = useState<string>("2000");
+  const [formBudgetTotal, setFormBudgetTotal] = useState<string>("");
+  const [formUsageLimit, setFormUsageLimit] = useState<string>("");
   const [formLimitPerAccount, setFormLimitPerAccount] = useState<number>(1);
   const [formAllowCombine, setFormAllowCombine] = useState<boolean>(false);
 
@@ -435,14 +435,14 @@ export const AdminPromotionsPage: React.FC = () => {
     setFormCode("");
     setFormDescription("");
     setFormDiscountType("percent");
-    setFormValue("20");
-    setFormMaxDiscount("1.000.000");
-    setFormMinOrder("2.500.000");
+    setFormValue("");
+    setFormMaxDiscount("");
+    setFormMinOrder("");
     setFormMinNights(1);
     setFormAccommodationType("ALL");
     setFormTargetAudience("ALL");
-    setFormBudgetTotal("2.000.000.000");
-    setFormUsageLimit("2000");
+    setFormBudgetTotal("");
+    setFormUsageLimit("");
     setFormLimitPerAccount(1);
     setFormAllowCombine(false);
     setFormStartDate(new Date().toISOString().split("T")[0]);
@@ -461,6 +461,17 @@ export const AdminPromotionsPage: React.FC = () => {
     if (!formName.trim()) {
       toast.error("Vui lòng nhập tên chiến dịch!");
       setWizardStep(1);
+      return;
+    }
+
+    if (!formStartDate || !formEndDate) {
+      toast.error("Vui lòng chọn ngày bắt đầu và ngày kết thúc khuyến mãi!");
+      setWizardStep(4);
+      return;
+    }
+    if (formEndDate < formStartDate) {
+      toast.error("Ngày kết thúc không được nhỏ hơn ngày bắt đầu!");
+      setWizardStep(4);
       return;
     }
 
@@ -487,9 +498,17 @@ export const AdminPromotionsPage: React.FC = () => {
         usageLimit: parsedLimit,
         budgetTotal: parsedBudget,
         discountDisplay: formDiscountType === "percent" ? `Giảm ${parsedValue}%` : `Giảm ${parsedValue.toLocaleString("vi-VN")}đ`,
-        discountMaxDisplay: formDiscountType === "percent" ? `Tối đa ${parsedMaxDiscount.toLocaleString("vi-VN")}đ` : "Cố định / đơn",
+        discountMaxDisplay:
+          formDiscountType === "percent"
+            ? parsedMaxDiscount > 0
+              ? `Tối đa ${parsedMaxDiscount.toLocaleString("vi-VN")}đ`
+              : "Không giới hạn"
+            : "Cố định / đơn",
         minSpendDisplay: parsedMinOrder > 0 ? `Từ ${parsedMinOrder.toLocaleString("vi-VN")}đ` : "Không giới hạn",
-        budgetTotalDisplay: `${(parsedBudget / 1e9).toFixed(1)} Tỷ`,
+        budgetTotalDisplay:
+          parsedBudget >= 1e9
+            ? `${(parsedBudget / 1e9).toFixed(1)} Tỷ`
+            : `${Math.round(parsedBudget / 1e6).toLocaleString("vi-VN")} Tr`,
         status: "active",
         startDate: formStartDate,
         endDate: formEndDate,
@@ -1385,8 +1404,8 @@ export const AdminPromotionsPage: React.FC = () => {
                     {wizardStep === 1 && "Thông tin chiến dịch"}
                     {wizardStep === 2 && "Thiết lập ưu đãi & mức giảm"}
                     {wizardStep === 3 && "Phạm vi & Đối tượng áp dụng"}
-                    {wizardStep === 4 && "Ngân sách & Điều kiện kích hoạt"}
-                    {wizardStep === 5 && "Thời gian & Xem trước Voucher"}
+                    {wizardStep === 4 && "Ngân sách, Thời gian hiệu lực & Điều kiện"}
+                    {wizardStep === 5 && "Kiểm tra & Xem trước Voucher"}
                   </p>
                 </div>
               </div>
@@ -1406,7 +1425,7 @@ export const AdminPromotionsPage: React.FC = () => {
                   { step: 1, label: "1. Thông tin" },
                   { step: 2, label: "2. Ưu đãi" },
                   { step: 3, label: "3. Phạm vi" },
-                  { step: 4, label: "4. Ngân sách" },
+                  { step: 4, label: "4. Ngân sách & Ngày" },
                   { step: 5, label: "5. Xác nhận" },
                 ].map((s) => (
                   <button
@@ -1553,21 +1572,21 @@ export const AdminPromotionsPage: React.FC = () => {
                         type="text"
                         value={formValue}
                         onChange={(e) => setFormValue(e.target.value)}
-                        placeholder={formDiscountType === "percent" ? "VD: 20" : "VD: 250.000"}
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none"
+                        placeholder={formDiscountType === "percent" ? "VD: 15 hoặc 20" : "VD: 250.000"}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       />
                     </div>
 
                     <div className="space-y-1">
                       <label className="font-bold text-slate-700 block">
-                        Mức Giảm Tối Đa (Trần Chiết Khấu) <span className="text-rose-500">*</span>
+                        Mức Giảm Tối Đa (Trần Chiết Khấu){formDiscountType === "percent" && <span className="text-rose-500"> *</span>}
                       </label>
                       <input
                         type="text"
                         value={formMaxDiscount}
                         onChange={(e) => setFormMaxDiscount(e.target.value)}
                         placeholder="VD: 1.000.000"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       />
                       <span className="text-[10px] text-slate-400">Bảo vệ quỹ sàn không bị vượt trần chi tiêu</span>
                     </div>
@@ -1581,8 +1600,8 @@ export const AdminPromotionsPage: React.FC = () => {
                         type="text"
                         value={formMinOrder}
                         onChange={(e) => setFormMinOrder(e.target.value)}
-                        placeholder="VD: 2.000.000"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none"
+                        placeholder="VD: 500.000 (để trống nếu không giới hạn)"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       />
                       <span className="text-[10px] text-slate-400">Đơn phải đạt số tiền này mới được áp mã</span>
                     </div>
@@ -1694,7 +1713,7 @@ export const AdminPromotionsPage: React.FC = () => {
                 </div>
               )}
 
-              {/* ── BƯỚC 4: NGÂN SÁCH VÀ ĐIỀU KIỆN ── */}
+              {/* ── BƯỚC 4: NGÂN SÁCH, THỜI GIAN HIỆU LỰC VÀ ĐIỀU KIỆN ── */}
               {wizardStep === 4 && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1706,8 +1725,8 @@ export const AdminPromotionsPage: React.FC = () => {
                         type="text"
                         value={formBudgetTotal}
                         onChange={(e) => setFormBudgetTotal(e.target.value)}
-                        placeholder="VD: 1.500.000.000"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none"
+                        placeholder="VD: 500.000.000"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         required
                       />
                       <span className="text-[10px] text-slate-400">
@@ -1723,11 +1742,43 @@ export const AdminPromotionsPage: React.FC = () => {
                         type="number"
                         value={formUsageLimit}
                         onChange={(e) => setFormUsageLimit(e.target.value)}
-                        placeholder="VD: 2000"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none"
+                        placeholder="VD: 500 hoặc 2000"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         required
                       />
                       <span className="text-[10px] text-slate-400">Tổng số lượt được phép phát hành</span>
+                    </div>
+                  </div>
+
+                  {/* Thời gian hiệu lực khuyến mãi */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-100">
+                    <div className="space-y-1">
+                      <label className="font-bold text-slate-700 block">
+                        Ngày Bắt Đầu Khuyến Mãi <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        value={formStartDate}
+                        onChange={(e) => setFormStartDate(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        required
+                      />
+                      <span className="text-[10px] text-slate-400">Thời điểm mã bắt đầu có hiệu lực áp dụng</span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="font-bold text-slate-700 block">
+                        Ngày Kết Thúc Khuyến Mãi <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        value={formEndDate}
+                        min={formStartDate || undefined}
+                        onChange={(e) => setFormEndDate(e.target.value)}
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        required
+                      />
+                      <span className="text-[10px] text-slate-400">Tự động hết hiệu lực sau ngày kết thúc</span>
                     </div>
                   </div>
 
@@ -1774,7 +1825,7 @@ export const AdminPromotionsPage: React.FC = () => {
                         type="date"
                         value={formStartDate}
                         onChange={(e) => setFormStartDate(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         required
                       />
                     </div>
@@ -1784,8 +1835,9 @@ export const AdminPromotionsPage: React.FC = () => {
                       <input
                         type="date"
                         value={formEndDate}
+                        min={formStartDate || undefined}
                         onChange={(e) => setFormEndDate(e.target.value)}
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                         required
                       />
                     </div>
@@ -1797,21 +1849,25 @@ export const AdminPromotionsPage: React.FC = () => {
                     <div className="p-5 rounded-2xl bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-900 text-white shadow-xl relative overflow-hidden flex flex-col sm:flex-row items-center justify-between gap-4">
                       {/* Left: Voucher details */}
                       <div className="space-y-2 flex-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[10px] font-black uppercase tracking-wider">
                             MeGo Platform Voucher
                           </span>
                           <span className="text-[10px] text-blue-200">
-                            Hạn dùng: {new Date(formEndDate).toLocaleDateString("vi-VN")}
+                            Hiệu lực:{" "}
+                            {formStartDate ? new Date(formStartDate).toLocaleDateString("vi-VN") : "Hôm nay"} –{" "}
+                            {formEndDate ? new Date(formEndDate).toLocaleDateString("vi-VN") : "Chưa chọn"}
                           </span>
                         </div>
                         <h4 className="text-lg font-black tracking-tight">{formName || "Tên Chiến Dịch Khuyến Mãi"}</h4>
                         <div className="text-2xl font-black text-amber-300">
-                          {formDiscountType === "percent" ? `GIẢM ${formValue}%` : `GIẢM ${formValue} VND`}
+                          {formDiscountType === "percent"
+                            ? `GIẢM ${formValue || "0"}%`
+                            : `GIẢM ${formValue || "0"} VND`}
                         </div>
                         <div className="text-[11px] text-blue-100 flex flex-wrap gap-x-3 gap-y-1">
-                          <span>• Tối đa: {formMaxDiscount} đ</span>
-                          <span>• Đơn tối thiểu: {formMinOrder} đ</span>
+                          <span>• Tối đa: {formMaxDiscount ? `${formMaxDiscount} đ` : "Không giới hạn"}</span>
+                          <span>• Đơn tối thiểu: {formMinOrder ? `${formMinOrder} đ` : "Không giới hạn"}</span>
                           <span>• {formMinNights > 1 ? `Tối thiểu ${formMinNights} đêm` : "Không giới hạn đêm"}</span>
                         </div>
                       </div>
@@ -1877,9 +1933,44 @@ export const AdminPromotionsPage: React.FC = () => {
                           toast.error("Vui lòng nhập tên chiến dịch!");
                           return;
                         }
+                        if (wizardStep === 2) {
+                          const val = Number(formValue.replace(/[^0-9.]/g, ""));
+                          if (!formValue.trim() || !val || val <= 0) {
+                            toast.error(
+                              formDiscountType === "percent"
+                                ? "Vui lòng nhập phần trăm giảm giá hợp lệ!"
+                                : "Vui lòng nhập số tiền giảm hợp lệ!"
+                            );
+                            return;
+                          }
+                          if (formDiscountType === "percent" && val > 100) {
+                            toast.error("Phần trăm giảm giá tối đa là 100%!");
+                            return;
+                          }
+                        }
+                        if (wizardStep === 4) {
+                          const budget = Number(formBudgetTotal.replace(/[^0-9]/g, ""));
+                          const limit = Number(formUsageLimit);
+                          if (!formBudgetTotal.trim() || !budget || budget <= 0) {
+                            toast.error("Vui lòng nhập tổng ngân sách tài trợ!");
+                            return;
+                          }
+                          if (!formUsageLimit.trim() || !limit || limit <= 0) {
+                            toast.error("Vui lòng nhập giới hạn lượt sử dụng!");
+                            return;
+                          }
+                          if (!formStartDate || !formEndDate) {
+                            toast.error("Vui lòng chọn ngày bắt đầu và ngày kết thúc khuyến mãi!");
+                            return;
+                          }
+                          if (formEndDate < formStartDate) {
+                            toast.error("Ngày kết thúc không được nhỏ hơn ngày bắt đầu!");
+                            return;
+                          }
+                        }
                         setWizardStep(wizardStep + 1);
                       }}
-                      className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-sm shadow-blue-500/20 transition-colors"
+                      className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-sm shadow-blue-500/20 transition-colors cursor-pointer"
                     >
                       Tiếp tục →
                     </button>
