@@ -237,9 +237,6 @@ export const RoomCard = ({
                 )}
               </span>
             )}
-            <span className="text-[10px] text-slate-400 block">
-              Đã bao gồm thuế GTGT & phí dịch vụ
-            </span>
             {promotionDiscount && room.promotionCode && (
               <span className="text-xs text-emerald-700 block mt-1 font-semibold">
                 Giảm {promotionDiscount}

@@ -86,10 +86,6 @@ export const RoomBookingBar: React.FC<RoomBookingBarProps> = ({
               </span>
               <span className="text-xs text-slate-500 font-medium">/ đêm</span>
             </div>
-
-            <p className="text-[11px] text-slate-400">
-              Đã bao gồm thuế, phí dịch vụ & bữa sáng
-            </p>
             {promotionDiscount && promotionCode && (
               <p className="text-[10px] font-semibold text-emerald-700">
                 Mã {promotionCode} · giảm {promotionDiscount}
