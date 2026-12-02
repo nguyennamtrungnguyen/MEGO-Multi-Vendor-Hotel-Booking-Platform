@@ -110,7 +110,6 @@ export const HotelCard: React.FC<HotelCardProps> = ({ hotel }) => {
               </span>
               <span className="text-xs text-gray-400 font-normal">/đêm</span>
             </div>
-            <span className="text-[10px] text-gray-400 block">Đã bao gồm thuế & phí</span>
           </div>
         </div>
       </div>

@@ -169,9 +169,6 @@ export const BookingSummaryCard = ({
             Chọn phòng để xem giá
           </div>
         )}
-        <p className="text-[10px] text-slate-400 mt-1">
-          Đã bao gồm thuế GTGT và phí dịch vụ
-        </p>
       </div>
 
       {/* ── 2. Dates Selection Box ── */}

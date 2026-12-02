@@ -144,9 +144,6 @@ export function BookingCard({ booking }: { booking: CustomerBooking }) {
             <p className="mt-1 text-xl font-bold tracking-tight text-[#0F62FE]">
               {formatVnd(booking.total)}
             </p>
-            <p className="mt-1 text-[9px] leading-4 text-slate-400">
-              Đã bao gồm thuế & phí dịch vụ
-            </p>
           </div>
         </div>
       </div>
