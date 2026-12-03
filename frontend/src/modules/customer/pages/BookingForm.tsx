@@ -22,6 +22,7 @@ type LocationState = Partial<BookingSelection> & {
   roomName?: string;
   roomPricePerNight?: number;
   promotionCode?: string;
+  confirmDuplicateBooking?: boolean;
   extraRooms?: Array<{
     roomTypeId: string;
     roomName: string;
@@ -377,7 +378,7 @@ export default function BookingForm() {
         promoCode: appliedPromoCode || undefined,
         useMeGoPoints: clubMember,
         bookingForOther: guestType === "other",
-        confirmDuplicateBooking,
+        confirmDuplicateBooking: confirmDuplicateBooking || Boolean(state.confirmDuplicateBooking),
         subtotal,
         taxes,
         discount: discount + pointsDiscount,

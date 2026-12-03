@@ -216,12 +216,20 @@ export const customerApiMethods = {
     checkOut: string;
     rooms: number;
     adults: number;
-  }): Promise<{ holdUntil?: string; redisHoldUntil?: string; ttlSeconds?: number }> => {
+  }): Promise<{
+    holdUntil?: string;
+    redisHoldUntil?: string;
+    ttlSeconds?: number;
+    duplicateBooking?: boolean;
+    duplicateMessage?: string;
+  }> => {
     try {
       const res = await apiClient.post<{
         holdUntil?: string;
         redisHoldUntil?: string;
         ttlSeconds?: number;
+        duplicateBooking?: boolean;
+        duplicateMessage?: string;
       }>("/customer/bookings/hold", input);
       return res.data;
     } catch (e) {

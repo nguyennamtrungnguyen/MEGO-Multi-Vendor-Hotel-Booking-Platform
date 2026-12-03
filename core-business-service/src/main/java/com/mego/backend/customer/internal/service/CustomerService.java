@@ -211,11 +211,16 @@ public class CustomerService {
         if (input.getAdults() > 0 && input.getAdults() > roomType.getMaxAdults() * rooms) {
             throw new BadRequestException("Hạng phòng " + roomType.getName() + " tối đa " + roomType.getMaxAdults() + " người lớn/phòng.");
         }
-        ensureNoDuplicateBooking(user.getId(), hotel, roomType, checkIn, checkOut);
+        String duplicateMsg = findDuplicateBookingMessage(user.getId(), hotel, roomType, checkIn, checkOut);
 
-        return redisBookingHoldService.acquireTemporaryHold(
-                user.getId(), roomType, checkIn, checkOut, rooms
+        Map<String, Object> holdResult = new LinkedHashMap<>(
+                redisBookingHoldService.acquireTemporaryHold(user.getId(), roomType, checkIn, checkOut, rooms)
         );
+        if (duplicateMsg != null) {
+            holdResult.put("duplicateBooking", true);
+            holdResult.put("duplicateMessage", duplicateMsg);
+        }
+        return holdResult;
     }
 
     /**
@@ -337,7 +342,7 @@ public class CustomerService {
         return new CheckoutContext(hotel, roomType, checkIn, checkOut, nights, rooms);
     }
 
-    private void ensureNoDuplicateBooking(Long userId, Hotel hotel, RoomType roomType, LocalDate checkIn, LocalDate checkOut) {
+    private String findDuplicateBookingMessage(Long userId, Hotel hotel, RoomType roomType, LocalDate checkIn, LocalDate checkOut) {
         List<String> hotelIds = hotel.getSlug() != null && !hotel.getSlug().isBlank()
                 ? List.of(String.valueOf(hotel.getId()), hotel.getSlug())
                 : List.of(String.valueOf(hotel.getId()));
@@ -351,10 +356,17 @@ public class CustomerService {
         );
         if (bookingRepository.existsOverlappingActiveBooking(
                 userId, hotelIds, roomTypeIds, activeStatuses, checkIn, checkOut)) {
-            throw new BadRequestException(
-                    "Bạn đã có đơn đặt phòng " + roomType.getName() + " tại " + hotel.getName()
-                            + " trong khoảng thời gian từ " + checkIn + " đến " + checkOut
-                            + ". Vui lòng kiểm tra Đơn đặt phòng của tôi hoặc chọn ngày/hạng phòng khác.");
+            return "Bạn đã có đơn đặt phòng " + roomType.getName() + " tại " + hotel.getName()
+                    + " trong khoảng thời gian từ " + checkIn + " đến " + checkOut
+                    + ". Bạn có muốn tiếp tục đặt thêm đơn này không?";
+        }
+        return null;
+    }
+
+    private void ensureNoDuplicateBooking(Long userId, Hotel hotel, RoomType roomType, LocalDate checkIn, LocalDate checkOut) {
+        String msg = findDuplicateBookingMessage(userId, hotel, roomType, checkIn, checkOut);
+        if (msg != null) {
+            throw new BadRequestException(msg);
         }
     }
 
