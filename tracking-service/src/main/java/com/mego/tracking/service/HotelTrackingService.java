@@ -16,6 +16,9 @@ import java.util.Map;
 @Service
 public class HotelTrackingService {
 
+    /**
+     * Đồng bộ hai chiều trường hotelId giữa cấp gốc của tài liệu và map payload cho sự kiện xem khách sạn/xem phòng.
+     */
     public void enrichHotelOrRoomView(TrackingEventDocument doc) {
         Map<String, Object> payload = doc.getPayload() != null
                 ? new HashMap<>(doc.getPayload())
@@ -33,6 +36,9 @@ public class HotelTrackingService {
         doc.setPayload(payload);
     }
 
+    /**
+     * Thử chuyển đổi một đối tượng bất kỳ sang kiểu số nguyên Long một cách an toàn (trả null nếu lỗi định dạng).
+     */
     private Long tryParseLong(Object val) {
         if (val instanceof Number n) {
             return n.longValue();

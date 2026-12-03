@@ -41,10 +41,16 @@ public class HotelVectorSyncService {
     @Value("${ai.embedding.backfill-on-startup:true}")
     private boolean backfillOnStartup = true;
 
+    /**
+     * Cập nhật thời gian nghỉ (throttle) giữa các lần gọi API nhúng để kiểm soát giới hạn tần suất (Rate Limit).
+     */
     public void setBackfillThrottleMs(long backfillThrottleMs) {
         this.backfillThrottleMs = backfillThrottleMs;
     }
 
+    /**
+     * Tự động kiểm tra và đồng bộ ngầm dữ liệu vector khách sạn ngay khi ứng dụng khởi động xong nếu bảng trống hoặc lệch dữ liệu.
+     */
     @EventListener(ApplicationReadyEvent.class)
     public void onStartupBackfillIfEmpty() {
         if (!backfillOnStartup) {
@@ -102,6 +108,9 @@ public class HotelVectorSyncService {
         return syncHotelListBatch(hotels);
     }
 
+    /**
+     * Gom lô các chunk có nội dung thay đổi (khác SHA-256), gọi Batch Embedding một lần và dọn dẹp các khách sạn cũ đã xóa.
+     */
     private int syncHotelListBatch(List<CoreHotelDto> hotels) {
         java.util.Set<Long> activeIds = new java.util.HashSet<>();
         List<HotelChunkBuilder.HotelChunkPayload> pendingPayloads = new java.util.ArrayList<>();
@@ -195,6 +204,9 @@ public class HotelVectorSyncService {
         return newlyEmbeddedCount;
     }
 
+    /**
+     * Tạm dừng luồng hiện tại trong khoảng mili-giây chỉ định mà không ném ngoại lệ kiểm tra.
+     */
     private void sleepQuietly(long ms) {
         try {
             Thread.sleep(ms);

@@ -9,9 +9,15 @@ public final class RelativeTime {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    /**
+     * Hàm khởi tạo private ngăn việc tạo đối tượng cho lớp tiện ích tĩnh (utility class).
+     */
     private RelativeTime() {
     }
 
+    /**
+     * Tính và trả về chuỗi thời gian tương đối bằng tiếng Việt ("Vừa xong", "5 phút trước", "2 giờ trước"...) so với thời điểm hiện tại.
+     */
     public static String label(LocalDateTime at, String fallback) {
         if (at == null) return fallback != null ? fallback : "Gần đây";
         Duration d = Duration.between(at, LocalDateTime.now());

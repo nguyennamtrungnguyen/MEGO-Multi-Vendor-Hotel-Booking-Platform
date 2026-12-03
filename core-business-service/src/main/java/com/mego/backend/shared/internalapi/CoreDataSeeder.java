@@ -41,6 +41,9 @@ public class CoreDataSeeder implements ApplicationRunner {
     @Value("${app.seed.demo-password:}")
     private String demoPassword;
 
+    /**
+     * Chạy tuần tự các bước khởi tạo dữ liệu tham chiếu và đồng bộ dữ liệu mẫu ngay sau khi ứng dụng khởi động.
+     */
     @Override
     public void run(ApplicationArguments args) {
         // Dữ liệu tham chiếu ứng dụng cần để chạy: luôn tạo nếu chưa có
@@ -72,6 +75,9 @@ public class CoreDataSeeder implements ApplicationRunner {
         runStep("tạo hồ sơ đăng ký mẫu", this::seedPartnerApplications);
     }
 
+    /**
+     * Thực thi an toàn một bước khởi tạo dữ liệu và ghi log cảnh báo nếu bước đó gặp lỗi để không làm dừng ứng dụng.
+     */
     private void runStep(String name, Runnable step) {
         try {
             step.run();
@@ -169,6 +175,9 @@ public class CoreDataSeeder implements ApplicationRunner {
                 "REJECTED", "Chưa bổ sung đầy đủ giấy chứng nhận đủ điều kiện PCCC và giấy phép kinh doanh lưu trú.");
     }
 
+    /**
+     * Chèn một bản ghi hồ sơ đăng ký đối tác mẫu vào bảng `partner_applications` nếu chưa tồn tại.
+     */
     private void seedApplication(String email, String code, String repName, String propertyName, String category, int totalRooms,
                                  String stars, String address, String phone, String bank, String account, String holder,
                                  String status, String rejectReason) {
@@ -208,12 +217,18 @@ public class CoreDataSeeder implements ApplicationRunner {
         log.info("[CoreDataSeeder] Đã tạo hồ sơ đăng ký mẫu {} cho {}", code, email);
     }
 
+    /**
+     * Tra cứu khóa chính `id` của hồ sơ đối tác (`partner_profiles`) dựa trên địa chỉ email tài khoản.
+     */
     private Long profileIdByEmail(String email) {
         return jdbcTemplate.query("""
                 SELECT p.id FROM partner_profiles p JOIN auth_users u ON u.id = p.user_id WHERE u.email = ? LIMIT 1
                 """, rs -> rs.next() ? rs.getLong(1) : null, email);
     }
 
+    /**
+     * Xóa bỏ các bảng lưu trữ vector cũ trên MariaDB do dữ liệu nhúng nay đã chuyển sang PostgreSQL pgvector của `ai-service`.
+     */
     private void dropLegacyHotelEmbeddingsTable() {
         try {
             jdbcTemplate.execute("DROP TABLE IF EXISTS hotel_embeddings");
@@ -224,6 +239,9 @@ public class CoreDataSeeder implements ApplicationRunner {
         }
     }
 
+    /**
+     * Khởi tạo bộ tài khoản mẫu đầy đủ các vai trò (Customer, Partner đã duyệt/chờ duyệt/từ chối và Admin).
+     */
     private void seedTestUsersAndPartners() {
         upsertUser(
                 "customer@mego.vn",
@@ -350,6 +368,9 @@ public class CoreDataSeeder implements ApplicationRunner {
         );
     }
 
+    /**
+     * Tạo mới tài khoản người dùng với mật khẩu mã hóa BCrypt nếu email chưa tồn tại và trả về `id` của tài khoản.
+     */
     private Long upsertUser(
             String email,
             String rawPassword,
@@ -382,6 +403,9 @@ public class CoreDataSeeder implements ApplicationRunner {
                 "SELECT id FROM auth_users WHERE email = ? LIMIT 1", Long.class, email);
     }
 
+    /**
+     * Tạo mới hoặc cập nhật trạng thái phê duyệt cho hồ sơ đối tác kinh doanh (`partner_profiles`) theo `userId`.
+     */
     private void upsertPartnerProfile(
             Long userId,
             String businessName,
@@ -427,6 +451,9 @@ public class CoreDataSeeder implements ApplicationRunner {
         }
     }
 
+    /**
+     * Khởi tạo danh mục 3 hạng thẻ thành viên MeGo Club (Silver, Gold, Platinum) nếu bảng đang trống.
+     */
     private void seedMemberTiersIfEmpty() {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM promotion_member_tiers", Integer.class);
@@ -443,6 +470,9 @@ public class CoreDataSeeder implements ApplicationRunner {
                 """);
     }
 
+    /**
+     * Khởi tạo danh mục tiện nghi khách sạn và phòng tiêu chuẩn nếu bảng `hotel_catalog_amenities` đang trống.
+     */
     private void seedAmenitiesIfEmpty() {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM hotel_catalog_amenities", Integer.class);
@@ -474,6 +504,9 @@ public class CoreDataSeeder implements ApplicationRunner {
         upsertDestination("Hồ Chí Minh", "ho-chi-minh", "TP. Hồ Chí Minh", "Trung tâm kinh tế - giải trí sầm uất với phố đi bộ Nguyễn Huệ và Quận 1.", 10.7768890, 106.7008060);
     }
 
+    /**
+     * Khởi tạo 8 khách sạn/resort mẫu cùng chính sách lưu trú, hạng phòng, hình ảnh và lịch tồn kho ban đầu nếu bảng trống.
+     */
     private void syncWebHotelsAndRooms() {
         Integer hotelCount = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM hotel_hotels", Integer.class);
@@ -596,6 +629,9 @@ public class CoreDataSeeder implements ApplicationRunner {
                 """, tomorrow);
     }
 
+    /**
+     * Thêm mới một địa danh điểm đến du lịch vào bảng `hotel_destinations` nếu chưa tồn tại `slug`.
+     */
     private void upsertDestination(String name, String slug, String province, String desc, double lat, double lng) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM hotel_destinations WHERE slug = ?", Integer.class, slug);
@@ -607,11 +643,17 @@ public class CoreDataSeeder implements ApplicationRunner {
         }
     }
 
+    /**
+     * Lấy khóa chính `id` của điểm đến du lịch theo chuỗi định danh `slug`.
+     */
     private Long getDestId(String slug) {
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM hotel_destinations WHERE slug = ? LIMIT 1", Long.class, slug);
     }
 
+    /**
+     * Lấy khóa chính `id` của khách sạn theo chuỗi định danh `slug`.
+     */
     private Long getHotelId(String slug) {
         return jdbcTemplate.queryForObject(
                 "SELECT id FROM hotel_hotels WHERE slug = ? LIMIT 1", Long.class, slug);

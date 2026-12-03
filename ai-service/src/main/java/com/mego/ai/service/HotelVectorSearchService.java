@@ -30,10 +30,16 @@ public class HotelVectorSearchService {
     private final HotelVectorSyncService hotelVectorSyncService;
     private final CoreBusinessClient coreBusinessClient;
 
+    /**
+     * Đồng bộ toàn bộ danh sách khách sạn đang hoạt động từ Core sang cơ sở dữ liệu Vector (pgvector).
+     */
     public int syncAllHotelVectors() {
         return hotelVectorSyncService.backfillAllHotelsFromCore();
     }
 
+    /**
+     * Thực hiện tìm kiếm ngữ nghĩa khách sạn bằng Vector 768 chiều, tính điểm phù hợp (%) và ghép thông tin từ Core.
+     */
     public List<HotelSummaryDto> searchByVector(String query, int limit, Double minScore) {
         if (query == null || query.isBlank()) {
             return List.of();
@@ -125,6 +131,9 @@ public class HotelVectorSearchService {
         return results;
     }
 
+    /**
+     * Chuyển đổi dữ liệu khách sạn đầy đủ từ Core sang DTO tóm tắt hiển thị trên trang kết quả tìm kiếm AI.
+     */
     private HotelSummaryDto mapCoreHotelToSummaryDto(CoreHotelDto h) {
         String city = (h.getDestinationName() != null && !h.getDestinationName().isBlank())
                 ? h.getDestinationName()
@@ -186,6 +195,9 @@ public class HotelVectorSearchService {
                 .build();
     }
 
+    /**
+     * Tạo DTO tóm tắt khách sạn dự phòng từ metadata của vector chunk trong trường hợp dịch vụ Core tạm ngưng.
+     */
     private HotelSummaryDto mapChunkMetadataToFallbackSummaryDto(
             Long hotelId,
             List<PgHotelVectorDao.VectorChunkSearchResult> chunks
@@ -223,6 +235,9 @@ public class HotelVectorSearchService {
                 .build();
     }
 
+    /**
+     * Tạo câu giải thích lý do phù hợp ngữ nghĩa (matchReason) hiển thị trên nhãn gợi ý AI của thẻ khách sạn.
+     */
     private String buildMatchReason(String query, int stars, String city) {
         String q = query.toLowerCase(Locale.ROOT);
         List<String> highlights = new ArrayList<>();

@@ -35,6 +35,9 @@ public class CoreAdminChatContextResponse {
     @Builder.Default
     private Boolean fallback = false;
 
+    /**
+     * Kiểm tra xem phản hồi ngữ cảnh Admin có đang ở chế độ dự phòng (fallback) hay không.
+     */
     public boolean isFallback() {
         return Boolean.TRUE.equals(fallback);
     }

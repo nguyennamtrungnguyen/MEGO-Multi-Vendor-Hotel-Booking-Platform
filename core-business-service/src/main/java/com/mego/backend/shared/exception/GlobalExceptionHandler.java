@@ -52,6 +52,9 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(new MessageResponse(constraintMessage(ex)));
     }
 
+    /**
+     * Gom danh sách các lỗi vi phạm ràng buộc trên Entity thành một chuỗi thông báo tiếng Việt dễ đọc.
+     */
     private static String constraintMessage(jakarta.validation.ConstraintViolationException ex) {
         return ex.getConstraintViolations().stream()
                 .map(v -> v.getPropertyPath() + ": " + v.getMessage())
@@ -175,6 +178,9 @@ public class GlobalExceptionHandler {
                 .body(new MessageResponse("Lỗi hệ thống. Vui lòng thử lại sau."));
     }
 
+    /**
+     * Chuyển mã HTTP lỗi (400, 404, 405, 413, 415, 5xx) sang thông báo tiếng Việt mặc định tương ứng.
+     */
     private static String clientErrorMessage(HttpStatusCode status) {
         return switch (status.value()) {
             case 400 -> "Yêu cầu không hợp lệ.";

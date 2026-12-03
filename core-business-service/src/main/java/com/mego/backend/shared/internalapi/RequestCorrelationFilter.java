@@ -24,6 +24,9 @@ public class RequestCorrelationFilter extends OncePerRequestFilter {
     public static final String HEADER_REQUEST_ID = "X-Request-Id";
     public static final String MDC_REQUEST_ID_KEY = "requestId";
 
+    /**
+     * Gắn mã truy vết `X-Request-Id` vào MDC log trong suốt vòng đời xử lý request và trả lại qua response header.
+     */
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,

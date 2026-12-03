@@ -43,6 +43,9 @@ public class JwtTokenValidator extends OncePerRequestFilter {
     @Value("${app.internal.token:}")
     private String internalToken;
 
+    /**
+     * Lọc mỗi HTTP request để thiết lập SecurityContext từ X-Internal-Token, bộ header của API Gateway hoặc Bearer JWT.
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -138,6 +141,9 @@ public class JwtTokenValidator extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    /**
+     * So sánh an toàn theo thời gian hằng số (constant-time) giữa khóa X-Internal-Token gửi lên và khóa cấu hình nội bộ.
+     */
     private boolean isValidInternalToken(String providedToken) {
         if (internalToken == null || internalToken.isBlank() || providedToken == null || providedToken.isBlank()) {
             return false;
@@ -148,6 +154,9 @@ public class JwtTokenValidator extends OncePerRequestFilter {
         );
     }
 
+    /**
+     * Trích xuất an toàn mã số nguyên userId từ giá trị claim trong JWT.
+     */
     private Long extractUserId(Object rawUserId) {
         if (rawUserId instanceof Number number) {
             return number.longValue();
@@ -161,6 +170,9 @@ public class JwtTokenValidator extends OncePerRequestFilter {
         return null;
     }
 
+    /**
+     * Chuyển chuỗi role từ header X-User-Role thành danh sách quyền chuẩn của Spring Security (gồm cả dạng có và không có tiền tố ROLE_).
+     */
     private List<GrantedAuthority> buildAuthorities(String roleHeader) {
         List<GrantedAuthority> list = new ArrayList<>();
         if (roleHeader == null || roleHeader.isBlank()) {
@@ -182,6 +194,9 @@ public class JwtTokenValidator extends OncePerRequestFilter {
         return list;
     }
 
+    /**
+     * Trả về phản hồi lỗi JSON mã HTTP 401 Unauthorized khi token hết hạn hoặc không hợp lệ.
+     */
     private void sendUnauthorized(HttpServletResponse response, String message) throws IOException {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json;charset=UTF-8");
@@ -190,6 +205,9 @@ public class JwtTokenValidator extends OncePerRequestFilter {
         );
     }
 
+    /**
+     * Trả về phản hồi lỗi JSON mã HTTP 403 Forbidden khi bị từ chối quyền gọi API nội bộ.
+     */
     private void sendForbidden(HttpServletResponse response, String message) throws IOException {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setContentType("application/json;charset=UTF-8");

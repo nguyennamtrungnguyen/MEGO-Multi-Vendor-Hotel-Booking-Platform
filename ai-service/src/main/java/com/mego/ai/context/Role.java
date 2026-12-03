@@ -10,6 +10,9 @@ public enum Role {
     PARTNER,
     ADMIN;
 
+    /**
+     * Chuẩn hóa chuỗi role từ HTTP header (X-User-Role) về enum Role chuẩn (mặc định là CUSTOMER).
+     */
     public static Role fromHeader(String rawRole) {
         if (rawRole == null || rawRole.isBlank()) {
             return CUSTOMER;

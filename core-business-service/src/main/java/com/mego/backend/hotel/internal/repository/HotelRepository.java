@@ -29,6 +29,9 @@ public interface HotelRepository extends JpaRepository<Hotel, Long>,
     /** Kiểm tra slug đã tồn tại chưa. */
     boolean existsBySlug(String slug);
 
+
+    // Page<Hotel> findByPartnerProfileIdAndActiveTrue(String name, Pageable pageable);
+
     /**
      * Lấy danh sách khách sạn của một đối tác (phân trang).
      * Dùng cho dashboard partner.

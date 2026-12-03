@@ -39,6 +39,9 @@ public class OutboxPublisherScheduler {
     @Value("${app.outbox.max-retries:5}")
     private int maxRetries;
 
+    /**
+     * Quét tối đa 50 sự kiện PENDING mỗi chu kỳ để đẩy lên RabbitMQ, cập nhật sang PUBLISHED hoặc hẹn giờ thử lại khi gặp lỗi.
+     */
     @Scheduled(fixedDelayString = "${app.outbox.poll-interval-ms:5000}")
     @Transactional
     public int publishPendingEvents() {

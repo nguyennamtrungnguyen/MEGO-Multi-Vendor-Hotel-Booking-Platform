@@ -31,6 +31,10 @@ public class GatewayRoutesConfig {
     @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173,http://localhost:4200,http://localhost:80}")
     private String[] allowedOrigins;
 
+    /**
+     * Khai báo bảng định tuyến (RouteLocator) phân luồng request từ cổng 8080 về đúng microservice nội bộ
+     * theo thứ tự ưu tiên: AI Chat & Vector Search (:8082) -> Tracking (:8083) -> Core Business & Uploads (:8081).
+     */
     @Bean
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
         return builder.routes()
@@ -64,6 +68,9 @@ public class GatewayRoutesConfig {
                 .build();
     }
 
+    /**
+     * Cấu hình bộ lọc CORS tập trung duy nhất tại tầng biên Gateway cho phép Frontend truy cập API hợp lệ.
+     */
     @Bean
     public CorsWebFilter corsWebFilter() {
         CorsConfiguration corsConfig = new CorsConfiguration();

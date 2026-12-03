@@ -13,6 +13,9 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Dịch vụ quản lý cuộc hội thoại AI trên PostgreSQL, đảm bảo cô lập quyền truy cập chặt chẽ theo userId và role.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -45,6 +48,9 @@ public class ConversationService {
         return ROLE_CUSTOMER;
     }
 
+    /**
+     * Hàm nạp chồng tìm hoặc tạo mới hội thoại khi không truyền ownerPartnerId.
+     */
     @Transactional
     public ConversationEntity resolveOrCreateConversation(
             String conversationId,
@@ -57,6 +63,9 @@ public class ConversationService {
         return resolveOrCreateConversation(conversationId, userId, null, sessionId, headerRole, language, firstMessage);
     }
 
+    /**
+     * Tìm cuộc hội thoại hiện có (kiểm tra khớp userId và role chống truy cập chéo) hoặc khởi tạo cuộc hội thoại mới.
+     */
     @Transactional
     public ConversationEntity resolveOrCreateConversation(
             String conversationId,

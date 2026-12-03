@@ -28,6 +28,9 @@ public class PgHotelVectorDao {
     private final JdbcTemplate jdbcTemplate;
     private final GeminiEmbeddingClient embeddingClient;
 
+    /**
+     * Khởi tạo extension pgvector, bảng hotel_vector_chunks và chỉ mục tìm kiếm nhanh HNSW nếu chưa tồn tại.
+     */
     @PostConstruct
     public void ensurePgVectorSchema() {
         try {
@@ -68,6 +71,9 @@ public class PgHotelVectorDao {
             double similarity
     ) {}
 
+    /**
+     * Đếm tổng số dòng vector chunk khách sạn hiện có trong bảng hotel_vector_chunks.
+     */
     public long count() {
         try {
             Long cnt = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM hotel_vector_chunks", Long.class);
@@ -77,6 +83,9 @@ public class PgHotelVectorDao {
         }
     }
 
+    /**
+     * Truy vấn mã băm SHA-256 hiện tại của một chunk khách sạn để kiểm tra nội dung có bị thay đổi hay không.
+     */
     public Optional<String> findContentHash(Long hotelId, String chunkType) {
         try {
             List<String> list = jdbcTemplate.query(
@@ -90,6 +99,9 @@ public class PgHotelVectorDao {
         }
     }
 
+    /**
+     * Thêm mới hoặc cập nhật (UPSERT) một vector chunk 768 chiều của khách sạn vào PostgreSQL pgvector (có fallback H2).
+     */
     public void upsertChunk(
             HotelChunkBuilder.HotelChunkPayload payload,
             List<Double> vector
@@ -164,11 +176,17 @@ public class PgHotelVectorDao {
         }
     }
 
+    /**
+     * Xóa toàn bộ các vector chunk thuộc về một khách sạn theo hotelId.
+     */
     public void deleteByHotelId(Long hotelId) {
         if (hotelId == null) return;
         jdbcTemplate.update("DELETE FROM hotel_vector_chunks WHERE hotel_id = ?", hotelId);
     }
 
+    /**
+     * Lấy danh sách ánh xạ (hotelId -> hotelSlug) của tất cả khách sạn đang lưu trong pgvector để đối chiếu đồng bộ.
+     */
     public Map<Long, String> findHotelSlugMap() {
         try {
             Map<Long, String> map = new LinkedHashMap<>();
@@ -184,6 +202,9 @@ public class PgHotelVectorDao {
         }
     }
 
+    /**
+     * Dọn dẹp các vector chunk của những khách sạn cũ không còn nằm trong danh sách khách sạn đang hoạt động trên Core.
+     */
     public int deleteStaleHotelsNotIn(Set<Long> activeHotelIds) {
         if (activeHotelIds == null || activeHotelIds.isEmpty()) {
             return 0;
@@ -203,6 +224,9 @@ public class PgHotelVectorDao {
         }
     }
 
+    /**
+     * Tìm kiếm các chunk có độ tương đồng Cosine cao nhất kết hợp lọc theo tên thành phố/điểm đến.
+     */
     public List<VectorChunkSearchResult> searchSimilarByCity(
             List<Double> queryVector,
             String cityName,
@@ -247,6 +271,9 @@ public class PgHotelVectorDao {
         }
     }
 
+    /**
+     * Tìm kiếm các chunk tương đồng ngữ nghĩa nhất trên toàn bộ bảng bằng toán tử khoảng cách Cosine (<=>) của pgvector.
+     */
     public List<VectorChunkSearchResult> searchSimilar(List<Double> queryVector, int limit, double minSimilarity) {
         String vectorLiteral = embeddingClient.formatVectorLiteral(queryVector);
         int safeLimit = Math.max(1, Math.min(limit, 100));
@@ -305,6 +332,9 @@ public class PgHotelVectorDao {
         }
     }
 
+    /**
+     * Lấy toàn bộ các chunk văn bản (hồ sơ, tiện nghi, phòng, chính sách) thuộc danh sách hotelIds chỉ định.
+     */
     public List<VectorChunkSearchResult> findChunksByHotelIds(List<Long> hotelIds) {
         if (hotelIds == null || hotelIds.isEmpty()) {
             return findAllChunks(40);
@@ -325,6 +355,9 @@ public class PgHotelVectorDao {
         ), hotelIds.toArray());
     }
 
+    /**
+     * Lấy danh sách tối đa limit chunk khách sạn ưu tiên theo hạng sao cao nhất.
+     */
     public List<VectorChunkSearchResult> findAllChunks(int limit) {
         return jdbcTemplate.query("""
                 SELECT hotel_id, chunk_type, content_text, hotel_name, hotel_slug, city, star_rating, min_price

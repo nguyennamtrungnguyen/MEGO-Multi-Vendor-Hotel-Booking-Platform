@@ -31,21 +31,33 @@ public class AiRabbitMqConfig {
     @Value("${ai.rabbitmq.dlq:mego.ai.dlq}")
     private String dlqName;
 
+    /**
+     * Khởi tạo Topic Exchange chính nhận các sự kiện nghiệp vụ từ hệ thống.
+     */
     @Bean
     public TopicExchange aiEventsExchange() {
         return ExchangeBuilder.topicExchange(eventsExchangeName).durable(true).build();
     }
 
+    /**
+     * Khởi tạo Dead-Letter Exchange (DLX) để chuyển tiếp các bản tin lỗi không xử lý được.
+     */
     @Bean
     public DirectExchange aiDeadLetterExchange() {
         return ExchangeBuilder.directExchange(dlxName).durable(true).build();
     }
 
+    /**
+     * Khởi tạo hàng đợi Dead-Letter Queue (DLQ) lưu trữ các sự kiện xử lý thất bại.
+     */
     @Bean
     public Queue aiDeadLetterQueue() {
         return QueueBuilder.durable(dlqName).build();
     }
 
+    /**
+     * Liên kết (Binding) hàng đợi DLQ với Dead-Letter Exchange theo routing key tương ứng.
+     */
     @Bean
     public Binding aiDeadLetterBinding() {
         return BindingBuilder.bind(aiDeadLetterQueue())
@@ -53,6 +65,9 @@ public class AiRabbitMqConfig {
                 .with(dlqName);
     }
 
+    /**
+     * Khởi tạo hàng đợi lắng nghe sự kiện thay đổi thông tin khách sạn kèm cấu hình đẩy lỗi sang DLX.
+     */
     @Bean
     public Queue aiHotelChangedQueue() {
         return QueueBuilder.durable(hotelChangedQueueName)
@@ -61,6 +76,9 @@ public class AiRabbitMqConfig {
                 .build();
     }
 
+    /**
+     * Liên kết hàng đợi cập nhật khách sạn với Topic Exchange theo routing key HOTEL_CHANGED.
+     */
     @Bean
     public Binding bindHotelChangedOnly() {
         return BindingBuilder.bind(aiHotelChangedQueue())

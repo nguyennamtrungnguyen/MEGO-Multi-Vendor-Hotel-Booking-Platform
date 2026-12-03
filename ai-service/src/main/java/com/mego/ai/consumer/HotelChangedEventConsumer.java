@@ -34,6 +34,9 @@ public class HotelChangedEventConsumer {
     private final HotelVectorSyncService hotelVectorSyncService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Lắng nghe sự kiện HOTEL_CHANGED từ RabbitMQ, kiểm tra chống trùng lặp (Idempotency) và cập nhật lại vector của khách sạn.
+     */
     @RabbitListener(queues = "${ai.rabbitmq.hotel-changed-queue:mego.ai.hotel-changed.queue}")
     @Transactional
     public void onHotelChangedMessage(String rawMessage) {
@@ -83,11 +86,17 @@ public class HotelChangedEventConsumer {
         }
     }
 
+    /**
+     * Đọc an toàn một trường kiểu chuỗi từ JsonNode (trả về null nếu trường không tồn tại hoặc mang giá trị null).
+     */
     private String textOrNull(JsonNode node, String field) {
         JsonNode v = node.path(field);
         return (!v.isMissingNode() && !v.isNull()) ? v.asText() : null;
     }
 
+    /**
+     * Đọc an toàn một trường kiểu số nguyên Long từ JsonNode (hỗ trợ cả kiểu số lẫn chuỗi số).
+     */
     private Long longOrNull(JsonNode node, String field) {
         JsonNode v = node.path(field);
         if (v.isMissingNode() || v.isNull()) return null;

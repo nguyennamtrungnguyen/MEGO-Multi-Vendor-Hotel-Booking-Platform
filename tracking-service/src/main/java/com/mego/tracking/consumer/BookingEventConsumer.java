@@ -38,6 +38,9 @@ public class BookingEventConsumer {
     private final BookingTrackingService bookingTrackingService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Lắng nghe bản tin sự kiện đặt phòng/hủy phòng từ RabbitMQ, kiểm tra chống trùng lặp (Idempotency) và lưu vào MongoDB.
+     */
     @RabbitListener(queues = BookingRabbitMqConfig.TRACKING_BOOKING_QUEUE)
     public void consumeBookingEvent(String rawMessage,
                                     @Header(value = "X-Event-Id", required = false) String headerEventId) {
@@ -98,6 +101,9 @@ public class BookingEventConsumer {
         }
     }
 
+    /**
+     * Trả về chuỗi đầu tiên không rỗng trong danh sách các giá trị ứng viên truyền vào.
+     */
     private String firstNonBlank(String... values) {
         for (String v : values) {
             if (v != null && !v.isBlank()) {
@@ -107,6 +113,9 @@ public class BookingEventConsumer {
         return null;
     }
 
+    /**
+     * Chuyển đổi an toàn một giá trị Object từ JSON sang kiểu số nguyên Long (trả về null nếu không hợp lệ).
+     */
     private Long parseLong(Object val) {
         if (val instanceof Number n) {
             return n.longValue();
@@ -120,6 +129,9 @@ public class BookingEventConsumer {
         return null;
     }
 
+    /**
+     * Phân tích chuỗi thời gian chuẩn ISO-8601 sang kiểu Instant (mặc định lấy thời điểm hiện tại nếu lỗi).
+     */
     private Instant parseInstant(Object val) {
         if (val instanceof String s && !s.isBlank()) {
             try {

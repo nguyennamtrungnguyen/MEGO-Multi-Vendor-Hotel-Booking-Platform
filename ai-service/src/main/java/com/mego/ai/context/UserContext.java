@@ -21,6 +21,9 @@ public class UserContext {
     private Long partnerId;
     private String sessionId;
 
+    /**
+     * Khởi tạo đối tượng UserContext từ các header định danh do API Gateway truyền xuống.
+     */
     public static UserContext fromHeaders(
             Long headerUserId,
             String headerUserRole,
@@ -36,6 +39,9 @@ public class UserContext {
                 .build();
     }
 
+    /**
+     * Trả về tên chuỗi của role hiện tại (mặc định là CUSTOMER nếu null).
+     */
     public String roleName() {
         return (role != null ? role : Role.CUSTOMER).name();
     }

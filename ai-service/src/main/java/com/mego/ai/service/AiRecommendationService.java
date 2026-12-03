@@ -22,6 +22,9 @@ public class AiRecommendationService {
 
     private final HotelVectorSearchService vectorSearchService;
 
+    /**
+     * Trả về danh sách khách sạn gợi ý theo sở thích tìm kiếm hoặc mặc định khu nghỉ dưỡng cao cấp tại điểm đến.
+     */
     public List<HotelSummaryDto> recommendForContext(String preferenceQuery, String city, int limit) {
         String effectiveQuery = (preferenceQuery != null && !preferenceQuery.isBlank())
                 ? preferenceQuery

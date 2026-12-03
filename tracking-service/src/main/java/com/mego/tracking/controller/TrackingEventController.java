@@ -20,6 +20,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
+/**
+ * REST Controller tiếp nhận sự kiện hành vi từ Frontend và truy vấn lịch sử xem khách sạn gần đây của người dùng.
+ */
 @RestController
 @RequestMapping("/api/tracking")
 @RequiredArgsConstructor
@@ -64,6 +67,9 @@ public class TrackingEventController {
         return ResponseEntity.ok(userActivityService.getRecentViewsForUser(userId, limit));
     }
 
+    /**
+     * Kiểm tra chuỗi header X-User-Role có chứa quyền ADMIN (hoặc ROLE_ADMIN) hay không.
+     */
     private boolean isAdmin(String roleHeader) {
         if (roleHeader == null || roleHeader.isBlank()) {
             return false;

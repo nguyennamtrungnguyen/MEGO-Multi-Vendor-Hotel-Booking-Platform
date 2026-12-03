@@ -16,6 +16,9 @@ import java.util.Map;
 @Service
 public class PageTrackingService {
 
+    /**
+     * Đảm bảo sự kiện xem trang (PAGE_VIEW) luôn có trường đường dẫn path (mặc định là "/") trong payload.
+     */
     public void enrichPageView(TrackingEventDocument doc) {
         Map<String, Object> payload = doc.getPayload() != null
                 ? new HashMap<>(doc.getPayload())

@@ -14,6 +14,9 @@ import java.io.InputStream;
 import java.nio.file.*;
 import java.util.*;
 
+/**
+ * Dịch vụ lưu trữ tập tin tải lên (ảnh khách sạn, hạng phòng, biên lai chuyển khoản, giấy tờ pháp lý) vào thư mục cục bộ.
+ */
 @Service
 @Slf4j
 public class FileStorageService {
@@ -27,6 +30,9 @@ public class FileStorageService {
             "jpg", "jpeg", "png", "webp", "gif", "svg", "pdf"
     );
 
+    /**
+     * Khởi tạo và tự động tạo thư mục gốc lưu trữ file upload ngay khi ứng dụng khởi chạy.
+     */
     @PostConstruct
     public void init() {
         this.rootLocation = Paths.get(uploadDir).toAbsolutePath().normalize();
@@ -39,10 +45,16 @@ public class FileStorageService {
         }
     }
 
+    /**
+     * Lưu một tập tin tải lên với danh sách định dạng mặc định (ảnh và PDF) không giới hạn dung lượng riêng.
+     */
     public UploadResponseDto store(MultipartFile file) {
         return store(file, ALLOWED_EXTENSIONS, 0);
     }
 
+    /**
+     * Lưu một tập tin vào thư mục gốc kèm kiểm tra danh sách đuôi mở rộng cho phép và dung lượng tối đa.
+     */
     public UploadResponseDto store(MultipartFile file, Set<String> allowedExtensions, long maxBytes) {
         return store(file, null, allowedExtensions, maxBytes);
     }
@@ -118,6 +130,9 @@ public class FileStorageService {
         }
     }
 
+    /**
+     * Lưu hàng loạt nhiều tập tin trong một lần tải lên và trả về danh sách thông tin URL công khai tương ứng.
+     */
     public List<UploadResponseDto> storeAll(List<MultipartFile> files) {
         if (files == null || files.isEmpty()) {
             return List.of();

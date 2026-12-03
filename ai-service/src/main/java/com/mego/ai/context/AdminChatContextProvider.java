@@ -50,11 +50,17 @@ public class AdminChatContextProvider implements ChatContextProvider {
     private final CoreBusinessClient coreBusinessClient;
     private final ThreadLocal<CoreAdminChatContextResponse> currentAdminContext = new ThreadLocal<>();
 
+    /**
+     * Xác định provider này phục vụ vai trò Quản trị viên toàn sàn (ADMIN).
+     */
     @Override
     public Role supports() {
         return Role.ADMIN;
     }
 
+    /**
+     * Truy xuất số liệu điều hành toàn sàn (hồ sơ Partner chờ duyệt, khiếu nại quá hạn, doanh thu) để tạo VERIFIED_CONTEXT.
+     */
     @Override
     public String buildVerifiedContext(ChatRequestDto req, UserContext user) {
         CoreAdminChatContextResponse resp = getOrFetchAdminContext(req);
@@ -68,16 +74,25 @@ public class AdminChatContextProvider implements ChatContextProvider {
         return formatVerifiedContextFromDto(resp);
     }
 
+    /**
+     * Trả về System Prompt mặc định bằng tiếng Việt dành cho Admin.
+     */
     @Override
     public String systemPrompt() {
         return SYSTEM_PROMPT_VI;
     }
 
+    /**
+     * Trả về System Prompt dành cho Admin theo ngôn ngữ yêu cầu.
+     */
     @Override
     public String systemPrompt(String language) {
         return "en".equalsIgnoreCase(language) ? SYSTEM_PROMPT_EN : SYSTEM_PROMPT_VI;
     }
 
+    /**
+     * Tạo câu trả lời dự phòng cho Admin (từ chối dữ liệu nhạy cảm/thao tác ghi hoặc tóm tắt số liệu điều hành toàn sàn).
+     */
     @Override
     public String buildFallbackReply(ChatRequestDto req, UserContext user, String verifiedContext) {
         String userMessage = (req != null && req.getMessage() != null) ? req.getMessage().trim() : "";
@@ -145,11 +160,17 @@ public class AdminChatContextProvider implements ChatContextProvider {
         return sb.toString();
     }
 
+    /**
+     * Xóa ngữ cảnh Admin lưu tạm trên ThreadLocal sau khi kết thúc request.
+     */
     @Override
     public void clearThreadContext() {
         currentAdminContext.remove();
     }
 
+    /**
+     * Lấy dữ liệu ngữ cảnh Admin trên ThreadLocal hoặc gọi mới sang core-business-service.
+     */
     private CoreAdminChatContextResponse getOrFetchAdminContext(ChatRequestDto req) {
         CoreAdminChatContextResponse cached = currentAdminContext.get();
         if (cached != null) {
@@ -161,6 +182,9 @@ public class AdminChatContextProvider implements ChatContextProvider {
         return fresh;
     }
 
+    /**
+     * Trích xuất bộ lọc khoảng ngày (YYYY-MM-DD) từ câu hỏi của Admin, mặc định lấy 30 ngày gần nhất.
+     */
     private CoreChatContextFilterRequest extractDateFilter(String message) {
         LocalDate today = LocalDate.now();
         String from = today.minusDays(30).toString();
@@ -190,6 +214,9 @@ public class AdminChatContextProvider implements ChatContextProvider {
                 .build();
     }
 
+    /**
+     * Định dạng DTO thống kê điều hành của Admin sang chuỗi VERIFIED_CONTEXT nạp vào prompt Gemini.
+     */
     private String formatVerifiedContextFromDto(CoreAdminChatContextResponse resp) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== [VERIFIED_CONTEXT - DỮ LIỆU ĐIỀU HÀNH TOÀN SÀN ADMIN MEGO] ===\n");
@@ -218,12 +245,18 @@ public class AdminChatContextProvider implements ChatContextProvider {
         return sb.toString();
     }
 
+    /**
+     * Phát hiện câu hỏi yêu cầu dữ liệu bảo mật nhạy cảm (mật khẩu, JWT secret, số tài khoản gốc).
+     */
     private boolean isOutOfScopeAdminQuery(String normalized) {
         return containsAny(normalized,
                 "mat khau", "password", "jwt secret", "so tai khoan ngan hang day du",
                 "anh goc giay to", "token cua user");
     }
 
+    /**
+     * Phát hiện câu lệnh yêu cầu trợ lý Admin trực tiếp thực hiện thao tác ghi (duyệt đối tác, hoàn tiền, khóa tài khoản).
+     */
     private boolean isWriteActionIntent(String normalized) {
         return containsAny(normalized,
                 "duyet doi tac", "phe duyet ho so", "tu choi doi tac", "tu choi ho so",
@@ -231,6 +264,9 @@ public class AdminChatContextProvider implements ChatContextProvider {
                 "approve partner", "reject partner", "resolve dispute");
     }
 
+    /**
+     * Kiểm tra chuỗi văn bản có chứa ít nhất một từ khóa trong danh sách truyền vào hay không.
+     */
     private boolean containsAny(String text, String... keywords) {
         for (String kw : keywords) {
             if (text.contains(kw)) return true;
@@ -238,6 +274,9 @@ public class AdminChatContextProvider implements ChatContextProvider {
         return false;
     }
 
+    /**
+     * Chuẩn hóa văn bản tiếng Việt sang chữ thường không dấu để đối chiếu từ khóa.
+     */
     private String normalizeText(String input) {
         if (input == null) return "";
         String decomposed = Normalizer.normalize(input, Normalizer.Form.NFD);
@@ -248,6 +287,9 @@ public class AdminChatContextProvider implements ChatContextProvider {
                 .trim();
     }
 
+    /**
+     * Định dạng số tiền sang chuỗi VNĐ theo chuẩn phân tách hàng nghìn Việt Nam.
+     */
     private String formatVnd(BigDecimal amount) {
         if (amount == null) return "0";
         return NumberFormat.getInstance(Locale.of("vi", "VN")).format(amount.longValue());

@@ -20,6 +20,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Dịch vụ trung tâm tiếp nhận sự kiện hành vi (đơn lẻ hoặc theo lô) và truy xuất lịch sử xem khách sạn gần đây của người dùng.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -111,6 +114,9 @@ public class UserActivityService {
                 .build();
     }
 
+    /**
+     * Lấy danh sách các khách sạn/phòng mà người dùng vừa xem gần đây (đã khử trùng lặp theo từng hotelId).
+     */
     public List<RecentHotelViewDto> getRecentViewsForUser(Long targetUserId, int limit) {
         int safeLimit = Math.max(1, Math.min(limit, 50));
         List<TrackingEventDocument> docs = eventRepository.findByUserIdAndEventTypeInOrderByTimestampDesc(
@@ -139,6 +145,9 @@ public class UserActivityService {
         return new ArrayList<>(deduplicated.values());
     }
 
+    /**
+     * Trích xuất danh sách sự kiện cần xử lý từ request (hỗ trợ cả mảng batch `events` lẫn sự kiện đơn lẻ).
+     */
     private List<TrackingEventItemRequest> resolveItems(TrackingEventIngestRequest request) {
         if (request.getEvents() != null && !request.getEvents().isEmpty()) {
             return request.getEvents();
@@ -158,6 +167,9 @@ public class UserActivityService {
         return List.of();
     }
 
+    /**
+     * Kiểm tra giới hạn số lượng trường và độ dài ký tự của map payload nhằm chống tấn công làm đầy dữ liệu.
+     */
     private void validatePayloadSize(Map<String, Object> payload) {
         if (payload == null || payload.isEmpty()) {
             return;
@@ -173,6 +185,9 @@ public class UserActivityService {
         }
     }
 
+    /**
+     * Điều phối làm giàu và chuẩn hóa dữ liệu sự kiện sang service chuyên trách tương ứng với từng EventType.
+     */
     private void enrichByModule(TrackingEventDocument doc) {
         switch (doc.getEventType()) {
             case PAGE_VIEW -> pageTrackingService.enrichPageView(doc);
@@ -182,6 +197,9 @@ public class UserActivityService {
         }
     }
 
+    /**
+     * Trả về chuỗi đầu tiên khác null và không chỉ chứa khoảng trắng trong danh sách truyền vào.
+     */
     private String firstNonBlank(String... candidates) {
         for (String c : candidates) {
             if (c != null && !c.isBlank()) {

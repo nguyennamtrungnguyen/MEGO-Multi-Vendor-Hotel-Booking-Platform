@@ -53,20 +53,32 @@ public class JwtProvider {
         return builder.signWith(key).compact();
     }
 
+    /**
+     * Hàm nạp chồng sinh JWT token từ thông tin xác thực và userId (tự động lấy role chính từ authorities).
+     */
     public String generateToken(Authentication auth, Long userId) {
         return generateToken(auth, userId, null);
     }
 
+    /**
+     * Hàm nạp chồng sinh JWT token trực tiếp từ đối tượng Authentication của Spring Security.
+     */
     public String generateToken(Authentication auth) {
         Long userId = (auth.getDetails() instanceof Long id) ? id : null;
         return generateToken(auth, userId, null);
     }
 
+    /**
+     * Giải mã JWT và trích xuất địa chỉ email của người dùng từ claim `email`.
+     */
     public String getEmailFromJwtToken(String jwt) {
         Claims claims = parseClaims(jwt);
         return String.valueOf(claims.get("email"));
     }
 
+    /**
+     * Giải mã JWT và trích xuất mã định danh số nguyên `userId` của người dùng.
+     */
     public Long getUserIdFromJwtToken(String jwt) {
         Claims claims = parseClaims(jwt);
         Object rawUserId = claims.get("userId");
@@ -82,6 +94,9 @@ public class JwtProvider {
         return null;
     }
 
+    /**
+     * Giải mã JWT và trích xuất vai trò chính (`role`) của người dùng.
+     */
     public String getRoleFromJwtToken(String jwt) {
         Claims claims = parseClaims(jwt);
         Object role = claims.get("role");
@@ -91,6 +106,9 @@ public class JwtProvider {
         return extractPrimaryRole(String.valueOf(claims.get("authorities")));
     }
 
+    /**
+     * Kiểm tra chữ ký HMAC-SHA256 của chuỗi JWT và trả về toàn bộ tập dữ liệu Claims bên trong.
+     */
     private Claims parseClaims(String jwt) {
         if (jwt != null && jwt.startsWith("Bearer ")) {
             jwt = jwt.substring(7);
@@ -103,6 +121,9 @@ public class JwtProvider {
                 .getBody();
     }
 
+    /**
+     * Nối danh sách quyền GrantedAuthority thành chuỗi phân cách bởi dấu phẩy để nhúng vào JWT.
+     */
     private String populateAuthorities(Collection<? extends GrantedAuthority> authorities) {
         Set<String> auths = new HashSet<>();
         for (GrantedAuthority authority : authorities) {
@@ -111,6 +132,9 @@ public class JwtProvider {
         return String.join(",", auths);
     }
 
+    /**
+     * Tách tên role chính (bỏ tiền tố `ROLE_` nếu có) từ chuỗi danh sách quyền hạn.
+     */
     private String extractPrimaryRole(String authorities) {
         if (authorities == null || authorities.isBlank()) {
             return "CUSTOMER";

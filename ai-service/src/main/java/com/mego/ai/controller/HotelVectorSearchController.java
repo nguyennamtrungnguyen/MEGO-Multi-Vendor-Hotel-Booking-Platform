@@ -26,6 +26,9 @@ public class HotelVectorSearchController {
 
     private final HotelVectorSearchService vectorSearchService;
 
+    /**
+     * Tìm kiếm khách sạn bằng ngữ nghĩa Vector Search thông qua query parameter (GET).
+     */
     @GetMapping
     public ResponseEntity<List<HotelSummaryDto>> searchByVectorGet(
             @RequestParam(name = "q", required = false) String q,
@@ -40,6 +43,9 @@ public class HotelVectorSearchController {
         return ResponseEntity.ok(vectorSearchService.searchByVector(searchQuery, limit, minScore));
     }
 
+    /**
+     * Tìm kiếm khách sạn bằng ngữ nghĩa Vector Search thông qua JSON request body (POST).
+     */
     @PostMapping
     public ResponseEntity<List<HotelSummaryDto>> searchByVectorPost(
             @RequestBody(required = false) VectorSearchRequestDto body
@@ -55,6 +61,9 @@ public class HotelVectorSearchController {
         return ResponseEntity.ok(vectorSearchService.searchByVector(searchQuery, limit, body.getMinScore()));
     }
 
+    /**
+     * Kích hoạt đồng bộ thủ công toàn bộ danh sách khách sạn đang hoạt động vào Vector Database (pgvector).
+     */
     @PostMapping("/sync")
     public ResponseEntity<Map<String, Object>> syncVectors() {
         int count = vectorSearchService.syncAllHotelVectors();

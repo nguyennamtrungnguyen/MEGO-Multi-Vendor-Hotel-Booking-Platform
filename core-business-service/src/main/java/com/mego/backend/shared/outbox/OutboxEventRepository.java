@@ -10,11 +10,20 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Repository JPA quản lý bảng `outbox_events` phục vụ cơ chế Transactional Outbox Pattern.
+ */
 @Repository
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, Long> {
 
+    /**
+     * Tìm bản ghi sự kiện Outbox theo mã định danh duy nhất `eventId`.
+     */
     Optional<OutboxEvent> findByEventId(String eventId);
 
+    /**
+     * Lấy danh sách các sự kiện đang ở trạng thái chờ gửi (PENDING) và đã đến thời điểm cho phép thử gửi tiếp theo.
+     */
     @Query("""
             SELECT e FROM OutboxEvent e
             WHERE e.status = :status
