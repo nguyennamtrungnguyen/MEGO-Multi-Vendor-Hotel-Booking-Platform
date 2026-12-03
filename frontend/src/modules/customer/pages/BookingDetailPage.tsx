@@ -120,6 +120,10 @@ export default function BookingDetailPage() {
 
   const handleReviewSubmit = async () => {
     if (!booking) return;
+    if (reviewRating < 1 || reviewRating > 5) {
+      toast.error("Điểm đánh giá phải từ 1 đến 5 sao.");
+      return;
+    }
     setSubmittingReview(true);
     try {
       await customerApiMethods.submitReview(booking.id, reviewRating, reviewComment);
@@ -320,7 +324,7 @@ export default function BookingDetailPage() {
               <Button fullWidth variant="contained" onClick={downloadVoucher} sx={{ minHeight: 38, borderRadius: "8px", bgcolor: "#1769ff", boxShadow: "0 4px 10px rgba(23,105,255,.2)", py: 1.05, fontSize: 12, fontWeight: 700, textTransform: "none", "&:hover": { bgcolor: "#0f5de0" } }}>⇩&nbsp; Tải E-Voucher PDF</Button>
               <Button fullWidth variant="outlined" onClick={() => toast.success("Đã mở trình soạn email gửi voucher.")} sx={{ minHeight: 38, borderRadius: "8px", borderColor: "#e8edfb", bgcolor: "#f1f4ff", color: "#0f62fe", py: 1.05, fontSize: 12, fontWeight: 600, textTransform: "none", "&:hover": { borderColor: "#cbd9ff", bgcolor: "#eaf0ff" } }}><Mail className="mr-2 h-4 w-4" /> Gửi lại vé qua Email</Button>
               <Button fullWidth variant="outlined" href={`tel:${booking.contactPhone}`} sx={{ minHeight: 38, borderRadius: "8px", borderColor: "#e8edfb", bgcolor: "#f1f4ff", color: "#334155", py: 1.05, fontSize: 12, fontWeight: 500, textTransform: "none", "&:hover": { borderColor: "#cbd9ff", bgcolor: "#eaf0ff" } }}><Phone className="mr-2 h-4 w-4 text-[#0f62fe]" /> Hỗ trợ VIP 24/7 (Miễn cước 1900 1234)</Button>
-              {["PENDING_PAYMENT", "CONFIRMED"].includes(booking.status) && booking.cancellationStatus !== "PENDING" && <><Button fullWidth color="error" variant="outlined" onClick={() => setCancelOpen(true)} sx={{ minHeight: 38, borderRadius: "8px", borderColor: "#ffd9d9", bgcolor: "#ffebeb", color: "#ef4444", py: 1.05, fontSize: 12, fontWeight: 700, textTransform: "none", "&:hover": { borderColor: "#ffc1c1", bgcolor: "#ffe2e2" } }}>⊗&nbsp; Yêu cầu Hủy phòng</Button><p className="text-center text-xs text-slate-500">Hủy miễn phí đến {formatDate(booking.checkIn)}</p></>}
+              {["PENDING_PAYMENT", "CONFIRMED"].includes(booking.status) && booking.cancellationStatus !== "PENDING" && <Button fullWidth color="error" variant="outlined" onClick={() => setCancelOpen(true)} sx={{ minHeight: 38, borderRadius: "8px", borderColor: "#ffd9d9", bgcolor: "#ffebeb", color: "#ef4444", py: 1.05, fontSize: 12, fontWeight: 700, textTransform: "none", "&:hover": { borderColor: "#ffc1c1", bgcolor: "#ffe2e2" } }}>⊗&nbsp; Yêu cầu Hủy phòng</Button>}
             </section>
             {booking.cancellationStatus === "PENDING" && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
@@ -449,8 +453,8 @@ export default function BookingDetailPage() {
         <DialogContent className="space-y-4 pt-2">
           <Rating
             value={reviewRating}
-            max={10}
-            onChange={(_, val) => setReviewRating(val || 5)}
+            max={5}
+            onChange={(_, val) => setReviewRating(Math.min(5, Math.max(1, val || 5)))}
           />
           <TextField
             fullWidth

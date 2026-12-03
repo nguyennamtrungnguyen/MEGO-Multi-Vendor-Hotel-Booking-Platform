@@ -63,6 +63,10 @@ public class CreateBankTransferBookingRequest {
 
     private boolean useMeGoPoints;
 
+    private boolean bookingForOther;
+
+    private boolean confirmDuplicateBooking;
+
     private Long subtotal;
 
     private Long taxes;

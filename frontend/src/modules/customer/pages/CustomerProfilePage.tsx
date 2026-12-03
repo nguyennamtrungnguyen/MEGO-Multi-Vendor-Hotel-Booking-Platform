@@ -16,18 +16,26 @@ import { updateProfile as updateAuthProfile } from "../../../stores/authSlice";
 
 const schema = Yup.object({
   fullName: Yup.string().trim().required("Vui lòng nhập họ tên."),
-  phone: Yup.string().test(
-    "vn-phone",
-    "Số điện thoại Việt Nam chưa đúng.",
-    (value) => !value || isMobilePhone(value, "vi-VN"),
-  ),
-  birthDate: Yup.string().test(
-    "past",
-    "Ngày sinh không thể ở tương lai.",
-    (value) => !value || Date.parse(value) <= Date.now(),
-  ),
-  nationality: Yup.string().trim().max(80, "Quốc tịch quá dài."),
-  address: Yup.string().trim().max(200, "Địa chỉ quá dài."),
+  phone: Yup.string()
+    .nullable()
+    .test(
+      "vn-phone",
+      "Số điện thoại Việt Nam chưa đúng (10–11 số, bắt đầu bằng 0 hoặc +84).",
+      (value) => {
+        if (!value || !value.trim()) return true;
+        const cleaned = value.replace(/[\s.-]/g, "");
+        return /^(0|\+84)\d{9,10}$/.test(cleaned) || isMobilePhone(cleaned, "vi-VN");
+      },
+    ),
+  birthDate: Yup.string()
+    .nullable()
+    .test(
+      "past",
+      "Ngày sinh không thể ở tương lai.",
+      (value) => !value || !Number.isFinite(Date.parse(value)) || Date.parse(value) <= Date.now(),
+    ),
+  nationality: Yup.string().nullable().trim().max(80, "Quốc tịch quá dài."),
+  address: Yup.string().nullable().trim().max(200, "Địa chỉ quá dài."),
 });
 
 export default function CustomerProfilePage() {
@@ -84,6 +92,10 @@ export default function CustomerProfilePage() {
         <Formik
           initialValues={{
             ...profile,
+            fullName: profile.fullName ?? "",
+            phone: profile.phone ?? "",
+            birthDate: profile.birthDate ?? "",
+            avatarUrl: profile.avatarUrl ?? "",
             gender: profile.gender ?? "",
             nationality: profile.nationality ?? "",
             address: profile.address ?? "",
@@ -92,13 +104,36 @@ export default function CustomerProfilePage() {
           validationSchema={schema}
           onSubmit={async (values, helpers) => {
             try {
-              const updated = await customerApiMethods.updateProfile(values);
+              const updated = await customerApiMethods.updateProfile({
+                ...values,
+                fullName: values.fullName.trim(),
+                phone: (values.phone ?? "").trim(),
+                nationality: (values.nationality ?? "").trim(),
+                address: (values.address ?? "").trim(),
+                avatarUrl: (values.avatarUrl ?? "").trim(),
+              });
               setProfile(updated);
               dispatch(updateAuthProfile({ name: updated.fullName, avatar: updated.avatarUrl }));
+              helpers.resetForm({
+                values: {
+                  ...updated,
+                  fullName: updated.fullName ?? "",
+                  phone: updated.phone ?? "",
+                  birthDate: updated.birthDate ?? "",
+                  avatarUrl: updated.avatarUrl ?? "",
+                  gender: updated.gender ?? "",
+                  nationality: updated.nationality ?? "",
+                  address: updated.address ?? "",
+                },
+              });
               setIsEditing(false);
-              toast.success("Đã lưu hồ sơ.");
-            } catch {
-              toast.error("Không thể lưu hồ sơ. Dữ liệu hiện tại được giữ nguyên.");
+              toast.success("Đã lưu hồ sơ thành công.");
+            } catch (err) {
+              toast.error(
+                err instanceof Error
+                  ? err.message
+                  : "Không thể lưu hồ sơ. Vui lòng thử lại.",
+              );
             } finally {
               helpers.setSubmitting(false);
             }

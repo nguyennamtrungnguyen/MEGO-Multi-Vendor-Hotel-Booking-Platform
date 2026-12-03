@@ -902,7 +902,10 @@ public class CustomerService {
         }
 
         Long hotelNumericId = parseHotelId(booking.getHotelId());
-        int rating = req.getRating() != null ? Math.max(1, Math.min(10, req.getRating())) : 10;
+        if (req.getRating() != null && (req.getRating() < 1 || req.getRating() > 5)) {
+            throw new BadRequestException("Điểm đánh giá phải từ 1 đến 5 sao.");
+        }
+        int rating = req.getRating() != null ? req.getRating() : 5;
         String tier = user.getLoyaltyPoints() >= 3000 ? "DIAMOND" : (user.getLoyaltyPoints() >= 1500 ? "GOLD" : (user.getLoyaltyPoints() >= 500 ? "SILVER" : "BRONZE"));
 
         Review review = Review.builder()
@@ -937,7 +940,7 @@ public class CustomerService {
             if (hotelOpt.isPresent()) {
                 Hotel hotel = hotelOpt.get();
                 int currentCount = hotel.getReviewCount();
-                BigDecimal currentAvg = hotel.getAvgRating() != null ? hotel.getAvgRating() : BigDecimal.valueOf(9.0);
+                BigDecimal currentAvg = hotel.getAvgRating() != null ? hotel.getAvgRating() : BigDecimal.valueOf(5.0);
                 BigDecimal newAvg = currentAvg.multiply(BigDecimal.valueOf(currentCount))
                         .add(BigDecimal.valueOf(rating))
                         .divide(BigDecimal.valueOf(currentCount + 1), 2, RoundingMode.HALF_UP);
@@ -1202,25 +1205,33 @@ public class CustomerService {
         LocalDateTime nowDt = LocalDateTime.now();
         for (CustomerVoucher v : voucherRepository.findByUserIdOrderByCreatedAtDesc(user.getId())) {
             if ("ACTIVE".equalsIgnoreCase(v.getStatus()) && (v.getExpiresAt() == null || !v.getExpiresAt().isBefore(nowDt))) {
-                promoCodes.add(Map.of(
-                        "code", v.getCode(),
-                        "description", v.getName(),
-                        "discount", v.getDiscount() != null ? v.getDiscount().longValue() : 0L,
-                        "expiresAt", v.getExpiresAt() != null ? v.getExpiresAt().toLocalDate().toString() : "2026-12-31",
-                        "usesLeft", 1
-                ));
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("code", v.getCode());
+                item.put("description", v.getName());
+                item.put("discount", v.getDiscount() != null ? v.getDiscount().longValue() : 0L);
+                item.put("discountType", "FIXED");
+                item.put("minOrderAmount", 0L);
+                item.put("maxDiscountAmount", 0L);
+                item.put("scope", "PERSONAL");
+                item.put("expiresAt", v.getExpiresAt() != null ? v.getExpiresAt().toLocalDate().toString() : "2026-12-31");
+                item.put("usesLeft", 1);
+                promoCodes.add(item);
             }
         }
         for (PromotionVoucher pv : getActivePlatformVouchers()) {
             int left = pv.getUsageLimit() != null ? Math.max(0, pv.getUsageLimit() - pv.getUsedCount()) : 99;
             long discountVal = pv.getValue() != null ? pv.getValue().longValue() : 0L;
-            promoCodes.add(Map.of(
-                    "code", pv.getCode(),
-                    "description", pv.getName(),
-                    "discount", discountVal,
-                    "expiresAt", pv.getEndDate() != null ? pv.getEndDate().toString() : "2026-12-31",
-                    "usesLeft", left
-            ));
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("code", pv.getCode());
+            item.put("description", pv.getName());
+            item.put("discount", discountVal);
+            item.put("discountType", pv.getType() != null ? pv.getType().name() : "FIXED");
+            item.put("minOrderAmount", pv.getMinOrderAmount() != null ? pv.getMinOrderAmount().longValue() : 0L);
+            item.put("maxDiscountAmount", pv.getMaxDiscount() != null ? pv.getMaxDiscount().longValue() : 0L);
+            item.put("scope", pv.getScope() != null ? pv.getScope().name() : "PLATFORM");
+            item.put("expiresAt", pv.getEndDate() != null ? pv.getEndDate().toString() : "2026-12-31");
+            item.put("usesLeft", left);
+            promoCodes.add(item);
         }
 
         Map<String, String> bankTransferInfo = Map.of(

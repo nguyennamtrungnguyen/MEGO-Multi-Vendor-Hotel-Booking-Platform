@@ -12,6 +12,7 @@ export const VoucherWalletSection: React.FC<VoucherWalletSectionProps> = ({
 }) => {
   const [savedCodes, setSavedCodes] = useState<Set<string>>(() => new Set());
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [selectedVoucher, setSelectedVoucher] = useState<PlatformVoucherItem | null>(null);
 
   const handleCopyCode = async (code: string) => {
     try {
@@ -150,12 +151,12 @@ export const VoucherWalletSection: React.FC<VoucherWalletSectionProps> = ({
                   </div>
                 </div>
 
-                {/* Save button */}
-                <div className="pt-4 mt-2">
+                {/* Save & Detail buttons */}
+                <div className="pt-4 mt-2 flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleToggleSave(voucher.code)}
-                    className={`w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`flex-1 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                       isSaved
                         ? "bg-primary text-on-primary shadow-xs"
                         : "bg-surface-container hover:bg-primary hover:text-on-primary text-primary"
@@ -166,11 +167,74 @@ export const VoucherWalletSection: React.FC<VoucherWalletSectionProps> = ({
                     </span>
                     <span>{isSaved ? "Đã lưu vào ví" : "Lưu vào ví"}</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedVoucher(voucher)}
+                    className="px-3 py-2.5 rounded-xl font-semibold text-xs border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    Chi tiết
+                  </button>
                 </div>
               </div>
             );
           })}
         </div>
+
+        {/* Voucher Detail Modal */}
+        {selectedVoucher && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+            onClick={() => setSelectedVoucher(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="inline-block rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-[#1677FF] uppercase">
+                    {selectedVoucher.tag}
+                  </span>
+                  <h3 className="mt-2 text-lg font-extrabold text-slate-900">
+                    {selectedVoucher.discountTitle}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedVoucher(null)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  aria-label="Đóng chi tiết mã giảm giá"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3.5 space-y-2 text-xs text-slate-700">
+                <p><strong>Mã ưu đãi:</strong> <span className="font-mono font-bold text-[#1677FF]">{selectedVoucher.code}</span></p>
+                <p><strong>Điều kiện & mô tả:</strong> {selectedVoucher.description}</p>
+                <p><strong>Hạn sử dụng:</strong> {selectedVoucher.expiryDate}</p>
+                <p><strong>Lượt còn lại:</strong> {selectedVoucher.remainingText}</p>
+              </div>
+              <div className="flex gap-2 justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleCopyCode(selectedVoucher.code);
+                  }}
+                  className="rounded-xl border border-blue-200 px-4 py-2 text-xs font-semibold text-[#1677FF] hover:bg-blue-50"
+                >
+                  Sao chép mã
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedVoucher(null)}
+                  className="rounded-xl bg-[#1677FF] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Transparent Note */}
         <p className="mt-6 text-[11px] text-on-surface-variant text-center">

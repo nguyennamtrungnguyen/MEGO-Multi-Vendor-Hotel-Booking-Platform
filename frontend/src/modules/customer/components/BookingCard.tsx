@@ -90,7 +90,10 @@ export function BookingCard({ booking }: { booking: CustomerBooking }) {
       </header>
 
       <div className="grid gap-5 p-4 sm:grid-cols-[210px_minmax(0,1fr)] sm:p-5">
-        <div className="relative min-h-40 overflow-hidden rounded-lg bg-blue-100">
+        <Link
+          to={`/hotels/${encodeURIComponent(booking.hotelId)}`}
+          className="relative block min-h-40 overflow-hidden rounded-lg bg-blue-100"
+        >
           <img
             src={booking.hotelImageUrl}
             alt={booking.hotelName}
@@ -101,12 +104,17 @@ export function BookingCard({ booking }: { booking: CustomerBooking }) {
             <StarOutlined sx={{ fontSize: 11 }} /> Khách sạn nổi bật
           </span>
           <span className="absolute bottom-3 left-3 text-[10px] font-medium tracking-wide text-white">MEGO STAY</span>
-        </div>
+        </Link>
 
         <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_145px]">
           <div>
             <h2 className="text-xl font-bold leading-6 tracking-tight text-slate-900">
-              {booking.hotelName}
+              <Link
+                to={`/hotels/${encodeURIComponent(booking.hotelId)}`}
+                className="transition-colors hover:text-[#0F62FE] hover:underline"
+              >
+                {booking.hotelName}
+              </Link>
             </h2>
             <p className="mt-1.5 flex items-start gap-1 text-xs text-slate-500">
               <LocationOnOutlined sx={{ fontSize: 14 }} />

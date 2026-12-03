@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {  Link, useLocation, useNavigate, useSearchParams,} from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { CircularProgress, TextField } from "@mui/material";
+import { CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import Switch from "@mui/material/Switch";
@@ -126,6 +126,8 @@ export default function BookingForm() {
   const [clubMember, setClubMember] = useState(false);
   const [availablePoints, setAvailablePoints] = useState(0);
   const [availablePromos, setAvailablePromos] = useState<PromoCode[]>([]);
+  const [detailPromo, setDetailPromo] = useState<PromoCode | null>(null);
+  const [duplicateWarning, setDuplicateWarning] = useState("");
   const [selectedRequests, setSelectedRequests] = useState<string[]>([]);
   const [holdUntil, setHoldUntil] = useState<string | null>(null);
   const { remainingSeconds } = useBookingHold(holdUntil);
@@ -301,7 +303,7 @@ export default function BookingForm() {
     setPromo(code);
     void applyPromo(code);
   };
-  const submit = async () => {
+  const submit = async (confirmDuplicateBooking = false) => {
     if (!room || !profile) return;
     const vnPhoneRegex = /^(0|\+84)(3|5|7|8|9)\d{8}$/;
     const cccdRegex = /^\d{12}$/;
@@ -332,6 +334,10 @@ export default function BookingForm() {
       }
       if (!cccdRegex.test(cleanGuestCccd)) {
         setFormError(t("booking.errors.guestCccdInvalid"));
+        return;
+      }
+      if (cleanGuestCccd === cleanBookerCccd) {
+        setFormError("Số CCCD của khách được đặt hộ không được trùng với số CCCD của người đặt.");
         return;
       }
     }
@@ -370,6 +376,8 @@ export default function BookingForm() {
           .join(", "),
         promoCode: appliedPromoCode || undefined,
         useMeGoPoints: clubMember,
+        bookingForOther: guestType === "other",
+        confirmDuplicateBooking,
         subtotal,
         taxes,
         discount: discount + pointsDiscount,
@@ -411,11 +419,13 @@ export default function BookingForm() {
         state: { bookingId: booking.id },
       });
     } catch (reason) {
-      setFormError(
-        reason instanceof Error
-          ? reason.message
-          : t("booking.createFailed"),
-      );
+      const msg =
+        reason instanceof Error ? reason.message : t("booking.createFailed");
+      if (!confirmDuplicateBooking && msg.includes("Bạn đã có đơn đặt phòng")) {
+        setDuplicateWarning(msg);
+      } else {
+        setFormError(msg);
+      }
     } finally {
       setSaving(false);
     }
@@ -766,7 +776,27 @@ export default function BookingForm() {
                               {item.description}
                             </span>
                             <span className="mt-1 block text-[10px] font-semibold text-[#ed4d65]">
-                              -{formatVnd(item.discount)}
+                              {item.discountType === "PERCENT"
+                                ? `-${item.discount}%`
+                                : `-${formatVnd(item.discount)}`}
+                            </span>
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setDetailPromo(item);
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter" || event.key === " ") {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  setDetailPromo(item);
+                                }
+                              }}
+                              className="mt-1 inline-block text-[9px] font-semibold text-[#1677ff] underline hover:text-blue-800"
+                            >
+                              Chi tiết
                             </span>
                           </button>
                         );
@@ -843,6 +873,104 @@ export default function BookingForm() {
           />
         </div>
       </main>
+      <Dialog
+        open={Boolean(detailPromo)}
+        onClose={() => setDetailPromo(null)}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle className="text-base font-bold">
+          Chi tiết mã ưu đãi {detailPromo?.code}
+        </DialogTitle>
+        <DialogContent dividers className="space-y-2.5 text-xs text-slate-700">
+          {detailPromo && (
+            <>
+              <p>
+                <strong>Tên ưu đãi:</strong> {detailPromo.description}
+              </p>
+              <p>
+                <strong>Mức giảm:</strong>{" "}
+                {detailPromo.discountType === "PERCENT"
+                  ? `${detailPromo.discount}%`
+                  : formatVnd(detailPromo.discount)}
+              </p>
+              {typeof detailPromo.maxDiscountAmount === "number" &&
+                detailPromo.maxDiscountAmount > 0 && (
+                  <p>
+                    <strong>Giảm tối đa:</strong>{" "}
+                    {formatVnd(detailPromo.maxDiscountAmount)}
+                  </p>
+                )}
+              <p>
+                <strong>Đơn tối thiểu:</strong>{" "}
+                {detailPromo.minOrderAmount && detailPromo.minOrderAmount > 0
+                  ? formatVnd(detailPromo.minOrderAmount)
+                  : "Không yêu cầu"}
+              </p>
+              <p>
+                <strong>Hạn sử dụng:</strong> {date(detailPromo.expiresAt)}
+              </p>
+              <p>
+                <strong>Lượt dùng còn lại:</strong> {detailPromo.usesLeft}
+              </p>
+            </>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <button
+            type="button"
+            onClick={() => setDetailPromo(null)}
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Đóng
+          </button>
+          {detailPromo && (
+            <button
+              type="button"
+              onClick={() => {
+                const code = detailPromo.code;
+                setDetailPromo(null);
+                selectPromo(code);
+              }}
+              className="rounded-lg bg-[#1677ff] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              Áp dụng mã này
+            </button>
+          )}
+        </DialogActions>
+      </Dialog>
+      <Dialog
+        open={Boolean(duplicateWarning)}
+        onClose={() => setDuplicateWarning("")}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle className="text-base font-bold text-amber-700">
+          Cảnh báo trùng đơn đặt phòng
+        </DialogTitle>
+        <DialogContent dividers className="text-xs leading-relaxed text-slate-700">
+          {duplicateWarning}
+        </DialogContent>
+        <DialogActions>
+          <button
+            type="button"
+            onClick={() => setDuplicateWarning("")}
+            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDuplicateWarning("");
+              void submit(true);
+            }}
+            className="rounded-lg bg-[#1677ff] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+          >
+            Xác nhận
+          </button>
+        </DialogActions>
+      </Dialog>
     </div>
   );
 }

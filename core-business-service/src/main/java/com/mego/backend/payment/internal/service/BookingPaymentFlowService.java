@@ -123,6 +123,17 @@ public class BookingPaymentFlowService {
             throw new BadRequestException("Số trẻ em vượt quá sức chứa của " + req.getRooms() + " phòng.");
         }
 
+        String bookerCccd = req.getBookerCitizenId() != null ? req.getBookerCitizenId().trim() : "";
+        String guestCccd = req.getGuestCitizenId() != null ? req.getGuestCitizenId().trim() : "";
+        boolean isThirdParty = req.isBookingForOther()
+                || (req.getBookerName() != null && req.getGuestName() != null
+                        && !req.getBookerName().trim().equalsIgnoreCase(req.getGuestName().trim()))
+                || (req.getBookerPhone() != null && req.getGuestPhone() != null
+                        && !req.getBookerPhone().trim().equals(req.getGuestPhone().trim()));
+        if (isThirdParty && !bookerCccd.isEmpty() && bookerCccd.equals(guestCccd)) {
+            throw new BadRequestException("Số CCCD của khách được đặt hộ không được trùng với số CCCD của người đặt.");
+        }
+
         List<String> hotelIds = hotel.getSlug() != null && !hotel.getSlug().isBlank()
                 ? List.of(String.valueOf(hotel.getId()), hotel.getSlug())
                 : List.of(String.valueOf(hotel.getId()));
@@ -134,12 +145,12 @@ public class BookingPaymentFlowService {
                 BookingStatus.CHECKED_IN,
                 BookingStatus.PAYMENT_DISPUTED
         );
-        if (bookingRepository.existsOverlappingActiveBooking(
+        if (!req.isConfirmDuplicateBooking() && bookingRepository.existsOverlappingActiveBooking(
                 user.getId(), hotelIds, roomTypeIds, activeStatuses, req.getCheckIn(), req.getCheckOut())) {
             throw new BadRequestException(
                     "Bạn đã có đơn đặt phòng " + roomType.getName() + " tại " + hotel.getName()
                             + " trong khoảng thời gian từ " + req.getCheckIn() + " đến " + req.getCheckOut()
-                            + ". Vui lòng kiểm tra Đơn đặt phòng của tôi hoặc chọn ngày/hạng phòng khác.");
+                            + ". Bạn có muốn tiếp tục đặt thêm đơn này không?");
         }
 
         int nights = (int) ChronoUnit.DAYS.between(req.getCheckIn(), req.getCheckOut());
