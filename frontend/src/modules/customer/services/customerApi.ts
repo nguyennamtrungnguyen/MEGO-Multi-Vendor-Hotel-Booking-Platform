@@ -68,6 +68,11 @@ export interface CheckoutInput extends BookingSelection {
 export interface BookingQuoteInput extends BookingSelection {
   promoCode: string;
   useMeGoPoints?: boolean;
+  extraRooms?: Array<{
+    roomTypeId: string;
+    rooms: number;
+    adults: number;
+  }>;
 }
 
 export const getRoomSelection = async (

@@ -195,11 +195,17 @@ export default function BookingForm() {
           await saveBookingSelection({ ...selection, holdUntil: nextHoldUntil ?? undefined });
         }
         const roomPromotionCode = defaultPromo;
+        const extraRoomInputs = (state.extraRooms ?? []).map((extra) => ({
+          roomTypeId: extra.roomTypeId,
+          rooms: extra.rooms,
+          adults: extra.adults,
+        }));
         try {
           const initialQuote = await customerApiMethods.quoteBooking({
             ...selection,
             promoCode: roomPromotionCode || "",
             useMeGoPoints: false,
+            extraRooms: extraRoomInputs.length ? extraRoomInputs : undefined,
           });
           if (!active) return;
           setQuote(initialQuote);
@@ -236,7 +242,27 @@ export default function BookingForm() {
         86400000,
     ),
   );
-  const estimatedSubtotal = (room?.pricePerNight ?? 0) * nights * selection.rooms;
+  const extraRoomsList = useMemo(
+    () =>
+      (state.extraRooms ?? []).map((extra) => ({
+        roomTypeId: extra.roomTypeId,
+        rooms: extra.rooms,
+        adults: extra.adults,
+      })),
+    [state.extraRooms],
+  );
+  const extraSubtotal = (state.extraRooms ?? []).reduce(
+    (sum, extra) => sum + extra.roomPricePerNight * nights * extra.rooms,
+    0,
+  );
+  const totalRoomsCount =
+    selection.rooms +
+    (state.extraRooms ?? []).reduce((sum, extra) => sum + extra.rooms, 0);
+  const totalAdultsCount =
+    selection.adults +
+    (state.extraRooms ?? []).reduce((sum, extra) => sum + extra.adults, 0);
+  const estimatedSubtotal =
+    (room?.pricePerNight ?? 0) * nights * selection.rooms + extraSubtotal;
   const subtotal = quote?.subtotal ?? estimatedSubtotal;
   const taxes = quote?.taxes ?? Math.round(estimatedSubtotal * taxRate);
   const discount = quote?.promotionDiscount ?? 0;
@@ -253,6 +279,7 @@ export default function BookingForm() {
       ...selection,
       promoCode,
       useMeGoPoints,
+      extraRooms: extraRoomsList.length ? extraRoomsList : undefined,
     });
   const applyPromo = async (codeOverride?: string) => {
     const targetCode = (codeOverride ?? promo).trim();
@@ -379,43 +406,12 @@ export default function BookingForm() {
         useMeGoPoints: clubMember,
         bookingForOther: guestType === "other",
         confirmDuplicateBooking: confirmDuplicateBooking || Boolean(state.confirmDuplicateBooking),
+        extraRooms: extraRoomsList.length ? extraRoomsList : undefined,
         subtotal,
         taxes,
         discount: discount + pointsDiscount,
         total,
       });
-      if (state.extraRooms?.length) {
-        const guestEmailValue = email.trim();
-        const specialRequestValue = [...selectedRequests, specialRequest]
-          .filter(Boolean)
-          .join(", ");
-        for (const extra of state.extraRooms) {
-          const extraSub = extra.roomPricePerNight * nights * extra.rooms;
-          const extraTax = Math.round(extraSub * taxRate);
-          await createBankTransferBooking({
-            hotelId: room.hotelId,
-            roomTypeId: extra.roomTypeId,
-            checkIn: selection.checkIn,
-            checkOut: selection.checkOut,
-            rooms: extra.rooms,
-            adults: extra.adults,
-            children: 0,
-            bookerName: name.trim(),
-            bookerPhone: phone.trim(),
-            bookerCitizenId: cleanBookerCccd,
-            guestName: guestFullName,
-            guestPhone: guestPhoneValue,
-            guestCitizenId: guestCccdValue,
-            guestEmail: guestEmailValue,
-            specialRequest: specialRequestValue,
-            promoCode: extra.promotionCode || undefined,
-            subtotal: extraSub,
-            taxes: extraTax,
-            discount: 0,
-            total: extraSub + extraTax,
-          });
-        }
-      }
       navigate(`/customer/payment/${booking.id}`, {
         state: { bookingId: booking.id },
       });
@@ -498,7 +494,7 @@ export default function BookingForm() {
               ))}
             </ul>
             <p className="mt-1 text-[11px] text-blue-700">
-              {t("booking.multiRoomNote")}
+              {t("booking.multiRoomNote", "Hệ thống sẽ gộp tất cả các phòng đã chọn vào chung 1 đơn đặt phòng.")}
             </p>
           </div>
         )}
@@ -854,12 +850,22 @@ export default function BookingForm() {
             </BookingSection>
           </div>
           <BookingSummary
-            room={room}
+            room={
+              state.extraRooms?.length
+                ? {
+                    ...room,
+                    roomName: [
+                      `${room.roomName} × ${selection.rooms}`,
+                      ...state.extraRooms.map((e) => `${e.roomName} × ${e.rooms}`),
+                    ].join(", "),
+                  }
+                : room
+            }
             checkIn={date(selection.checkIn)}
             checkOut={date(selection.checkOut)}
             numberOfNights={nights}
-            numberOfRooms={selection.rooms}
-            numberOfGuests={selection.adults + selection.children}
+            numberOfRooms={totalRoomsCount}
+            numberOfGuests={totalAdultsCount + selection.children}
             roomTotal={subtotal}
             vat={taxes}
             promotionDiscount={discount}

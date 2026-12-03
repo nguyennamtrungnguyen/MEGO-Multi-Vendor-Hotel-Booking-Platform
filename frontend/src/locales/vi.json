@@ -119,7 +119,7 @@
     "loadingAria": "Đang tải thông tin đặt phòng",
     "multiRoomTitle": "Bạn đang đặt {{count}} loại phòng cùng lúc tại {{hotel}}:",
     "multiRoomLine": "{{roomName}} × {{rooms}} ({{adults}} người lớn)",
-    "multiRoomNote": "Hệ thống sẽ tạo đơn riêng cho từng loại phòng và tự động xác nhận chuyển khoản sau 15 giây.",
+    "multiRoomNote": "Hệ thống sẽ gộp tất cả các phòng đã chọn vào chung 1 đơn đặt phòng và tự động xác nhận chuyển khoản sau 15 giây.",
     "holdExpiredBold": "Thời gian giữ phòng (10 phút) đã hết!",
     "holdExpiredRest": "Phiên giữ chỗ của bạn đã được giải phóng để nhường cho khách hàng khác.",
     "roomErrorSuffix": "Vui lòng quay lại trang khách sạn để chọn hạng phòng hoặc ngày lưu trú khác.",

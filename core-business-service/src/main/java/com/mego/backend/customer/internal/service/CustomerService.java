@@ -373,6 +373,16 @@ public class CustomerService {
     private BookingAmounts calculateBookingAmounts(User user, CheckoutInputDto input,
                                                     CheckoutContext context, BigDecimal stayPricePerRoom) {
         BigDecimal subtotal = stayPricePerRoom.multiply(BigDecimal.valueOf(context.rooms())).setScale(0, RoundingMode.HALF_UP);
+        if (input.getExtraRooms() != null && !input.getExtraRooms().isEmpty()) {
+            for (CheckoutInputDto.ExtraRoomItem extra : input.getExtraRooms()) {
+                int extraQty = Math.max(1, extra.getRooms());
+                RoomType extraRt = resolveBookingRoomType(extra.getRoomTypeId(), context.hotel());
+                BigDecimal extraStayPerRoom = inventoryReservationService.quote(
+                        extraRt.getId(), context.checkIn(), context.checkOut(), extraQty);
+                subtotal = subtotal.add(
+                        extraStayPerRoom.multiply(BigDecimal.valueOf(extraQty)).setScale(0, RoundingMode.HALF_UP));
+            }
+        }
         BigDecimal taxes = subtotal.multiply(TAX_RATE).setScale(0, RoundingMode.HALF_UP);
         AppliedPromotion promotion = resolvePromotion(user.getId(), input.getPromoCode(), context, subtotal);
 

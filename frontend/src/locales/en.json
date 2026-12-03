@@ -119,7 +119,7 @@
     "loadingAria": "Loading booking information",
     "multiRoomTitle": "You are booking {{count}} room types at {{hotel}}:",
     "multiRoomLine": "{{roomName}} × {{rooms}} ({{adults}} adults)",
-    "multiRoomNote": "Separate bookings will be created per room type and bank transfers auto-confirm after 15 seconds.",
+    "multiRoomNote": "All selected rooms will be combined into a single booking and bank transfers auto-confirm after 15 seconds.",
     "holdExpiredBold": "Your 10-minute room hold has expired!",
     "holdExpiredRest": "Your reservation hold has been released for other guests.",
     "roomErrorSuffix": "Please return to the hotel page to choose another room type or stay dates.",
