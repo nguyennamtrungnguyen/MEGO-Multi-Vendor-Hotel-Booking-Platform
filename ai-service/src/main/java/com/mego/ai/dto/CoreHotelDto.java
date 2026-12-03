@@ -43,10 +43,16 @@ public class CoreHotelDto {
     @Builder.Default
     private List<CoreRoomDto> rooms = new ArrayList<>();
 
+    /**
+     * Trả về hạng sao của khách sạn (mặc định là 0 nếu trường starRating bị null).
+     */
     public int getStarRating() {
         return starRating != null ? starRating : 0;
     }
 
+    /**
+     * Trả về tổng số lượt đánh giá của khách sạn (mặc định là 0 nếu null).
+     */
     public int getReviewCount() {
         return reviewCount != null ? reviewCount : 0;
     }
@@ -71,26 +77,44 @@ public class CoreHotelDto {
         private Integer heldRooms;
         private String primaryImageUrl;
 
+        /**
+         * Trả về sức chứa người lớn tối đa của hạng phòng (mặc định 0 nếu null).
+         */
         public int getMaxAdults() {
             return maxAdults != null ? maxAdults : 0;
         }
 
+        /**
+         * Trả về sức chứa trẻ em tối đa của hạng phòng (mặc định 0 nếu null).
+         */
         public int getMaxChildren() {
             return maxChildren != null ? maxChildren : 0;
         }
 
+        /**
+         * Trả về tổng số lượng phòng vật lý của hạng phòng (mặc định 0 nếu null).
+         */
         public int getTotalRooms() {
             return totalRooms != null ? totalRooms : 0;
         }
 
+        /**
+         * Trả về số lượng phòng trống thực tế còn có thể đặt được (mặc định 0 nếu null).
+         */
         public int getAvailableRooms() {
             return availableRooms != null ? availableRooms : 0;
         }
 
+        /**
+         * Trả về số lượng phòng hiện đang được giữ chỗ tạm thời chờ thanh toán (mặc định 0 nếu null).
+         */
         public int getHeldRooms() {
             return heldRooms != null ? heldRooms : 0;
         }
 
+        /**
+         * Tách mã định danh phòng phía Frontend từ chuỗi mô tả hoặc sinh mã mặc định `room-{id}`.
+         */
         public String frontendRoomId() {
             if (description != null && description.contains("|")) {
                 return description.split("\\|", 2)[0].trim();
@@ -98,6 +122,9 @@ public class CoreHotelDto {
             return "room-" + id;
         }
 
+        /**
+         * Lấy đường dẫn ảnh đại diện của hạng phòng (ưu tiên ảnh chính trong DB, sau đó đến mô tả hoặc ảnh dự phòng).
+         */
         public String imageUrl() {
             if (primaryImageUrl != null && !primaryImageUrl.isBlank()) {
                 return primaryImageUrl.trim();

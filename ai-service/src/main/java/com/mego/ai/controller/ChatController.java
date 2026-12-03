@@ -128,7 +128,7 @@ public class ChatController {
         return ResponseEntity.ok(aiChatService.processChat(request, userContext));
     }
 
-    /** Giữ tương thích cho các lời gọi trực tiếp trong test. */
+    /** Giữ tương thích cho các lời gọi trực tiếp trong test (không truyền headerPartnerId). */
     public ResponseEntity<ChatResponseDto> chat(
             Long headerUserId,
             String headerUserRole,
@@ -138,6 +138,9 @@ public class ChatController {
         return chat(headerUserId, headerUserRole, null, headerSessionId, request);
     }
 
+    /**
+     * Hàm nạp chồng phục vụ gọi chat tổng quát theo bộ header định danh người dùng.
+     */
     public ResponseEntity<ChatResponseDto> chat(
             Long headerUserId,
             String headerUserRole,
@@ -154,6 +157,9 @@ public class ChatController {
         return ResponseEntity.ok(aiChatService.processChat(request, userContext));
     }
 
+    /**
+     * Lấy danh sách các cuộc hội thoại của người dùng hiện tại lọc theo userId và role.
+     */
     @GetMapping({"/conversations", "/customer/conversations", "/partner/conversations", "/admin/conversations"})
     public ResponseEntity<List<ConversationEntity>> listConversations(
             @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,
@@ -162,6 +168,9 @@ public class ChatController {
         return ResponseEntity.ok(conversationService.listConversationsByUserAndRole(headerUserId, headerUserRole));
     }
 
+    /**
+     * Lấy lịch sử tin nhắn chi tiết của một cuộc hội thoại sau khi kiểm tra quyền sở hữu theo userId và role.
+     */
     @GetMapping({
             "/conversations/{conversationId}/messages",
             "/customer/conversations/{conversationId}/messages",
@@ -182,6 +191,9 @@ public class ChatController {
         return ResponseEntity.ok(memoryService.getRecentMessages(conv.getRole(), headerUserId, conv.getId()));
     }
 
+    /**
+     * Kiểm tra trạng thái hoạt động (health check) và cấu hình model hiện tại của ai-service.
+     */
     @GetMapping("/health")
     public ResponseEntity<Map<String, Object>> health() {
         return ResponseEntity.ok(Map.of(
@@ -194,6 +206,9 @@ public class ChatController {
         ));
     }
 
+    /**
+     * Thực hiện đặt phòng nhanh trực tiếp từ khung chat dựa trên thông tin phòng khách đã chọn.
+     */
     @PostMapping("/book")
     public ResponseEntity<ChatBookingResponseDto> bookFromChat(
             @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,

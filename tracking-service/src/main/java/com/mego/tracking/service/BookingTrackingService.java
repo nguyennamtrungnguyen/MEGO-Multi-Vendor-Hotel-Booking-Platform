@@ -16,6 +16,9 @@ import java.util.Map;
 @Service
 public class BookingTrackingService {
 
+    /**
+     * Bổ sung và chuẩn hóa trường hotelId từ payload cho các sự kiện đặt phòng hoặc hủy phòng trước khi lưu MongoDB.
+     */
     public void enrichBookingEvent(TrackingEventDocument doc) {
         Map<String, Object> payload = doc.getPayload() != null
                 ? new HashMap<>(doc.getPayload())

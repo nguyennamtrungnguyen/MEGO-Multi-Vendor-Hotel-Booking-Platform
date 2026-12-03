@@ -40,6 +40,9 @@ public class RagContextService {
             boolean coreDegradedFallback
     ) {}
 
+    /**
+     * Truy xuất ngữ cảnh RAG đã xác thực: tìm top khách sạn từ pgvector rồi lấy giá và phòng trống realtime từ Core.
+     */
     public RagRetrievalResult retrieveVerifiedRagContext(String userQuery, String role, int topK) {
         List<Long> matchedHotelIds = findTopHotelIdsByVector(userQuery, topK);
 
@@ -87,6 +90,9 @@ public class RagContextService {
         );
     }
 
+    /**
+     * Tìm danh sách ID khách sạn tương đồng ngữ nghĩa cao nhất trên pgvector (ưu tiên lọc theo thành phố nếu có trong câu hỏi).
+     */
     public List<Long> findTopHotelIdsByVector(String query, int limit) {
         if (query == null || query.isBlank()) {
             return List.of();
@@ -121,6 +127,9 @@ public class RagContextService {
                 .toList();
     }
 
+    /**
+     * Nhận diện tên thành phố/điểm đến du lịch Việt Nam được người dùng nhắc tới trong câu truy vấn.
+     */
     public static String detectCityFromQuery(String query) {
         if (query == null || query.isBlank()) return null;
         String norm = java.text.Normalizer.normalize(query, java.text.Normalizer.Form.NFD)
@@ -158,6 +167,9 @@ public class RagContextService {
         return null;
     }
 
+    /**
+     * Dựng tạm danh sách đối tượng CoreHotelDto từ metadata của vector chunks khi dịch vụ Core mất kết nối.
+     */
     private List<CoreHotelDto> synthesizeHotelsFromVectorChunks(
             List<PgHotelVectorDao.VectorChunkSearchResult> chunks
     ) {
@@ -190,6 +202,9 @@ public class RagContextService {
         return new ArrayList<>(map.values());
     }
 
+    /**
+     * Xây dựng khối văn bản ngữ cảnh dự phòng an toàn kèm cảnh báo chống bịa số lượng phòng trống khi Core bảo trì.
+     */
     private String buildSafeFallbackContext(List<PgHotelVectorDao.VectorChunkSearchResult> chunks) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== [VERIFIED_CONTEXT - CHẾ ĐỘ DỰ PHÒNG AN TOÀN (CORE ĐANG ĐỒNG BỘ TỒN KHO)] ===\n");

@@ -12,6 +12,9 @@ import java.util.Map;
 @RestController
 public class HealthCheckController {
 
+    /**
+     * Trả về trạng thái hoạt động UP của core-business-service cho công cụ giám sát container.
+     */
     @GetMapping("/actuator/health")
     public ResponseEntity<Map<String, String>> health() {
         return ResponseEntity.ok(Map.of(

@@ -49,11 +49,17 @@ public class PartnerChatContextProvider implements ChatContextProvider {
     private final CoreBusinessClient coreBusinessClient;
     private final ThreadLocal<CorePartnerChatContextResponse> currentPartnerContext = new ThreadLocal<>();
 
+    /**
+     * Xác định provider này phục vụ vai trò Đối tác khách sạn (PARTNER).
+     */
     @Override
     public Role supports() {
         return Role.PARTNER;
     }
 
+    /**
+     * Truy xuất số liệu vận hành thực tế của riêng đối tác đang đăng nhập từ core-business-service để dựng VERIFIED_CONTEXT.
+     */
     @Override
     public String buildVerifiedContext(ChatRequestDto req, UserContext user) {
         CorePartnerChatContextResponse resp = getOrFetchPartnerContext(req, user);
@@ -67,16 +73,25 @@ public class PartnerChatContextProvider implements ChatContextProvider {
         return formatVerifiedContextFromDto(resp);
     }
 
+    /**
+     * Trả về System Prompt mặc định bằng tiếng Việt dành cho Partner.
+     */
     @Override
     public String systemPrompt() {
         return SYSTEM_PROMPT_VI;
     }
 
+    /**
+     * Trả về System Prompt dành cho Partner theo ngôn ngữ yêu cầu.
+     */
     @Override
     public String systemPrompt(String language) {
         return "en".equalsIgnoreCase(language) ? SYSTEM_PROMPT_EN : SYSTEM_PROMPT_VI;
     }
 
+    /**
+     * Tạo câu trả lời dự phòng cho Partner (kiểm tra câu hỏi ngoài phạm vi, thao tác ghi hoặc tóm tắt doanh thu/đơn chờ duyệt).
+     */
     @Override
     public String buildFallbackReply(ChatRequestDto req, UserContext user, String verifiedContext) {
         String userMessage = (req != null && req.getMessage() != null) ? req.getMessage().trim() : "";
@@ -160,11 +175,17 @@ public class PartnerChatContextProvider implements ChatContextProvider {
         return sb.toString();
     }
 
+    /**
+     * Xóa dữ liệu ngữ cảnh Partner tạm thời trên ThreadLocal sau khi hoàn tất request.
+     */
     @Override
     public void clearThreadContext() {
         currentPartnerContext.remove();
     }
 
+    /**
+     * Lấy ngữ cảnh Partner từ bộ đệm ThreadLocal hoặc gọi mới sang core-business-service theo partnerId.
+     */
     private CorePartnerChatContextResponse getOrFetchPartnerContext(ChatRequestDto req, UserContext user) {
         CorePartnerChatContextResponse cached = currentPartnerContext.get();
         if (cached != null) {
@@ -179,6 +200,9 @@ public class PartnerChatContextProvider implements ChatContextProvider {
         return fresh;
     }
 
+    /**
+     * Trích xuất khoảng ngày (YYYY-MM-DD) từ câu hỏi của Partner, mặc định lấy 30 ngày gần nhất nếu không nêu rõ.
+     */
     private CoreChatContextFilterRequest extractDateFilter(String message) {
         LocalDate today = LocalDate.now();
         String from = today.minusDays(30).toString();
@@ -208,6 +232,9 @@ public class PartnerChatContextProvider implements ChatContextProvider {
                 .build();
     }
 
+    /**
+     * Định dạng DTO phản hồi của Partner thành khối văn bản VERIFIED_CONTEXT để nạp vào prompt cho Gemini.
+     */
     private String formatVerifiedContextFromDto(CorePartnerChatContextResponse resp) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== [VERIFIED_CONTEXT - DỮ LIỆU VẬN HÀNH ĐỐI TÁC MEGO] ===\n");
@@ -227,12 +254,18 @@ public class PartnerChatContextProvider implements ChatContextProvider {
         return sb.toString();
     }
 
+    /**
+     * Nhận diện câu hỏi vượt quá quyền hạn của Partner (như hỏi số liệu đối tác khác hoặc toàn sàn).
+     */
     private boolean isOutOfScopePartnerQuery(String normalized) {
         return containsAny(normalized,
                 "doi tac khac", "khach san khac", "cua doi tac", "doanh thu toan san",
                 "du lieu admin", "tat ca doi tac", "other partner", "competitor");
     }
 
+    /**
+     * Nhận diện câu lệnh yêu cầu trợ lý thực hiện thao tác ghi (duyệt đơn, hủy đơn, đóng phòng, sửa giá).
+     */
     private boolean isWriteActionIntent(String normalized) {
         if ( normalized.contains("cho xac nhan") && !containsAny(normalized, "giup toi", "hay xac nhan", "xac nhan ngay") ) {
             return false;
@@ -243,6 +276,9 @@ public class PartnerChatContextProvider implements ChatContextProvider {
                 "cap nhat gia", "doi gia", "confirm booking", "approve booking", "reject booking");
     }
 
+    /**
+     * Kiểm tra chuỗi văn bản có chứa ít nhất một từ khóa chỉ định hay không.
+     */
     private boolean containsAny(String text, String... keywords) {
         for (String kw : keywords) {
             if (text.contains(kw)) return true;
@@ -250,6 +286,9 @@ public class PartnerChatContextProvider implements ChatContextProvider {
         return false;
     }
 
+    /**
+     * Chuẩn hóa văn bản tiếng Việt sang không dấu, chữ thường để phục vụ phân tích ý định câu hỏi.
+     */
     private String normalizeText(String input) {
         if (input == null) return "";
         String decomposed = Normalizer.normalize(input, Normalizer.Form.NFD);
@@ -260,6 +299,9 @@ public class PartnerChatContextProvider implements ChatContextProvider {
                 .trim();
     }
 
+    /**
+     * Định dạng giá trị tiền tệ sang chuỗi VNĐ có phân tách hàng nghìn.
+     */
     private String formatVnd(BigDecimal amount) {
         if (amount == null) return "0";
         return NumberFormat.getInstance(Locale.of("vi", "VN")).format(amount.longValue());

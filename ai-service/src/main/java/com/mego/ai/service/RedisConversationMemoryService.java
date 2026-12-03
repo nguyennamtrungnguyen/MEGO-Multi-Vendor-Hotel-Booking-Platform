@@ -53,6 +53,9 @@ public class RedisConversationMemoryService {
         return String.format("chat:%s:%s:%s", normalizedRole, userSegment, conversationId.trim());
     }
 
+    /**
+     * Lưu tin nhắn mới lâu dài vào PostgreSQL đồng thời đẩy vào danh sách N tin nhắn gần nhất trên Redis.
+     */
     @Transactional
     public void appendMessage(String conversationRole, Long userId, String conversationId, String senderRole, String content) {
         if (conversationId == null || conversationId.isBlank() || content == null || content.isBlank()) {
@@ -85,6 +88,9 @@ public class RedisConversationMemoryService {
         }
     }
 
+    /**
+     * Đọc N tin nhắn gần nhất của hội thoại (ưu tiên đọc nhanh từ Redis, nếu trống thì nạp lại từ PostgreSQL).
+     */
     @Transactional(readOnly = true)
     public List<ChatHistoryItemDto> getRecentMessages(String conversationRole, Long userId, String conversationId) {
         if (conversationId == null || conversationId.isBlank()) {

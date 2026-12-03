@@ -55,6 +55,9 @@ public class AiChatService {
     @Value("${ai.gemini.chat-model:gemini-flash-lite-latest}")
     private String geminiChatModel = "gemini-flash-lite-latest";
 
+    /**
+     * Khởi tạo AiChatService và tự động đăng ký các ChatContextProvider theo từng Role vào EnumMap.
+     */
     public AiChatService(
             ConversationService conversationService,
             RedisConversationMemoryService memoryService,
@@ -73,6 +76,9 @@ public class AiChatService {
         }
     }
 
+    /**
+     * Lấy bộ cung cấp ngữ cảnh (ChatContextProvider) tương ứng với Role đang gọi chat.
+     */
     public ChatContextProvider getProvider(Role role) {
         Role targetRole = (role != null) ? role : Role.CUSTOMER;
         ChatContextProvider provider = providersByRole.get(targetRole);
@@ -82,6 +88,9 @@ public class AiChatService {
         return provider;
     }
 
+    /**
+     * Hàm nạp chồng xử lý chat khi không có headerPartnerId (chuyển đổi header sang UserContext).
+     */
     public ChatResponseDto processChat(
             ChatRequestDto request,
             Long headerUserId,
@@ -94,6 +103,9 @@ public class AiChatService {
         );
     }
 
+    /**
+     * Hàm nạp chồng xử lý chat từ đầy đủ bộ header định danh người dùng của Gateway.
+     */
     public ChatResponseDto processChat(
             ChatRequestDto request,
             Long headerUserId,
@@ -107,6 +119,9 @@ public class AiChatService {
         );
     }
 
+    /**
+     * Điều phối luồng chat chính: lấy VERIFIED_CONTEXT theo Role, đọc lịch sử Redis, gọi Gemini LLM và lưu hội thoại.
+     */
     public ChatResponseDto processChat(ChatRequestDto request, UserContext userContext) {
         UserContext effectiveUser = (userContext != null)
                 ? userContext
@@ -200,6 +215,9 @@ public class AiChatService {
         return coreBusinessClient.createChatBooking(request, headerUserId);
     }
 
+    /**
+     * Gửi HTTP POST tới Google Gemini API kèm system_instruction, VERIFIED_CONTEXT và lịch sử chat gần nhất (có thử model dự phòng).
+     */
     private String callGeminiChatApi(
             String apiKey,
             String userMessage,
@@ -283,6 +301,9 @@ public class AiChatService {
         return null;
     }
 
+    /**
+     * Làm sạch các ký tự định dạng Markdown dư thừa (**, __, #, `) để tin nhắn hiển thị gọn đẹp trên giao diện chat.
+     */
     private String cleanAiText(String raw) {
         if (raw == null) return "";
         return raw
@@ -296,6 +317,9 @@ public class AiChatService {
                 .trim();
     }
 
+    /**
+     * Đọc khóa GEMINI_API_KEY từ cấu hình Spring, biến môi trường hệ thống hoặc tệp .env cục bộ.
+     */
     private String resolveGeminiApiKey() {
         if ("DISABLED_IN_UNIT_TEST".equalsIgnoreCase(configuredGeminiKey)) {
             return null;

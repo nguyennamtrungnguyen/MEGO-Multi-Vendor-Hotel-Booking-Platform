@@ -24,11 +24,17 @@ public class InternalCoreApiController {
 
     private final InternalCoreService internalCoreService;
 
+    /**
+     * Cung cấp danh sách toàn bộ khách sạn đang hoạt động và đã được duyệt để `ai-service` đồng bộ Vector DB.
+     */
     @GetMapping("/hotels")
     public ResponseEntity<List<InternalHotelDetailDto>> listHotels() {
         return ResponseEntity.ok(internalCoreService.getInternalHotels());
     }
 
+    /**
+     * Cung cấp thông tin chi tiết của một khách sạn theo ID khi `ai-service` nhận sự kiện cập nhật `HOTEL_CHANGED`.
+     */
     @GetMapping("/hotels/{id}")
     public ResponseEntity<InternalHotelDetailDto> getHotelById(@PathVariable Long id) {
         return internalCoreService.getInternalHotelById(id)
@@ -37,12 +43,18 @@ public class InternalCoreApiController {
                         HttpStatus.NOT_FOUND, "Không tìm thấy khách sạn id=" + id));
     }
 
+    /**
+     * Trả về khối dữ liệu tồn kho phòng trống và giá thực tế theo thời gian thực (`VERIFIED_CONTEXT`) cho luồng chat Customer.
+     */
     @PostMapping("/hotels/realtime-context")
     public ResponseEntity<InternalRealtimeContextResponse> getRealtimeContext(
             @RequestBody(required = false) InternalRealtimeContextRequest request) {
         return ResponseEntity.ok(internalCoreService.buildRealtimeContext(request));
     }
 
+    /**
+     * Trả về dữ liệu vận hành thực tế (doanh thu, đơn chờ duyệt, tồn kho, khiếu nại) thuộc riêng đối tác `partnerId`.
+     */
     @PostMapping("/partners/{partnerId}/chat-context")
     public ResponseEntity<InternalPartnerChatContextResponse> getPartnerChatContext(
             @PathVariable Long partnerId,
@@ -50,12 +62,18 @@ public class InternalCoreApiController {
         return ResponseEntity.ok(internalCoreService.buildPartnerChatContext(partnerId, request));
     }
 
+    /**
+     * Trả về dữ liệu điều hành toàn sàn (hồ sơ chờ duyệt, khiếu nại quá hạn 10 phút, thống kê hệ thống) cho luồng chat Admin.
+     */
     @PostMapping("/admin/chat-context")
     public ResponseEntity<InternalAdminChatContextResponse> getAdminChatContext(
             @RequestBody(required = false) InternalChatContextFilterRequest request) {
         return ResponseEntity.ok(internalCoreService.buildAdminChatContext(request));
     }
 
+    /**
+     * Xử lý yêu cầu đặt phòng trực tiếp từ AI Chatbox kèm khóa tồn kho theo ngày và tạo đơn đặt phòng thật trong MariaDB.
+     */
     @PostMapping("/bookings/chat-book")
     public ResponseEntity<ChatBookingResponseDto> createBookingFromAiService(
             @RequestHeader(value = "X-User-Id", required = false) Long headerUserId,

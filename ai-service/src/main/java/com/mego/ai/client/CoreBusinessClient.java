@@ -84,17 +84,26 @@ public class CoreBusinessClient {
     private TimeLimiter timeLimiter;
     private final ExecutorService timeLimiterExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
+    /**
+     * Khởi tạo mặc định RestTemplate và các bộ bảo vệ Resilience4j cho CoreBusinessClient.
+     */
     public CoreBusinessClient() {
         this.restTemplate = createRestTemplate(2500, 4000);
         initResilienceComponents();
     }
 
+    /**
+     * Khởi tạo lại RestTemplate và cấu hình Resilience4j theo tham số cấu hình Spring sau khi nạp bean.
+     */
     @PostConstruct
     void init() {
         this.restTemplate = createRestTemplate(connectTimeoutMs, readTimeoutMs);
         initResilienceComponents();
     }
 
+    /**
+     * Thiết lập cấu hình CircuitBreaker, Retry và TimeLimiter để chống lỗi dây chuyền khi gọi sang Core.
+     */
     public void initResilienceComponents() {
         CircuitBreakerConfig cbConfig = CircuitBreakerConfig.custom()
                 .failureRateThreshold(failureRateThreshold)
@@ -126,27 +135,45 @@ public class CoreBusinessClient {
         this.timeLimiter = TimeLimiter.of("coreBusinessService", tlConfig);
     }
 
+    /**
+     * Trả về đối tượng CircuitBreaker hiện tại để kiểm tra trạng thái đóng/mở mạch.
+     */
     public CircuitBreaker getCircuitBreaker() {
         return circuitBreaker;
     }
 
+    /**
+     * Gán đối tượng RestTemplate tùy chỉnh (hỗ trợ kiểm thử tích hợp/mock).
+     */
     public void setRestTemplate(RestTemplate restTemplate) {
         this.restTemplate = restTemplate;
     }
 
+    /**
+     * Cập nhật địa chỉ URL gốc của core-business-service.
+     */
     public void setCoreBaseUrl(String coreBaseUrl) {
         this.coreBaseUrl = coreBaseUrl;
     }
 
+    /**
+     * Cập nhật khóa xác thực nội bộ (X-Internal-Token) khi gọi sang Core.
+     */
     public void setInternalToken(String internalToken) {
         this.internalToken = internalToken;
     }
 
+    /**
+     * Cập nhật thời gian chờ đọc (read timeout) và khởi tạo lại bộ giới hạn thời gian Resilience4j.
+     */
     public void setReadTimeoutMs(int readTimeoutMs) {
         this.readTimeoutMs = readTimeoutMs;
         initResilienceComponents();
     }
 
+    /**
+     * Tạo đối tượng RestTemplate với cấu hình thời gian chờ kết nối và đọc dữ liệu.
+     */
     private RestTemplate createRestTemplate(int connectMs, int readMs) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Math.max(200, connectMs));
@@ -154,6 +181,9 @@ public class CoreBusinessClient {
         return new RestTemplate(factory);
     }
 
+    /**
+     * Xây dựng bộ HTTP Header nội bộ chứa X-Internal-Token và mã truy vết X-Request-Id từ MDC.
+     */
     public HttpHeaders buildInternalHeaders() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -166,6 +196,9 @@ public class CoreBusinessClient {
         return headers;
     }
 
+    /**
+     * Thực thi lời gọi HTTP bất đồng bộ trên Virtual Thread được bọc bởi TimeLimiter, CircuitBreaker và Retry.
+     */
     private <T> T executeWithResilience(Callable<T> action) throws Exception {
         String currentReqId = MDC.get(MDC_REQUEST_ID_KEY);
         Supplier<CompletableFuture<T>> futureSupplier = () -> CompletableFuture.supplyAsync(() -> {
@@ -189,6 +222,9 @@ public class CoreBusinessClient {
         return retried.call();
     }
 
+    /**
+     * Lấy toàn bộ danh sách khách sạn đang hoạt động và đã được duyệt từ API nội bộ của Core.
+     */
     public List<CoreHotelDto> fetchAllHotels() {
         String url = coreBaseUrl + "/internal/api/hotels";
         try {
@@ -213,6 +249,9 @@ public class CoreBusinessClient {
         }
     }
 
+    /**
+     * Lấy thông tin chi tiết của một khách sạn theo ID từ Core để cập nhật chỉ mục Vector.
+     */
     public Optional<CoreHotelDto> fetchHotelById(Long hotelId) {
         String url = coreBaseUrl + "/internal/api/hotels/" + hotelId;
         try {
@@ -240,6 +279,9 @@ public class CoreBusinessClient {
         }
     }
 
+    /**
+     * Lấy dữ liệu tồn kho phòng trống và giá thực tế theo thời gian thực cho danh sách khách sạn từ Core.
+     */
     public CoreRealtimeContextResponse fetchRealtimeContext(CoreRealtimeContextRequest request) {
         String url = coreBaseUrl + "/internal/api/hotels/realtime-context";
         try {
@@ -357,6 +399,9 @@ public class CoreBusinessClient {
         }
     }
 
+    /**
+     * Gửi yêu cầu tạo đơn đặt phòng nhanh từ khung chat sang Core kèm header định danh X-User-Id.
+     */
     public ChatBookingResponseDto createChatBooking(ChatBookingRequestDto request, Long userIdFromGatewayHeader) {
         String url = coreBaseUrl + "/internal/api/bookings/chat-book";
         try {
@@ -392,6 +437,9 @@ public class CoreBusinessClient {
         }
     }
 
+    /**
+     * Trích xuất thông báo lỗi thân thiện bằng tiếng Việt từ phản hồi lỗi HTTP 4xx của dịch vụ Core.
+     */
     private String extractMessageFromClientError(HttpClientErrorException clientErr) {
         String body = clientErr.getResponseBodyAsString();
         if (body != null && !body.isBlank()) {
@@ -409,6 +457,9 @@ public class CoreBusinessClient {
         return "Không thể hoàn tất đặt phòng. Vui lòng kiểm tra lại thông tin.";
     }
 
+    /**
+     * Duyệt chuỗi nguyên nhân ngoại lệ (cause chain) để tìm ngoại lệ con thuộc kiểu chỉ định.
+     */
     private <E extends Throwable> E findCause(Throwable t, Class<E> target) {
         Throwable curr = t;
         while (curr != null) {
@@ -420,6 +471,9 @@ public class CoreBusinessClient {
         return null;
     }
 
+    /**
+     * Kiểm tra một ngoại lệ có bắt nguồn từ lớp ngoại lệ mục tiêu hay không.
+     */
     private boolean hasCause(Throwable t, Class<? extends Throwable> target) {
         return findCause(t, target) != null;
     }

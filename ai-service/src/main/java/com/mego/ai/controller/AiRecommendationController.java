@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * REST Controller cung cấp API gợi ý khách sạn thông minh theo ngữ cảnh và thành phố.
+ */
 @RestController
 @RequestMapping("/api/hotels/vector-search/recommendations")
 @RequiredArgsConstructor
@@ -20,6 +23,9 @@ public class AiRecommendationController {
 
     private final AiRecommendationService recommendationService;
 
+    /**
+     * Trả về danh sách khách sạn gợi ý dựa trên từ khóa nhu cầu (q), thành phố (city) và giới hạn số lượng (limit).
+     */
     @GetMapping
     public ResponseEntity<List<HotelSummaryDto>> getRecommendations(
             @RequestParam(name = "q", required = false) String q,

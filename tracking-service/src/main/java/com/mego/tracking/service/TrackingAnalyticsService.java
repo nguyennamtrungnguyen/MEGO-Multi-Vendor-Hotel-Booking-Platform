@@ -21,12 +21,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Dịch vụ tổng hợp số liệu thống kê hành vi người dùng và xếp hạng độ phổ biến của khách sạn trên MongoDB.
+ */
 @Service
 @RequiredArgsConstructor
 public class TrackingAnalyticsService {
 
     private final TrackingEventRepository eventRepository;
 
+    /**
+     * Tính toán và trả về danh sách khách sạn có điểm phổ biến cao nhất trong khoảng N ngày gần đây.
+     */
     public List<PopularHotelStatDto> getPopularHotels(int limit, int days) {
         int safeLimit = Math.max(1, Math.min(limit, 50));
         int safeDays = Math.max(1, Math.min(days, 365));
@@ -36,6 +42,9 @@ public class TrackingAnalyticsService {
         return aggregatePopularHotels(events, safeLimit);
     }
 
+    /**
+     * Tổng hợp bức tranh toàn cảnh hoạt động hệ thống (tổng sự kiện, lượng user/khách ẩn danh duy nhất, top 5 khách sạn).
+     */
     public TrackingOverviewDto getOverview(int days) {
         int safeDays = Math.max(1, Math.min(days, 365));
         Instant since = Instant.now().minus(safeDays, ChronoUnit.DAYS);
@@ -74,6 +83,9 @@ public class TrackingAnalyticsService {
                 .build();
     }
 
+    /**
+     * Gom nhóm sự kiện theo hotelId và tính điểm phổ biến theo trọng số: xem khách sạn (x1) + xem phòng (x2) + đặt thành công (x5).
+     */
     private List<PopularHotelStatDto> aggregatePopularHotels(List<TrackingEventDocument> events, int limit) {
         Map<Long, HotelAccumulator> map = new HashMap<>();
 
@@ -119,6 +131,9 @@ public class TrackingAnalyticsService {
         long roomViews;
         long bookingsConfirmed;
 
+        /**
+         * Khởi tạo bộ cộng dồn chỉ số tương tác cho một khách sạn theo hotelId.
+         */
         HotelAccumulator(Long hotelId) {
             this.hotelId = hotelId;
         }

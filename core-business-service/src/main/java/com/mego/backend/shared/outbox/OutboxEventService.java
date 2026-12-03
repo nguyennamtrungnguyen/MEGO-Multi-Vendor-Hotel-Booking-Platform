@@ -30,6 +30,9 @@ public class OutboxEventService {
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /**
+     * Đóng gói dữ liệu sự kiện thành JSON và lưu bản ghi trạng thái PENDING vào bảng `outbox_events` cùng transaction nghiệp vụ.
+     */
     @Transactional(propagation = Propagation.REQUIRED)
     public OutboxEvent recordEvent(String eventType, String aggregateId, Map<String, Object> data) {
         String eventId = UUID.randomUUID().toString();
@@ -68,6 +71,9 @@ public class OutboxEventService {
         return saved;
     }
 
+    /**
+     * Ghi nhận sự kiện `HOTEL_CHANGED` khi thông tin khách sạn được tạo mới, cập nhật, phê duyệt hoặc xóa để `ai-service` đồng bộ vector.
+     */
     @Transactional(propagation = Propagation.REQUIRED)
     public OutboxEvent recordHotelChanged(Long hotelId, String changeType) {
         Map<String, Object> data = new LinkedHashMap<>();
@@ -76,6 +82,9 @@ public class OutboxEventService {
         return recordEvent(EVENT_HOTEL_CHANGED, String.valueOf(hotelId), data);
     }
 
+    /**
+     * Ghi nhận sự kiện `BOOKING_CONFIRMED` khi đơn đặt phòng được xác nhận thành công để `tracking-service` thống kê.
+     */
     @Transactional(propagation = Propagation.REQUIRED)
     public OutboxEvent recordBookingConfirmed(Long bookingId,
                                               String bookingCode,
@@ -94,6 +103,9 @@ public class OutboxEventService {
         return recordEvent(EVENT_BOOKING_CONFIRMED, aggId, data);
     }
 
+    /**
+     * Ghi nhận sự kiện `CANCEL_BOOKING` khi đơn đặt phòng bị hủy để đồng bộ dữ liệu sang `tracking-service`.
+     */
     @Transactional(propagation = Propagation.REQUIRED)
     public OutboxEvent recordBookingCancelled(Long bookingId,
                                               String bookingCode,

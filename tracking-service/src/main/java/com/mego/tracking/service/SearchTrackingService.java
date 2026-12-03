@@ -17,6 +17,9 @@ import java.util.Map;
 @Service
 public class SearchTrackingService {
 
+    /**
+     * Chuẩn hóa từ khóa tìm kiếm về chữ thường đã cắt khoảng trắng (normalizedKeyword) cho sự kiện SEARCH_HOTEL.
+     */
     public void enrichSearchEvent(TrackingEventDocument doc) {
         Map<String, Object> payload = doc.getPayload() != null
                 ? new HashMap<>(doc.getPayload())

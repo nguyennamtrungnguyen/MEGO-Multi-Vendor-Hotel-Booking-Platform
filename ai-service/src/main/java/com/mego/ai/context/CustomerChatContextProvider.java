@@ -42,11 +42,17 @@ public class CustomerChatContextProvider implements ChatContextProvider {
     /** Lưu kết quả RAG của request hiện tại trên ThreadLocal để tái sử dụng cho cards và fallback mà không gọi Core 2 lần. */
     private final ThreadLocal<RagContextService.RagRetrievalResult> currentRagResult = new ThreadLocal<>();
 
+    /**
+     * Xác định provider này phục vụ vai trò Khách hàng (CUSTOMER).
+     */
     @Override
     public Role supports() {
         return Role.CUSTOMER;
     }
 
+    /**
+     * Truy xuất dữ liệu RAG từ pgvector và tồn kho/giá thực tế từ core-business-service để tạo khối VERIFIED_CONTEXT.
+     */
     @Override
     public String buildVerifiedContext(ChatRequestDto req, UserContext user) {
         String userMessage = (req != null && req.getMessage() != null) ? req.getMessage().trim() : "";
@@ -57,16 +63,25 @@ public class CustomerChatContextProvider implements ChatContextProvider {
         return ragResult.verifiedContextBlock();
     }
 
+    /**
+     * Trả về System Prompt mặc định bằng tiếng Việt dành cho Customer.
+     */
     @Override
     public String systemPrompt() {
         return SYSTEM_PROMPT_VI;
     }
 
+    /**
+     * Trả về System Prompt theo ngôn ngữ yêu cầu (tiếng Anh hoặc tiếng Việt).
+     */
     @Override
     public String systemPrompt(String language) {
         return "en".equalsIgnoreCase(language) ? SYSTEM_PROMPT_EN : SYSTEM_PROMPT_VI;
     }
 
+    /**
+     * Xây dựng danh sách tối đa 4 thẻ phòng khách sạn phù hợp nhất đính kèm dưới tin nhắn chat.
+     */
     @Override
     public List<ChatRoomCardDto> buildCards(ChatRequestDto req, UserContext user) {
         RagContextService.RagRetrievalResult ragResult = getOrRetrieveRagResult(req, user);
@@ -75,12 +90,18 @@ public class CustomerChatContextProvider implements ChatContextProvider {
         return selectRelevantRoomCards(normalized, ragResult.realtimeHotels());
     }
 
+    /**
+     * Kiểm tra câu hỏi của khách có ý định đặt phòng ngay hay không để bật giao diện Booking Wizard.
+     */
     @Override
     public boolean shouldTriggerBookingWizard(ChatRequestDto req, UserContext user) {
         String userMessage = (req != null && req.getMessage() != null) ? req.getMessage().trim() : "";
         return isBookingIntent(normalizeText(userMessage));
     }
 
+    /**
+     * Tạo câu trả lời dự phòng từ dữ liệu xác thực khi Gemini API bị lỗi hoặc chưa cấu hình khóa.
+     */
     @Override
     public String buildFallbackReply(ChatRequestDto req, UserContext user, String verifiedContext) {
         RagContextService.RagRetrievalResult ragResult = getOrRetrieveRagResult(req, user);
@@ -94,11 +115,17 @@ public class CustomerChatContextProvider implements ChatContextProvider {
         );
     }
 
+    /**
+     * Xóa dữ liệu RAG tạm thời trên ThreadLocal sau khi xử lý xong request.
+     */
     @Override
     public void clearThreadContext() {
         currentRagResult.remove();
     }
 
+    /**
+     * Lấy kết quả RAG đã lưu trên ThreadLocal của request hiện tại hoặc gọi truy xuất mới nếu chưa có.
+     */
     private RagContextService.RagRetrievalResult getOrRetrieveRagResult(ChatRequestDto req, UserContext user) {
         RagContextService.RagRetrievalResult cached = currentRagResult.get();
         if (cached != null) {
@@ -112,6 +139,9 @@ public class CustomerChatContextProvider implements ChatContextProvider {
         return fresh;
     }
 
+    /**
+     * Tổng hợp văn bản phản hồi dự phòng dựa trên danh sách khách sạn, chính sách lưu trú hoặc ý định đặt phòng.
+     */
     private String buildVerifiedFallbackReply(
             String userMessage,
             List<CoreHotelDto> hotels,
@@ -178,6 +208,9 @@ public class CustomerChatContextProvider implements ChatContextProvider {
         return sb.toString();
     }
 
+    /**
+     * Lọc và chọn ra tối đa 4 thẻ hạng phòng tiêu biểu khớp với địa điểm hoặc tên khách sạn khách hỏi.
+     */
     private List<ChatRoomCardDto> selectRelevantRoomCards(String normalized, List<CoreHotelDto> hotels) {
         if (hotels == null || hotels.isEmpty()) return List.of();
 
@@ -197,6 +230,9 @@ public class CustomerChatContextProvider implements ChatContextProvider {
         return cards;
     }
 
+    /**
+     * Chuyển đổi thông tin khách sạn và hạng phòng từ Core DTO sang DTO thẻ phòng hiển thị trên giao diện chat.
+     */
     private ChatRoomCardDto toCardDto(CoreHotelDto h, CoreHotelDto.CoreRoomDto r) {
         return ChatRoomCardDto.builder()
                 .roomDbId(r.getId())
@@ -220,11 +256,17 @@ public class CustomerChatContextProvider implements ChatContextProvider {
                 .build();
     }
 
+    /**
+     * Nhận diện các cụm từ thể hiện khách muốn đặt/giữ phòng ngay trên khung chat.
+     */
     private boolean isBookingIntent(String normalized) {
         return containsAny(normalized,
                 "dat phong", "muon dat", "book phong", "dat ngay", "giu phong", "dat tung buoc", "ho tro dat");
     }
 
+    /**
+     * Kiểm tra câu hỏi đã chuẩn hóa có nhắc đến tên khách sạn, tỉnh thành hoặc điểm đến của khách sạn không.
+     */
     private boolean matchesHotelOrDestination(String normalizedQuery, CoreHotelDto h) {
         String dest = normalizeText(h.getDestinationName());
         String prov = normalizeText(h.getProvince());
@@ -248,6 +290,9 @@ public class CustomerChatContextProvider implements ChatContextProvider {
         return false;
     }
 
+    /**
+     * Kiểm tra văn bản có chứa ít nhất một từ khóa trong danh sách truyền vào hay không.
+     */
     private boolean containsAny(String text, String... keywords) {
         for (String kw : keywords) {
             if (text.contains(kw)) return true;
@@ -255,6 +300,9 @@ public class CustomerChatContextProvider implements ChatContextProvider {
         return false;
     }
 
+    /**
+     * Bỏ dấu tiếng Việt và chuyển chuỗi về chữ thường để so khớp từ khóa ổn định.
+     */
     private String normalizeText(String input) {
         if (input == null) return "";
         String decomposed = Normalizer.normalize(input, Normalizer.Form.NFD);
@@ -265,6 +313,9 @@ public class CustomerChatContextProvider implements ChatContextProvider {
                 .trim();
     }
 
+    /**
+     * Định dạng số tiền VNĐ có dấu phân cách hàng nghìn theo chuẩn Việt Nam.
+     */
     private String formatVnd(BigDecimal amount) {
         if (amount == null) return "0";
         return NumberFormat.getInstance(Locale.of("vi", "VN")).format(amount.longValue());

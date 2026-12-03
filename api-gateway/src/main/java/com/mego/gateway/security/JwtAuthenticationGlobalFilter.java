@@ -58,8 +58,13 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
     private final WebClient webClient = WebClient.builder().build();
     private final Map<Long, String> partnerIdCache = new ConcurrentHashMap<>();
 
+    /**
+     * Hàm lọc chính chạy cho mọi HTTP request đi qua Gateway:
+     * gắn mã vết X-Request-Id, chặn /internal/**, xóa header giả mạo, xác thực JWT, kiểm tra RBAC và gắn X-User-* xuống dưới.
+     */
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) { 
+        //Mono: Đại diện cho một luồng dữ liệu có thể phát ra tối đa 1 giá trị.
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getURI().getPath();
         HttpMethod method = request.getMethod();
@@ -238,6 +243,9 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         return null;
     }
 
+    /**
+     * Kiểm tra danh sách các đường dẫn công khai hoặc không bắt buộc đăng nhập (khách vãng lai vẫn gọi được).
+     */
     private boolean isPublicOrOptionalAuthEndpoint(String path, HttpMethod method) {
         if (path == null) {
             return false;
@@ -286,14 +294,23 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         return false;
     }
 
+    /**
+     * Kiểm tra đường dẫn request có khớp chính xác hoặc nằm bên trong tiền tố prefix hay không.
+     */
     private boolean isPathMatch(String path, String prefix) {
         return path.equals(prefix) || path.startsWith(prefix + "/");
     }
 
+    /**
+     * Kiểm tra vai trò người dùng có phải là Khách hàng (CUSTOMER) hay không.
+     */
     private boolean isCustomerRole(String role) {
         return "CUSTOMER".equalsIgnoreCase(role) || "ROLE_CUSTOMER".equalsIgnoreCase(role);
     }
 
+    /**
+     * Kiểm tra vai trò người dùng có phải là Đối tác hoặc Nhân viên đối tác (PARTNER / PARTNER_STAFF) hay không.
+     */
     private boolean isPartnerRole(String role) {
         return "PARTNER".equalsIgnoreCase(role)
                 || "ROLE_PARTNER".equalsIgnoreCase(role)
@@ -301,10 +318,16 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
                 || "ROLE_PARTNER_STAFF".equalsIgnoreCase(role);
     }
 
+    /**
+     * Kiểm tra vai trò người dùng có phải là Quản trị viên toàn sàn (ADMIN) hay không.
+     */
     private boolean isAdminRole(String role) {
         return "ADMIN".equalsIgnoreCase(role) || "ROLE_ADMIN".equalsIgnoreCase(role);
     }
 
+    /**
+     * Trích xuất mã hồ sơ đối tác (partnerId / partnerProfileId) từ claims của JWT nếu có sẵn.
+     */
     private Long extractPartnerIdFromClaims(Claims claims) {
         Long partnerId = extractUserId(claims.get("partnerId"));
         if (partnerId != null) {
@@ -356,6 +379,9 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
                 .onErrorReturn(String.valueOf(userId));
     }
 
+    /**
+     * Bóc tách userId mục tiêu từ đường dẫn /api/tracking/users/{userId}/... để kiểm tra quyền chính chủ.
+     */
     private Long extractTargetUserIdFromTrackingPath(String path) {
         // /api/tracking/users/{userId}/recent-views
         String prefix = "/api/tracking/users/";
@@ -372,6 +398,9 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         }
     }
 
+    /**
+     * Chuyển đổi an toàn giá trị userId từ kiểu Number hoặc String trong JWT claim sang kiểu Long.
+     */
     private Long extractUserId(Object rawUserId) {
         if (rawUserId instanceof Number number) {
             return number.longValue();
@@ -385,6 +414,9 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         return null;
     }
 
+    /**
+     * Đọc và chuẩn hóa tên vai trò (bỏ tiền tố ROLE_) từ claim 'role' hoặc 'authorities' trong JWT.
+     */
     private String extractRole(Claims claims) {
         Object roleObj = claims.get("role");
         if (roleObj != null && !String.valueOf(roleObj).isBlank()) {
@@ -399,6 +431,9 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         return "CUSTOMER";
     }
 
+    /**
+     * Ghi phản hồi lỗi định dạng JSON chuẩn (401 Unauthorized / 403 Forbidden) trả trực tiếp về cho client.
+     */
     private Mono<Void> writeJsonError(ServerHttpResponse response,
                                       HttpStatus status,
                                       String error,
@@ -413,6 +448,9 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         return response.writeWith(Mono.just(buffer));
     }
 
+    /**
+     * Thiết lập độ ưu tiên chạy rất sớm (-100) để lọc bảo mật trước khi chuyển tiếp request tới microservice.
+     */
     @Override
     public int getOrder() {
         return -100;

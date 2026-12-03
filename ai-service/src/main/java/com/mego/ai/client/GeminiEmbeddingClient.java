@@ -68,6 +68,9 @@ public class GeminiEmbeddingClient {
     @Value("${ai.embedding.rate-limit-wait-ms:60000}")
     long rateLimitWaitMs = 60_000L;
 
+    /**
+     * Khởi tạo GeminiEmbeddingClient với Redis cache tùy chọn và cấu hình HTTP timeout mặc định.
+     */
     @Autowired
     public GeminiEmbeddingClient(@Autowired(required = false) StringRedisTemplate redisTemplate) {
         this.redisTemplate = redisTemplate;
@@ -77,34 +80,58 @@ public class GeminiEmbeddingClient {
         this.restTemplate = new RestTemplate(factory);
     }
 
+    /**
+     * Thay thế RestTemplate mặc định (dùng trong unit test để giả lập phản hồi từ Gemini).
+     */
     public void setRestTemplate(RestTemplate restTemplate) {
         this.restTemplate = restTemplate;
     }
 
+    /**
+     * Thiết lập khóa API Gemini trực tiếp (hỗ trợ cấu hình động hoặc kiểm thử).
+     */
     public void setConfiguredGeminiKey(String configuredGeminiKey) {
         this.configuredGeminiKey = configuredGeminiKey;
     }
 
+    /**
+     * Trả về số chiều chuẩn của vector nhúng (768 chiều).
+     */
     public int getDimensions() {
         return EMBEDDING_DIMENSIONS;
     }
 
+    /**
+     * Trả về tên model nhúng Gemini đang sử dụng (mặc định gemini-embedding-001).
+     */
     public String getModelName() {
         return embeddingModel != null && !embeddingModel.isBlank() ? embeddingModel : DEFAULT_MODEL_NAME;
     }
 
+    /**
+     * Trả về tổng số lần đã gọi hàm tạo vector nhúng để phục vụ giám sát và kiểm thử.
+     */
     public int getApiCallCount() {
         return apiCallCounter.get();
     }
 
+    /**
+     * Đặt lại bộ đếm số lần gọi API nhúng về 0.
+     */
     public void resetApiCallCount() {
         apiCallCounter.set(0);
     }
 
+    /**
+     * Kiểm tra danh sách số thực truyền vào có đúng 768 chiều hợp lệ hay không.
+     */
     public boolean validateDimensions(List<Double> vector) {
         return vector != null && vector.size() == EMBEDDING_DIMENSIONS;
     }
 
+    /**
+     * Tính mã băm SHA-256 dạng chuỗi hex cho văn bản để phát hiện thay đổi nội dung chunk hoặc làm khóa cache.
+     */
     public static String computeSha256(String text) {
         if (text == null) return "";
         try {
@@ -122,6 +149,9 @@ public class GeminiEmbeddingClient {
         }
     }
 
+    /**
+     * Chuyển danh sách số thực 768 chiều thành chuỗi ký tự mảng chuẩn `[x1,x2,...]` của kiểu dữ liệu pgvector.
+     */
     public String formatVectorLiteral(List<Double> vector) {
         if (vector == null || vector.size() != EMBEDDING_DIMENSIONS) {
             vector = generateZeroVector(EMBEDDING_DIMENSIONS);
@@ -135,6 +165,9 @@ public class GeminiEmbeddingClient {
         return sb.toString();
     }
 
+    /**
+     * Phân tích ngược chuỗi vector literal từ cơ sở dữ liệu thành danh sách số thực Double.
+     */
     public List<Double> parseVectorLiteral(String literal) {
         if (literal == null || literal.isBlank()) {
             return generateZeroVector(EMBEDDING_DIMENSIONS);
@@ -212,6 +245,9 @@ public class GeminiEmbeddingClient {
     /** Vector kèm nguồn: true nếu lấy từ Gemini, false nếu là vector dự phòng cục bộ. */
     record Embedding(List<Double> vector, boolean fromGemini) {}
 
+    /**
+     * Hàm nội bộ gọi Gemini Embedding API cho một đoạn văn bản hoặc sinh vector cục bộ nếu không có khóa/gặp lỗi.
+     */
     Embedding embedInternal(String text) {
         if (text == null || text.isBlank()) {
             return new Embedding(generateZeroVector(EMBEDDING_DIMENSIONS), false);
@@ -327,6 +363,9 @@ public class GeminiEmbeddingClient {
         return fallback;
     }
 
+    /**
+     * Gửi HTTP POST tới endpoint :batchEmbedContents của Gemini để nhúng tối đa 80 đoạn văn bản trong một lần gọi.
+     */
     List<List<Double>> callGeminiBatchEmbeddingApi(String apiKey, List<String> texts) throws Exception {
         String model = getModelName();
         String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":batchEmbedContents?key=" + apiKey;
@@ -383,6 +422,9 @@ public class GeminiEmbeddingClient {
         return null;
     }
 
+    /**
+     * Gửi HTTP POST tới endpoint :embedContent của Gemini để tạo vector 768 chiều cho một đoạn văn bản đơn lẻ.
+     */
     private List<Double> callGeminiEmbeddingApi(String apiKey, String text) throws Exception {
         String model = getModelName();
         String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":embedContent?key=" + apiKey;
@@ -418,6 +460,9 @@ public class GeminiEmbeddingClient {
         return null;
     }
 
+    /**
+     * Chuẩn hóa độ dài L2 (L2-normalization) cho vector để phép đo khoảng cách Cosine đạt độ chính xác cao.
+     */
     private List<Double> normalizeVector(List<Double> input) {
         double norm = 0.0;
         for (double v : input) norm += v * v;
@@ -428,6 +473,9 @@ public class GeminiEmbeddingClient {
         return out;
     }
 
+    /**
+     * Tính độ tương đồng Cosine (từ 0.0 đến 1.0) giữa hai vector số thực trong bộ nhớ.
+     */
     public static double cosineSimilarity(List<Double> v1, List<Double> v2) {
         if (v1 == null || v2 == null || v1.isEmpty() || v2.isEmpty()) {
             return 0.0;
@@ -447,6 +495,9 @@ public class GeminiEmbeddingClient {
         return Math.max(0.0, Math.min(1.0, dot / (Math.sqrt(n1) * Math.sqrt(n2))));
     }
 
+    /**
+     * Sinh vector ngữ nghĩa xác định (deterministic hashing unigram/bigram) làm dự phòng khi không kết nối được Gemini.
+     */
     public List<Double> generateDeterministicVector(String text, int dims) {
         double[] vec = new double[dims];
         String normalized = removeAccents(text.toLowerCase(Locale.ROOT));
@@ -486,18 +537,27 @@ public class GeminiEmbeddingClient {
         return result;
     }
 
+    /**
+     * Khởi tạo vector toàn số 0 với số chiều chỉ định.
+     */
     private List<Double> generateZeroVector(int dims) {
         List<Double> list = new ArrayList<>(dims);
         for (int i = 0; i < dims; i++) list.add(0.0);
         return list;
     }
 
+    /**
+     * Loại bỏ dấu thanh tiếng Việt khỏi chuỗi ký tự trước khi tách từ băm vector cục bộ.
+     */
     private String removeAccents(String src) {
         if (src == null) return "";
         String norm = Normalizer.normalize(src, Normalizer.Form.NFD);
         return norm.replaceAll("\\p{M}", "").replace('đ', 'd').replace('Đ', 'D');
     }
 
+    /**
+     * Tìm khóa GEMINI_API_KEY từ thuộc tính cấu hình, biến môi trường hoặc tệp .env (trả null khi chạy unit test).
+     */
     private String resolveGeminiApiKey() {
         if ("DISABLED_IN_UNIT_TEST".equalsIgnoreCase(configuredGeminiKey)) {
             return null;

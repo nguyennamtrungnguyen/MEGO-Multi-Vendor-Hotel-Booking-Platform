@@ -42,6 +42,9 @@ public class HotelChunkBuilder {
             BigDecimal minPrice
     ) {}
 
+    /**
+     * Chia thông tin của một khách sạn thành 4 phần (chunk) ngữ nghĩa riêng biệt kèm mã băm SHA-256.
+     */
     public Map<String, HotelChunkPayload> buildFourChunks(CoreHotelDto hotel) {
         if (hotel == null || hotel.getId() == null) {
             return Map.of();
@@ -67,6 +70,9 @@ public class HotelChunkBuilder {
         return chunks;
     }
 
+    /**
+     * Đóng gói nội dung văn bản của một chunk cùng metadata khách sạn và mã băm SHA-256 vào HotelChunkPayload.
+     */
     private HotelChunkPayload toPayload(
             CoreHotelDto hotel,
             String chunkType,
@@ -88,6 +94,9 @@ public class HotelChunkBuilder {
         );
     }
 
+    /**
+     * Tìm mức giá cơ bản thấp nhất trong danh sách các hạng phòng của khách sạn.
+     */
     private BigDecimal resolveMinPrice(List<CoreHotelDto.CoreRoomDto> rooms) {
         if (rooms == null || rooms.isEmpty()) {
             return BigDecimal.valueOf(1450000);
@@ -99,6 +108,9 @@ public class HotelChunkBuilder {
                 .orElse(BigDecimal.valueOf(1450000));
     }
 
+    /**
+     * Xây dựng nội dung văn bản cho chunk hồ sơ tổng quan khách sạn (tên, hạng sao, điểm đến, địa chỉ, mô tả).
+     */
     public String buildProfileChunk(CoreHotelDto hotel) {
         StringBuilder sb = new StringBuilder();
         sb.append("Khách sạn: ").append(hotel.getName()).append(". ");
@@ -127,6 +139,9 @@ public class HotelChunkBuilder {
         return sb.toString().trim();
     }
 
+    /**
+     * Xây dựng nội dung văn bản cho chunk danh sách tiện nghi và dịch vụ của khách sạn.
+     */
     public String buildAmenitiesChunk(CoreHotelDto hotel) {
         List<String> amenities = hotel.getAmenities();
         if (amenities == null || amenities.isEmpty()) {
@@ -136,6 +151,9 @@ public class HotelChunkBuilder {
         return "Tiện nghi và dịch vụ tại " + hotel.getName() + " bao gồm: " + String.join(", ", amenities) + ".";
     }
 
+    /**
+     * Xây dựng nội dung văn bản cho chunk danh mục các loại phòng tĩnh (diện tích, giường, sức chứa).
+     */
     public String buildRoomCatalogChunk(CoreHotelDto hotel) {
         StringBuilder sb = new StringBuilder();
         sb.append("Danh mục các loại phòng tại ").append(hotel.getName()).append(": ");
@@ -166,6 +184,9 @@ public class HotelChunkBuilder {
         return sb.toString().trim();
     }
 
+    /**
+     * Xây dựng nội dung văn bản cho chunk chính sách lưu trú (giờ nhận/trả phòng, hủy miễn phí, trẻ em, thú cưng).
+     */
     public String buildPoliciesChunk(CoreHotelDto hotel) {
         StringBuilder sb = new StringBuilder();
         sb.append("Chính sách khách sạn ").append(hotel.getName()).append(": ");

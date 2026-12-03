@@ -79,6 +79,9 @@ public class InternalCoreService {
             int heldRooms,
             String primaryImageUrl
     ) {
+        /**
+         * Tách mã định danh hạng phòng dùng cho Frontend từ trường mô tả hoặc trả về `room-{id}`.
+         */
         public String frontendRoomId() {
             if (description != null && description.contains("|")) {
                 return description.split("\\|", 2)[0].trim();
@@ -86,6 +89,9 @@ public class InternalCoreService {
             return "room-" + id;
         }
 
+        /**
+         * Lấy đường dẫn ảnh đại diện của hạng phòng (ưu tiên ảnh chính trong bảng ảnh phòng/khách sạn, sau đó đến ảnh mặc định).
+         */
         public String imageUrl() {
             if (primaryImageUrl != null && !primaryImageUrl.isBlank()) {
                 return primaryImageUrl.trim();
@@ -117,6 +123,9 @@ public class InternalCoreService {
             long totalUsers
     ) {}
 
+    /**
+     * Truy vấn toàn bộ danh sách khách sạn đang hoạt động kèm các hạng phòng và tiện nghi để phục vụ đồng bộ Vector.
+     */
     @Transactional(readOnly = true)
     public List<InternalHotelDetailDto> getInternalHotels() {
         List<HotelRow> hotels = queryHotelsFromDb(List.of(), 500);
@@ -127,6 +136,9 @@ public class InternalCoreService {
                 .toList();
     }
 
+    /**
+     * Truy vấn chi tiết một khách sạn đang hoạt động theo `id` kèm danh sách phòng và tiện nghi.
+     */
     @Transactional(readOnly = true)
     public Optional<InternalHotelDetailDto> getInternalHotelById(Long id) {
         List<HotelRow> hotels = queryHotelsFromDb(List.of(id));
@@ -138,6 +150,9 @@ public class InternalCoreService {
                 .map(h -> toInternalHotelDto(h, roomsByHotel.getOrDefault(h.id(), List.of()), amenities));
     }
 
+    /**
+     * Xây dựng khối dữ liệu tồn kho phòng trống, giá thực tế hôm nay và chính sách hạng thẻ thành viên cho luồng RAG Customer.
+     */
     @Transactional(readOnly = true)
     public InternalRealtimeContextResponse buildRealtimeContext(InternalRealtimeContextRequest req) {
         List<Long> hotelIds = (req != null && req.getHotelIds() != null) ? req.getHotelIds() : List.of();
@@ -620,6 +635,9 @@ public class InternalCoreService {
                 .build();
     }
 
+    /**
+     * Trích xuất danh sách trạng thái các loại giấy tờ pháp lý đã khử thông tin nhạy cảm (không trả đường dẫn ảnh gốc).
+     */
     private List<String> buildSanitizedDocumentStatuses(String documentsJson, String effectiveStatus) {
         String defaultDocState = "NEEDS_REVISION".equalsIgnoreCase(effectiveStatus) ? "NEEDS_REVISION" : "UNCHECKED";
         List<String> standardCategories = List.of(
@@ -640,6 +658,9 @@ public class InternalCoreService {
         return extracted.isEmpty() ? standardCategories : extracted;
     }
 
+    /**
+     * Định dạng toàn bộ số liệu vận hành của đối tác thành khối văn bản `VERIFIED_CONTEXT` có cấu trúc cho AI đọc.
+     */
     private String formatPartnerVerifiedContext(
             Long partnerId,
             String businessName,
@@ -701,6 +722,9 @@ public class InternalCoreService {
         return sb.toString();
     }
 
+    /**
+     * Định dạng số liệu điều hành toàn sàn (hồ sơ chờ duyệt, khiếu nại quá hạn, doanh thu) thành khối `VERIFIED_CONTEXT` cho Admin.
+     */
     private String formatAdminVerifiedContext(
             LocalDate fromDate,
             LocalDate toDate,
@@ -741,6 +765,9 @@ public class InternalCoreService {
         return sb.toString();
     }
 
+    /**
+     * Phân tích chuỗi ngày `yyyy-MM-dd` sang kiểu `LocalDate`, nếu rỗng hoặc sai định dạng thì trả về ngày mặc định.
+     */
     private LocalDate parseDateOrDefault(String raw, LocalDate defaultDate) {
         if (raw == null || raw.isBlank()) {
             return defaultDate;
@@ -752,6 +779,9 @@ public class InternalCoreService {
         }
     }
 
+    /**
+     * Giới hạn số lượng bản ghi truy vấn tối đa trong ngưỡng an toàn `MAX_CONTEXT_ITEMS` (20 bản ghi).
+     */
     private int clampLimit(Integer requestedLimit) {
         if (requestedLimit == null || requestedLimit <= 0) {
             return MAX_CONTEXT_ITEMS;
@@ -759,16 +789,25 @@ public class InternalCoreService {
         return Math.min(MAX_CONTEXT_ITEMS, requestedLimit);
     }
 
+    /**
+     * Định dạng đối tượng `Timestamp` SQL sang chuỗi thời gian `yyyy-MM-dd HH:mm`.
+     */
     private String formatTimestamp(Timestamp ts) {
         if (ts == null) return null;
         return ts.toLocalDateTime().format(DT_FMT);
     }
 
+    /**
+     * Chuyển đổi đối tượng ngày lấy từ ResultSet sang chuỗi ký tự an toàn với giá trị null.
+     */
     private String formatDateObj(Object dateObj) {
         if (dateObj == null) return null;
         return dateObj.toString();
     }
 
+    /**
+     * Chuyển chuỗi số sang kiểu `Long`, trả về `null` nếu chuỗi rỗng hoặc không phải là số hợp lệ.
+     */
     private Long parseLongOrNull(String val) {
         if (val == null || val.isBlank()) return null;
         try {
@@ -778,6 +817,9 @@ public class InternalCoreService {
         }
     }
 
+    /**
+     * Kiểm tra điều kiện, khóa dòng tồn kho (`FOR UPDATE`), trừ phòng trống, lưu đơn đặt phòng từ AI Chatbox và phát sự kiện Outbox.
+     */
     @Transactional
     public ChatBookingResponseDto createBookingFromChat(ChatBookingRequestDto request, Long headerUserId) {
         LocalDate checkInDate;
@@ -1144,6 +1186,9 @@ public class InternalCoreService {
                 .build();
     }
 
+    /**
+     * Ghi thông báo chuông cho cả Khách hàng & Đối tác sở hữu khách sạn, đồng thời cộng điểm hội viên MeGo Club nếu đơn đã thanh toán.
+     */
     private void recordBookingNotificationsAndLoyalty(
             Long bookingId,
             String bookingCode,
@@ -1235,6 +1280,9 @@ public class InternalCoreService {
         }
     }
 
+    /**
+     * Ánh xạ bản ghi khách sạn (`HotelRow`) cùng danh sách phòng và tiện nghi sang `InternalHotelDetailDto`.
+     */
     private InternalHotelDetailDto toInternalHotelDto(
             HotelRow h, List<RoomRow> rooms, List<String> amenities) {
         return InternalHotelDetailDto.builder()
@@ -1262,10 +1310,16 @@ public class InternalCoreService {
                 .build();
     }
 
+    /**
+     * Hàm nạp chồng truy vấn danh sách khách sạn đang hoạt động theo tập ID (mặc định lấy tối đa 20 khách sạn nếu tập ID rỗng).
+     */
     private List<HotelRow> queryHotelsFromDb(List<Long> matchedHotelIds) {
         return queryHotelsFromDb(matchedHotelIds, 20);
     }
 
+    /**
+     * Truy vấn thông tin khách sạn kèm địa danh và chính sách hủy từ MariaDB cho các khách sạn đang hoạt động và đã duyệt.
+     */
     private List<HotelRow> queryHotelsFromDb(List<Long> matchedHotelIds, int emptyFilterLimit) {
         try {
             if (matchedHotelIds == null || matchedHotelIds.isEmpty()) {
@@ -1347,6 +1401,9 @@ public class InternalCoreService {
         }
     }
 
+    /**
+     * Truy vấn toàn bộ các hạng phòng đang mở bán kèm giá thực tế hôm nay, số phòng trống hôm nay và ảnh đại diện gom nhóm theo `hotelId`.
+     */
     private Map<Long, List<RoomRow>> queryRoomsByHotelFromDb() {
         try {
             List<RoomRow> rows = jdbcTemplate.query("""
@@ -1392,6 +1449,9 @@ public class InternalCoreService {
         }
     }
 
+    /**
+     * Truy vấn danh sách cấu hình các hạng thẻ thành viên MeGo Club từ bảng `promotion_member_tiers`.
+     */
     private List<MemberTierRow> queryMemberTiersFromDb() {
         try {
             return jdbcTemplate.query("""
@@ -1410,6 +1470,9 @@ public class InternalCoreService {
         }
     }
 
+    /**
+     * Truy vấn danh sách tên các tiện ích chung từ bảng `hotel_catalog_amenities`.
+     */
     private List<String> queryAmenitiesFromDb() {
         try {
             return jdbcTemplate.query(
@@ -1420,6 +1483,9 @@ public class InternalCoreService {
         }
     }
 
+    /**
+     * Tổng hợp các chỉ số đếm toàn hệ thống (số khách sạn, hạng phòng, tổng phòng trống hôm nay, đối tác, người dùng).
+     */
     private SystemStats querySystemStatsFromDb() {
         long totalHotels = safeCount("SELECT COUNT(*) FROM hotel_hotels");
         long approvedHotels = safeCount("SELECT COUNT(*) FROM hotel_hotels WHERE approval_status = 'APPROVED'");
@@ -1444,6 +1510,9 @@ public class InternalCoreService {
         );
     }
 
+    /**
+     * Thực thi câu lệnh SQL `COUNT`/`SUM` một cách an toàn (trả về 0 nếu có ngoại lệ hoặc giá trị null).
+     */
     private long safeCount(String sql) {
         try {
             Long val = jdbcTemplate.queryForObject(sql, Long.class);
@@ -1453,6 +1522,9 @@ public class InternalCoreService {
         }
     }
 
+    /**
+     * Kết xuất bản chụp văn bản dữ liệu thực tế của các khách sạn, phòng trống và hạng hội viên để nạp vào ngữ cảnh RAG.
+     */
     private String buildDatabaseContextSnapshot(
             List<HotelRow> hotels,
             Map<Long, List<RoomRow>> roomsByHotel,
@@ -1505,6 +1577,9 @@ public class InternalCoreService {
         return sb.toString();
     }
 
+    /**
+     * Định dạng số tiền `BigDecimal` sang chuỗi tiền tệ VNĐ có dấu chấm phân cách hàng nghìn.
+     */
     private String formatVnd(BigDecimal amount) {
         if (amount == null) return "0";
         return NumberFormat.getInstance(Locale.of("vi", "VN")).format(amount.longValue());

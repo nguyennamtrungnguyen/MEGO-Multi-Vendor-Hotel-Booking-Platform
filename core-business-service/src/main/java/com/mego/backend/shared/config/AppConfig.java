@@ -51,6 +51,9 @@ public class AppConfig {
     @Value("${app.cors.allowed-origins:http://localhost:3000,http://localhost:5173}")
     private String[] allowedOrigins;
 
+    /**
+     * Cấu hình chuỗi bộ lọc bảo mật Spring Security (stateless JWT, phân quyền URL theo Role, xử lý lỗi 401/403 và CORS).
+     */
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             JwtTokenValidator jwtTokenValidator) throws Exception {
@@ -134,6 +137,9 @@ public class AppConfig {
         return http.build();
     }
 
+    /**
+     * Ghi trực tiếp phản hồi lỗi định dạng JSON UTF-8 (`{"message": "..."}`) vào HttpServletResponse khi chưa đăng nhập hoặc sai quyền.
+     */
     private static void writeJsonError(HttpServletResponse response, int status, String message) throws java.io.IOException {
         response.setStatus(status);
         response.setContentType("application/json;charset=UTF-8");

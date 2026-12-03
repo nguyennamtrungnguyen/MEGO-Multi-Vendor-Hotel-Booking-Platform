@@ -39,6 +39,9 @@ public abstract class BaseEntity {
     // equals / hashCode theo id (null-safe cho entity chưa persist)
     // -----------------------------------------------------------------------
 
+    /**
+     * So sánh hai thực thể JPA dựa trên khóa chính `id` (an toàn với thực thể chưa được lưu xuống DB).
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -46,6 +49,9 @@ public abstract class BaseEntity {
         return id != null && id.equals(other.id);
     }
 
+    /**
+     * Trả về mã băm cố định theo lớp thực thể để không làm lệch tập hợp HashSet trước và sau khi lưu DB.
+     */
     @Override
     public int hashCode() {
         // Dùng hằng số để tránh thay đổi hash sau khi persist

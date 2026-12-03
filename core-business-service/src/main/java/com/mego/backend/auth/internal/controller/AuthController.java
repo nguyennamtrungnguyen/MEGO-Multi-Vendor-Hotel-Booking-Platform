@@ -54,7 +54,7 @@ public class AuthController {
     public ResponseEntity<MessageResponse> register(@Valid @RequestBody RegisterRequest req) {
         authService.register(req);
         return ResponseEntity
-                .status(HttpStatus.CREATED)
+                .status(HttpStatus.CREATED) //201
                 .body(new MessageResponse(
                         "Đăng ký thành công! Vui lòng kiểm tra email " + req.getEmail()
                         + " và nhập mã OTP để kích hoạt tài khoản."));
@@ -73,7 +73,7 @@ public class AuthController {
     @PostMapping("/verify-otp")
     public ResponseEntity<AuthResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest req) {
         AuthResponse response = authService.verifyOtp(req);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(response); //200
     }
 
     // -----------------------------------------------------------------------
